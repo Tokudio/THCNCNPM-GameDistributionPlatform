@@ -3,6 +3,38 @@
   "WorkspaceRootPath": "D:\\Workspace\\GameDistributionPlatform\\backend\\",
   "Documents": [
     {
+      "AbsoluteMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|d:\\workspace\\gamedistributionplatform\\backend\\src\\gamedistributionplatform.webapi\\controllers\\admindashboardcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|solutionrelative:src\\gamedistributionplatform.webapi\\controllers\\admindashboardcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|d:\\workspace\\gamedistributionplatform\\backend\\src\\gamedistributionplatform.webapi\\controllers\\adminuserscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|solutionrelative:src\\gamedistributionplatform.webapi\\controllers\\adminuserscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|d:\\workspace\\gamedistributionplatform\\backend\\src\\gamedistributionplatform.webapi\\controllers\\authcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|solutionrelative:src\\gamedistributionplatform.webapi\\controllers\\authcontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|d:\\workspace\\gamedistributionplatform\\backend\\src\\gamedistributionplatform.webapi\\controllers\\categoriescontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|solutionrelative:src\\gamedistributionplatform.webapi\\controllers\\categoriescontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{06A8BF28-F75E-4E6D-8405-2966B250FAD8}|tests\\GameDistributionPlatform.Infrastructure.Tests\\GameDistributionPlatform.Infrastructure.Tests.csproj|d:\\workspace\\gamedistributionplatform\\backend\\tests\\gamedistributionplatform.infrastructure.tests\\authservice\\getcurrentuserasynctests.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{06A8BF28-F75E-4E6D-8405-2966B250FAD8}|tests\\GameDistributionPlatform.Infrastructure.Tests\\GameDistributionPlatform.Infrastructure.Tests.csproj|solutionrelative:tests\\gamedistributionplatform.infrastructure.tests\\authservice\\getcurrentuserasynctests.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|d:\\workspace\\gamedistributionplatform\\backend\\src\\gamedistributionplatform.webapi\\controllers\\gamescontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|solutionrelative:src\\gamedistributionplatform.webapi\\controllers\\gamescontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|d:\\workspace\\gamedistributionplatform\\backend\\src\\gamedistributionplatform.webapi\\controllers\\librarycontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|solutionrelative:src\\gamedistributionplatform.webapi\\controllers\\librarycontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
+      "AbsoluteMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|d:\\workspace\\gamedistributionplatform\\backend\\src\\gamedistributionplatform.webapi\\controllers\\orderscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{16E71D0A-A75A-4888-B67D-6CC6A0B6AC4F}|src\\GameDistributionPlatform.WebApi\\GameDistributionPlatform.WebApi.csproj|solutionrelative:src\\gamedistributionplatform.webapi\\controllers\\orderscontroller.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{06A8BF28-F75E-4E6D-8405-2966B250FAD8}|tests\\GameDistributionPlatform.Infrastructure.Tests\\GameDistributionPlatform.Infrastructure.Tests.csproj|d:\\workspace\\gamedistributionplatform\\backend\\tests\\gamedistributionplatform.infrastructure.tests\\catalog\\catalogservicetests.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{06A8BF28-F75E-4E6D-8405-2966B250FAD8}|tests\\GameDistributionPlatform.Infrastructure.Tests\\GameDistributionPlatform.Infrastructure.Tests.csproj|solutionrelative:tests\\gamedistributionplatform.infrastructure.tests\\catalog\\catalogservicetests.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     },
@@ -26,11 +58,11 @@
   "DocumentGroupContainers": [
     {
       "Orientation": 0,
-      "VerticalTabListWidth": 256,
+      "VerticalTabListWidth": 251,
       "DocumentGroups": [
         {
           "DockedWidth": 200,
-          "SelectedChildIndex": 3,
+          "SelectedChildIndex": 10,
           "Children": [
             {
               "$type": "Bookmark",
@@ -46,20 +78,116 @@
             },
             {
               "$type": "Document",
+              "DocumentIndex": 1,
+              "Title": "AdminUsersController.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\AdminUsersController.cs",
+              "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\AdminUsersController.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\AdminUsersController.cs",
+              "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Controllers\\AdminUsersController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:07:20.495Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 4,
+              "Title": "GetCurrentUserAsyncTests.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\tests\\GameDistributionPlatform.Infrastructure.Tests\\AuthService\\GetCurrentUserAsyncTests.cs",
+              "RelativeDocumentMoniker": "tests\\GameDistributionPlatform.Infrastructure.Tests\\AuthService\\GetCurrentUserAsyncTests.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\tests\\GameDistributionPlatform.Infrastructure.Tests\\AuthService\\GetCurrentUserAsyncTests.cs",
+              "RelativeToolTip": "tests\\GameDistributionPlatform.Infrastructure.Tests\\AuthService\\GetCurrentUserAsyncTests.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAACUAAAAFAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:07:13.105Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 2,
+              "Title": "AuthController.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\AuthController.cs",
+              "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\AuthController.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\AuthController.cs",
+              "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Controllers\\AuthController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:07:10.678Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 3,
+              "Title": "CategoriesController.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\CategoriesController.cs",
+              "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\CategoriesController.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\CategoriesController.cs",
+              "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Controllers\\CategoriesController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:07:09.959Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 5,
+              "Title": "GamesController.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\GamesController.cs",
+              "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\GamesController.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\GamesController.cs",
+              "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Controllers\\GamesController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:07:09.254Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 7,
+              "Title": "OrdersController.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\OrdersController.cs",
+              "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\OrdersController.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\OrdersController.cs",
+              "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Controllers\\OrdersController.cs",
+              "ViewState": "AgIAAAYAAAAAAAAAAAAAABIAAAAFAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:07:04.24Z"
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 6,
+              "Title": "LibraryController.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\LibraryController.cs",
+              "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\LibraryController.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\LibraryController.cs",
+              "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Controllers\\LibraryController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:07:00.039Z"
+            },
+            {
+              "$type": "Document",
               "DocumentIndex": 0,
+              "Title": "AdminDashboardController.cs",
+              "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\AdminDashboardController.cs",
+              "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\AdminDashboardController.cs",
+              "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\AdminDashboardController.cs",
+              "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Controllers\\AdminDashboardController.cs",
+              "ViewState": "AgIAAAAAAAAAAAAAAAAAABEAAAAAAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-11-27T00:06:51.408Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 8,
               "Title": "CatalogServiceTests.cs",
               "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\tests\\GameDistributionPlatform.Infrastructure.Tests\\Catalog\\CatalogServiceTests.cs",
               "RelativeDocumentMoniker": "tests\\GameDistributionPlatform.Infrastructure.Tests\\Catalog\\CatalogServiceTests.cs",
               "ToolTip": "D:\\Workspace\\GameDistributionPlatform\\backend\\tests\\GameDistributionPlatform.Infrastructure.Tests\\Catalog\\CatalogServiceTests.cs",
               "RelativeToolTip": "tests\\GameDistributionPlatform.Infrastructure.Tests\\Catalog\\CatalogServiceTests.cs",
-              "ViewState": "AgIAAAgBAAAAAAAAAAAiwDUBAAAsAAAAAAAAAA==",
+              "ViewState": "AgIAABkBAAAAAAAAAAAqwCcBAAA6AAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-24T01:32:25.434Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-11-24T01:32:25.434Z"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 2,
+              "DocumentIndex": 10,
               "Title": "AdminGamesController.cs",
               "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Controllers\\AdminGamesController.cs",
               "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Controllers\\AdminGamesController.cs",
@@ -71,7 +199,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 1,
+              "DocumentIndex": 9,
               "Title": "Program.cs",
               "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Program.cs",
               "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Program.cs",
@@ -79,12 +207,11 @@
               "RelativeToolTip": "src\\GameDistributionPlatform.WebApi\\Program.cs",
               "ViewState": "AgIAAAAAAAAAAAAAAAAAABAAAAAlAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
-              "WhenOpened": "2026-11-19T08:47:37.309Z",
-              "EditorCaption": ""
+              "WhenOpened": "2026-11-19T08:47:37.309Z"
             },
             {
               "$type": "Document",
-              "DocumentIndex": 3,
+              "DocumentIndex": 11,
               "Title": "launchSettings.json",
               "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.WebApi\\Properties\\launchSettings.json",
               "RelativeDocumentMoniker": "src\\GameDistributionPlatform.WebApi\\Properties\\launchSettings.json",
@@ -96,7 +223,7 @@
             },
             {
               "$type": "Document",
-              "DocumentIndex": 4,
+              "DocumentIndex": 12,
               "Title": "AuthResponse.cs",
               "DocumentMoniker": "D:\\Workspace\\GameDistributionPlatform\\backend\\src\\GameDistributionPlatform.Application\\DTOs\\AuthResponse.cs",
               "RelativeDocumentMoniker": "src\\GameDistributionPlatform.Application\\DTOs\\AuthResponse.cs",
