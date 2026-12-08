@@ -111,13 +111,11 @@ public sealed class AuthService : IAuthService
                 var duplicateCheck = await _userManager.FindByEmailAsync(request.Email);
                 if (duplicateCheck != null)
                 {
-                    _logger.LogWarning("Concurrent registration detected: Email is already registered in database.");
                     throw new ConflictException("Email is already registered.");
                 }
             }
 
-            // Không phải lỗi trùng Email -> ném lại Exception gốc để bảo toàn lỗi hệ thống
-            _logger.LogError(ex, "Unexpected database error occurred during registration.");
+            // Giữ ngoại lệ gốc để API ghi nhận lỗi một lần cùng traceId.
             throw;
         }
         catch (Exception)
@@ -139,7 +137,7 @@ public sealed class AuthService : IAuthService
         var user = await _userManager.FindByEmailAsync(request.Email);
         if (user == null || !await _userManager.CheckPasswordAsync(user, request.Password) || !user.IsActive)
         {
-            // Không ghi Password, JWT hoặc Email người dùng vào log
+            // Không ghi Password, JWT hoặc Email người dùng vào log.
             _logger.LogWarning("Authentication failed for login request.");
             throw new UnauthorizedException("Invalid email or password.");
         }
@@ -190,7 +188,7 @@ public sealed class AuthService : IAuthService
         catch (Exception ex)
         {
             // Ghi log lỗi rollback nhưng không ném lại để tránh che khuất ngoại lệ gốc
-            _logger.LogError(ex, "An error occurred while rolling back the database transaction.");
+            _logger.LogError("Database rollback failed ({ErrorType}).", ex.GetBaseException().GetType().Name);
         }
     }
 

@@ -11,6 +11,7 @@
 node_modules/
 dist/
 .angular/
+/artifacts/
 
 # Environment and secrets
 .env

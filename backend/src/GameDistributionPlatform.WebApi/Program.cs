@@ -9,17 +9,40 @@ using GameDistributionPlatform.Infrastructure.Options;
 using GameDistributionPlatform.Infrastructure.Services;
 using GameDistributionPlatform.Infrastructure.Storage;
 using GameDistributionPlatform.WebApi.Exceptions;
+using GameDistributionPlatform.WebApi.Hosting;
 using GameDistributionPlatform.WebApi.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
 
 var builder = WebApplication.CreateBuilder(args);
+var isLocalEnvironment = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
+var forwarding = DeploymentSecurity.ReadForwardedHeaders(builder.Configuration);
+var localDemo = LocalDemoHosting.Configure(builder, forwarding is not null);
+var verifyOnly = localDemo?.VerifyOnly == true;
+var useHsts = !isLocalEnvironment && builder.Configuration.GetValue("HttpSecurity:HstsEnabled", false);
+
+if (!isLocalEnvironment)
+{
+    var allowedHosts = DeploymentSecurity.ValidateConfiguration(builder.Configuration);
+    builder.Services.PostConfigure<HostFilteringOptions>(options =>
+    {
+        options.AllowedHosts = allowedHosts;
+        options.AllowEmptyHosts = false;
+        options.IncludeFailureMessage = false;
+    });
+
+    // Lỗi request được ghi một lần tại GlobalExceptionHandler, với traceId và loại lỗi đã lọc.
+    builder.Logging.AddFilter("Microsoft.EntityFrameworkCore", LogLevel.None);
+    builder.Logging.AddFilter(typeof(JwtBearerHandler).FullName, LogLevel.None);
+}
 
 // Add services to the container and configure model validation response
 builder.Services.AddControllers();
@@ -51,7 +74,10 @@ builder.Services.AddAuthRateLimiting(builder.Configuration);
 
 // Configure DbContext with SQL Server
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+    options.UseSqlServer(localDemo is null
+        ? builder.Configuration.GetConnectionString("DefaultConnection")
+        : localDemo.ConnectionString));
+builder.Services.AddHealthProbes(verifyOnly);
 
 // Configure ASP.NET Core Identity Core for ApplicationUser & IdentityRole<Guid>
 builder.Services.AddIdentityCore<ApplicationUser>(options =>
@@ -75,7 +101,7 @@ builder.Services.AddScoped<IGameService, GameService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IUserLibraryService, UserLibraryService>();
 builder.Services.AddScoped<IGameDownloadService, GameDownloadService>();
-var demoPackages = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing")
+var demoPackages = isLocalEnvironment && !verifyOnly
     ? builder.Configuration.GetSection("GameDownloads:Packages").GetChildren()
         .ToDictionary(entry => entry.Key, entry => entry.Value ?? string.Empty)
     : new Dictionary<string, string>();
@@ -83,11 +109,7 @@ builder.Services.AddSingleton<IGamePackageStorage>(
     new LocalGamePackageStorage(builder.Environment.ContentRootPath, demoPackages));
 builder.Services.AddScoped<IAdminReportingService, AdminReportingService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
-builder.Services.AddSingleton(services =>
-{
-    var environment = services.GetRequiredService<IHostEnvironment>();
-    return new CheckoutAvailability(environment.IsDevelopment() || environment.IsEnvironment("Testing"));
-});
+builder.Services.AddSingleton(new CheckoutAvailability(isLocalEnvironment && !verifyOnly));
 
 // Configure JWT Authentication
 var jwtConfig = builder.Configuration.GetSection(JwtOptions.SectionName).Get<JwtOptions>()
@@ -102,6 +124,7 @@ builder.Services.AddAuthentication(options =>
 .AddJwtBearer(options =>
 {
     options.SaveToken = false;
+    options.IncludeErrorDetails = false;
     options.MapInboundClaims = false;
     options.TokenValidationParameters = new TokenValidationParameters
     {
@@ -121,6 +144,12 @@ builder.Services.AddAuthentication(options =>
     {
         OnTokenValidated = async context =>
         {
+            if (verifyOnly)
+            {
+                context.Fail("Accounts are unavailable in artifact verification mode.");
+                return;
+            }
+
             var userIdString = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
             if (string.IsNullOrWhiteSpace(userIdString) || !Guid.TryParse(userIdString, out var userId))
             {
@@ -169,13 +198,9 @@ builder.Services.AddAuthentication(options =>
             {
                 throw;
             }
-            catch (OperationCanceledException ex)
-            {
-                throw new JwtUserLookupException("An infrastructure error occurred while validating user authentication data in database.", ex);
-            }
             catch (Exception ex)
             {
-                throw new JwtUserLookupException("An infrastructure error occurred while validating user authentication data in database.", ex);
+                throw new JwtUserLookupException(ex);
             }
         },
         OnAuthenticationFailed = context =>
@@ -332,9 +357,15 @@ if (validationResult.Failed)
         validationResult.Failures);
 }
 
-// Execute Database Seeding within an isolated IServiceScope
-using (var scope = app.Services.CreateScope())
+// Seed và bootstrap tự động chỉ dành cho môi trường phát triển và kiểm thử biệt lập.
+if (localDemo is { VerifyOnly: false })
 {
+    await using var scope = app.Services.CreateAsyncScope();
+    await localDemo.VerifyDatabaseAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+}
+else if (isLocalEnvironment && localDemo is null)
+{
+    using var scope = app.Services.CreateScope();
     var services = scope.ServiceProvider;
     var logger = services.GetRequiredService<ILogger<Program>>();
     try
@@ -349,6 +380,13 @@ using (var scope = app.Services.CreateScope())
 }
 
 // Configure the HTTP request pipeline.
+if (forwarding is not null)
+{
+    // Không xử lý forwarded headers khi máy chủ không cung cấp địa chỉ của peer.
+    app.UseWhen(context => context.Connection.RemoteIpAddress is not null, branch => branch.UseForwardedHeaders(forwarding));
+}
+
+app.UseApiResponseSecurity();
 app.UseExceptionHandler();
 
 // Configure OpenAPI and Swagger UI
@@ -367,14 +405,57 @@ if (app.Environment.IsDevelopment())
     });
 }
 
+if (useHsts)
+    app.UseHsts();
+
 app.UseHttpsRedirection();
+if (!isLocalEnvironment)
+{
+    // Nếu HTTPS redirect chưa có đích, vẫn từ chối HTTP trước khi vào API.
+    app.Use(async (context, next) =>
+    {
+        if (context.Request.IsHttps)
+        {
+            await next(context);
+            return;
+        }
+
+        await Results.Problem(
+            title: "HTTPS Required",
+            statusCode: StatusCodes.Status400BadRequest,
+            instance: context.Request.Path,
+            extensions: new Dictionary<string, object?> { ["traceId"] = context.TraceIdentifier }).ExecuteAsync(context);
+    });
+}
+
+if (localDemo is not null)
+    LocalDemoHosting.UseAngularFiles(app);
 
 app.UseRouting();
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+if (verifyOnly)
+{
+    // Giữ challenge và route matching thật. Chặn controller cần DB trong chế độ kiểm tra artifact.
+    app.Use(async (context, next) =>
+    {
+        if (context.GetEndpoint()?.Metadata.GetMetadata<ControllerActionDescriptor>() is not null &&
+            context.Request.Path.StartsWithSegments("/api"))
+        {
+            await Results.Problem(
+                title: "Demo database unavailable in artifact verification mode.",
+                statusCode: StatusCodes.Status503ServiceUnavailable).ExecuteAsync(context);
+            return;
+        }
+
+        await next(context);
+    });
+}
+
 app.MapControllers();
+app.MapHealthProbes();
 
 app.Run();
 

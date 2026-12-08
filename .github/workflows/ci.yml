@@ -1,0 +1,93 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GDP_SQLSERVER_LIVE_TESTS: '0'
+      DOTNET_NOLOGO: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: '10.0.x'
+          dotnet-quality: ga
+      - name: Restore
+        run: dotnet restore backend/GameDistributionPlatform.sln
+      - name: Release build
+        id: build
+        run: dotnet build backend/GameDistributionPlatform.sln --configuration Release --no-restore
+      - name: Infrastructure tests
+        run: >-
+          dotnet test backend/tests/GameDistributionPlatform.Infrastructure.Tests/GameDistributionPlatform.Infrastructure.Tests.csproj
+          --configuration Release --no-build --filter 'Database!=SqlServer'
+          --results-directory "$RUNNER_TEMP/gdp-test-results" --logger 'trx;LogFileName=infrastructure.trx'
+      - name: WebApi integration tests
+        run: >-
+          dotnet test backend/tests/GameDistributionPlatform.WebApi.Tests/GameDistributionPlatform.WebApi.Tests.csproj
+          --configuration Release --no-build --filter 'Database!=SqlServer'
+          --results-directory "$RUNNER_TEMP/gdp-test-results" --logger 'trx;LogFileName=webapi.trx'
+      - name: Summarize backend tests
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        shell: python3 {0}
+        run: |
+          import os
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          results = Path(os.environ["RUNNER_TEMP"]) / "gdp-test-results"
+          lines = ["### Backend tests", "", "| Suite | Passed | Failed | Total |", "| --- | ---: | ---: | ---: |"]
+          for suite, filename in [("Infrastructure", "infrastructure.trx"), ("WebApi", "webapi.trx")]:
+              report = results / filename
+              counters = ElementTree.parse(report).find(".//{*}Counters") if report.is_file() else None
+              if counters is None:
+                  lines.append(f"| {suite} | — | — | — |")
+              else:
+                  passed, failed, total = (int(counters.get(key, "0")) for key in ("passed", "failed", "total"))
+                  lines.append(f"| {suite} | {passed} | {failed} | {total} |")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write("\n".join(lines) + "\n\nSQL Server Live tests are excluded from this job.\n")
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          package-manager-cache: false
+      - name: Install the repository npm version
+        run: npm install --global npm@11.21.1
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Type-check application and specs
+        run: |
+          ./node_modules/.bin/tsc -p tsconfig.app.json --noEmit
+          ./node_modules/.bin/tsc -p tsconfig.spec.json --noEmit
+      - name: Angular production build
+        run: npm run build -- --configuration production --source-map=false
+      - name: Check production browser output
+        run: node ../deploy/ci/check-browser-bundle.mjs dist/frontend/browser
+      - name: Vitest
+        run: npm test -- --watch=false

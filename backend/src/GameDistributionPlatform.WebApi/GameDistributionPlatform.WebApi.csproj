@@ -4,8 +4,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <UserSecretsId>4bdedc3b-c60a-43bb-822f-9d5bdb06e37e</UserSecretsId>
+    <UserSecretsId Condition="'$(LocalDemoPublish)' != 'true'">4bdedc3b-c60a-43bb-822f-9d5bdb06e37e</UserSecretsId>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(LocalDemoPublish)' == 'true'">
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />

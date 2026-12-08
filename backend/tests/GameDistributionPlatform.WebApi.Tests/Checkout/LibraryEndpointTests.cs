@@ -139,10 +139,34 @@ public sealed class LibraryEndpointTests : IDisposable
     [Theory]
     [InlineData("Staging")]
     [InlineData("Production")]
-    public void DemoPackageMappingIsDisabledOutsideDevelopmentAndTesting(string environment)
+    public async Task DemoPackageMappingIsDisabledOutsideDevelopmentAndTesting(string environment)
     {
         using var factory = new DownloadFactory(environment);
         Assert.Null(factory.Services.GetRequiredService<IGamePackageStorage>().Open(PackageGame));
+
+        await using var scope = factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var user = new ApplicationUser { Id = Guid.NewGuid(), UserName = "download-owner@example.test", IsActive = true };
+        var game = new Game { Id = PackageGame, Title = "Download fixture", Slug = "download-fixture", Status = GameStatus.Published };
+        var order = new Order { UserId = user.Id, OrderCode = "DEPLOYMENT-FIXTURE", Status = OrderStatus.Paid };
+        var item = new OrderItem { Order = order, GameId = game.Id, GameTitle = game.Title };
+        db.AddRange(user, game, item, new UserLibrary { UserId = user.Id, GameId = game.Id, OrderItemId = item.Id });
+        await db.SaveChangesAsync();
+
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Authorization =
+            new AuthenticationHeaderValue("Bearer", IntegrationTestHelper.CreateTestJwtToken(user.Id));
+        using var info = await client.GetAsync($"{Library}/{PackageGame}/download-info");
+        Assert.Equal(HttpStatusCode.OK, info.StatusCode);
+        var metadata = await info.Content.ReadFromJsonAsync<LibraryDownloadInfoResponse>();
+        Assert.NotNull(metadata);
+        Assert.True(metadata.IsOwned);
+        Assert.False(metadata.IsDownloadAvailable);
+        Assert.Null(metadata.FileName);
+        using var download = await client.GetAsync($"{Library}/{PackageGame}/download");
+        Assert.Equal(HttpStatusCode.NotFound, download.StatusCode);
+        Assert.True(download.Headers.CacheControl?.NoStore);
+        Assert.Contains("game_package_unavailable", await download.Content.ReadAsStringAsync());
     }
 
     [Fact]

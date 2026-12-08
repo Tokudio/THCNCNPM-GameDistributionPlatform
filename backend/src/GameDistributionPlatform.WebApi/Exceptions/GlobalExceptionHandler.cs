@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using GameDistributionPlatform.Application.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
@@ -31,7 +32,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         {
             if (httpContext.RequestAborted.IsCancellationRequested)
             {
-                LogAbortedRequestException(exception);
+                LogAbortedRequestException(httpContext, exception);
                 return false;
             }
 
@@ -41,13 +42,13 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
 
         if (httpContext.RequestAborted.IsCancellationRequested)
         {
-            LogAbortedRequestException(exception);
+            LogAbortedRequestException(httpContext, exception);
             return true;
         }
 
         var (statusCode, title, detail, typeUri) = MapException(exception);
 
-        LogException(exception, statusCode, "Unhandled server error occurred.");
+        LogException(httpContext, exception, statusCode);
 
         var problemDetails = new ProblemDetails
         {
@@ -58,7 +59,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
             Type = typeUri
         };
 
-        problemDetails.Extensions["traceId"] = httpContext.TraceIdentifier;
+        problemDetails.Extensions["traceId"] = Activity.Current?.Id ?? httpContext.TraceIdentifier;
         if (exception is GameAlreadyOwnedException) problemDetails.Extensions["code"] = "game_already_owned";
         if (exception is CheckoutUnavailableException) problemDetails.Extensions["code"] = "checkout_unavailable";
         if (exception is NotFoundException { Code: { } code }) problemDetails.Extensions["code"] = code;
@@ -68,8 +69,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         var written = await _problemDetailsService.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,
-            ProblemDetails = problemDetails,
-            Exception = exception
+            ProblemDetails = problemDetails
         });
 
         if (!written)
@@ -84,30 +84,36 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         return true;
     }
 
-    private void LogAbortedRequestException(Exception exception)
+    private void LogAbortedRequestException(HttpContext context, Exception exception)
     {
-        if (exception is OperationCanceledException or JwtUserLookupException)
+        if (exception is OperationCanceledException)
         {
             return;
         }
 
         var (statusCode, _, _, _) = MapException(exception);
-        LogException(exception, statusCode, "An exception occurred after the request was aborted.");
+        LogException(context, exception, statusCode);
     }
 
-    private void LogException(Exception exception, int statusCode, string serverErrorMessage)
+    private void LogException(HttpContext context, Exception exception, int statusCode)
     {
+        var traceId = Activity.Current?.Id ?? context.TraceIdentifier;
         if (statusCode >= StatusCodes.Status500InternalServerError)
         {
-            if (exception is not JwtUserLookupException)
-            {
-                _logger.LogError(exception, serverErrorMessage);
-            }
-
+            var causeType = exception is JwtUserLookupException lookup
+                ? lookup.FailureType : exception.GetBaseException().GetType().Name;
+            _logger.LogError(new EventId(5000, "ApiRequestFailed"),
+                "API request failed [{StatusCode}] {ErrorType} ({CauseType}), traceId {TraceId}.",
+                statusCode, exception.GetType().Name, causeType, traceId);
             return;
         }
 
-        _logger.LogWarning("Handled business exception [{StatusCode}]: {Message}", statusCode, exception.Message);
+        // Login đã ghi cảnh báo không kèm dữ liệu người dùng tại AuthService.
+        if (statusCode != StatusCodes.Status401Unauthorized)
+        {
+            _logger.LogWarning("API request rejected [{StatusCode}] {ErrorType}, traceId {TraceId}.",
+                statusCode, exception.GetType().Name, traceId);
+        }
     }
 
     private static (int StatusCode, string Title, string Detail, string TypeUri) MapException(Exception exception)
@@ -143,18 +149,6 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 "Not Found",
                 notFound.Message,
                 "https://tools.ietf.org/html/rfc9110#section-15.5.5"
-            ),
-            InternalServerException => (
-                StatusCodes.Status500InternalServerError,
-                "Internal Server Error",
-                "An internal server error occurred. Please contact support.",
-                "https://tools.ietf.org/html/rfc9110#section-15.6.1"
-            ),
-            JwtUserLookupException => (
-                StatusCodes.Status500InternalServerError,
-                "Internal Server Error",
-                "An internal server error occurred. Please contact support.",
-                "https://tools.ietf.org/html/rfc9110#section-15.6.1"
             ),
             _ => (
                 StatusCodes.Status500InternalServerError,

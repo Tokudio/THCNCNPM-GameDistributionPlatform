@@ -20,6 +20,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\..\deploy\database\DemoBootstrap\DemoBootstrap.csproj" />
     <ProjectReference Include="..\..\src\GameDistributionPlatform.Infrastructure\GameDistributionPlatform.Infrastructure.csproj" />
     <ProjectReference Include="..\..\src\GameDistributionPlatform.Application\GameDistributionPlatform.Application.csproj" />
   </ItemGroup>
