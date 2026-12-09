@@ -70,6 +70,19 @@ describe('Authentication routes and forms', () => {
     harness.detectChanges();
   }
 
+  it('returns to My Wishlist after login without submitting an Add', async () => {
+    await harness.navigateByUrl('/wishlist');
+    expect(router.parseUrl(router.url).queryParams['returnUrl']).toBe('/wishlist');
+    enter(login);
+    submit();
+    http.expectOne(AUTH_API.login).flush(credentials());
+    http.expectOne(AUTH_API.me).flush(user);
+    await waitForUrl('/wishlist');
+    const listing = await vi.waitFor(() => http.expectOne('/api/v1/wishlist/my?pageNumber=1&pageSize=12'));
+    listing.flush({ items: [], pageNumber: 1, pageSize: 12, totalCount: 0, totalPages: 0 });
+    http.expectNone(req => req.method === 'POST' && req.url.startsWith('/api/v1/wishlist/'));
+  });
+
   it('registers without authenticating and signs in through /me to the protected returnUrl', async () => {
     await harness.navigateByUrl('/register?returnUrl=%2Fprofile%3Ffrom%3Dlogin');
     enter(registration);

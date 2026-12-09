@@ -11,7 +11,9 @@ import { OrderStatus } from '../../../core/models/order.models';
 import { GameStoreService } from '../../../core/services/game-store.service';
 import { OrderService } from '../../../core/services/order.service';
 import { isLibraryGameNotFound, UserLibraryService } from '../../../core/services/user-library.service';
+import { WishlistStore } from '../../../core/services/wishlist-store';
 import { checkoutError } from '../../checkout/checkout-state';
+import { WishlistButton } from '../../wishlist/wishlist-button/wishlist-button';
 import { GameArtwork } from '../components/game-artwork/game-artwork';
 import { GameGallery } from '../components/game-gallery/game-gallery';
 import { gamePrice, publicWebUrl, storeError } from '../store-presentation';
@@ -20,7 +22,7 @@ type DetailState = { kind: 'loading' | 'missing' } | { kind: 'ready'; game: Stor
 type Ownership = 'checking' | 'owned' | 'available' | 'unavailable' | 'sign-in-required';
 
 @Component({
-  imports: [DatePipe, RouterLink, GameArtwork, GameGallery],
+  imports: [DatePipe, RouterLink, GameArtwork, GameGallery, WishlistButton],
   templateUrl: './game-detail.html',
   styleUrl: './game-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -74,6 +76,13 @@ export class GameDetail {
     if (result?.userId !== target.userId || result.gameId !== target.gameId) return 'checking';
     return result.status === 'available' && this.checkoutFeedback(target.gameId)?.owned ? 'unavailable' : result.status;
   });
+
+  constructor() {
+    inject(WishlistStore).watchGame(computed(() => {
+      const detail = this.state();
+      return detail.kind === 'ready' ? detail.game.id : null;
+    }));
+  }
 
   protected excerpt(description: string): string {
     const first = description.trim().split(/\r?\n/)[0];

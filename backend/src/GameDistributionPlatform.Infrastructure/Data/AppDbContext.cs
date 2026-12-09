@@ -20,6 +20,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<OrderItem> OrderItems => Set<OrderItem>();
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<UserLibrary> UserLibraries => Set<UserLibrary>();
+    public DbSet<UserWishlist> UserWishlists => Set<UserWishlist>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

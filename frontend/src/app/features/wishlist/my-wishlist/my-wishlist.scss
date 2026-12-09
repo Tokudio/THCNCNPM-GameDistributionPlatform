@@ -1,0 +1,21 @@
+@use '../../store/store' as store;
+@include store.page;
+@include store.states;
+
+.heading { margin-bottom: 1.25rem; }
+.page-announcement { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap; }
+.empty h2 { margin-bottom: 1rem; }
+.games { display: grid; gap: .8rem; margin: 0; padding: 0; list-style: none; }
+.game { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem; padding: .8rem;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 1rem; }
+.game-link { display: flex; flex: 1 1 15rem; align-items: center; gap: .85rem; min-width: 0; color: var(--text); text-decoration: none; }
+.game-link:hover h2 { text-decoration: underline; }
+.game h2 { font-size: 1.05rem; overflow-wrap: anywhere; }
+.cover { flex: 0 0 clamp(4.5rem, 18vw, 8rem); aspect-ratio: 16 / 10; border-radius: .55rem; }
+.price { display: flex; flex-wrap: wrap; gap: .35rem; margin: .3rem 0 0; }
+.discount { color: var(--store-cyan); }
+.actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.added { color: var(--muted); font-size: .82rem; }
+.paging { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; justify-content: center; margin-top: 1rem; }
+.paging .button { width: auto; }

@@ -61,6 +61,13 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'wishlist',
+    title: 'My Wishlist | Game Distribution',
+    canActivate: [authGuard],
+    data: { store: true, protected: true },
+    loadComponent: () => import('./features/wishlist/my-wishlist/my-wishlist').then(m => m.MyWishlist),
+  },
+  {
     path: 'library',
     title: 'My Library | Game Distribution',
     canActivate: [authGuard],

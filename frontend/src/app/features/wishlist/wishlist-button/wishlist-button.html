@@ -1,0 +1,20 @@
+<button type="button" class="button button-secondary wishlist-button"
+  [class.icon-only]="variant() === 'icon'" [class.saved]="pressed() === true"
+  [attr.aria-label]="label()" [attr.aria-pressed]="pressed()"
+  [attr.title]="pressed() === true ? 'Remove from wishlist' : pressed() === false ? 'Add to wishlist' : label()"
+  [attr.aria-busy]="busy()" [disabled]="disabled()"
+  (click)="activate()">
+  @if (busy()) {
+    <span aria-hidden="true">…</span>
+  } @else if (state().membership === 'error') {
+    <span aria-hidden="true">↻</span>
+  } @else if (variant() !== 'remove') {
+    <span class="heart" aria-hidden="true">{{ pressed() ? '♥' : '♡' }}</span>
+  }
+  @if (variant() !== 'icon') {
+    <span>{{ state().membership === 'error' ? 'Retry wishlist' : variant() === 'remove' ? 'Remove' : 'Wishlist' }}</span>
+  }
+</button>
+@if (state().message; as message) {
+  <p class="feedback" role="alert">{{ message }}</p>
+}

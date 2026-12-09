@@ -90,6 +90,8 @@ describe('Phase 8 User Library', () => {
       discountPercent: 0, categories: [], media: [], description: '', mockPaymentAvailable: true,
     });
     render();
+    const bookmark = await vi.waitFor(() => http.expectOne('/api/v1/wishlist/my/' + id));
+    bookmark.flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
     return vi.waitFor(() => http.expectOne(base + '/' + id));
   }
 
@@ -348,6 +350,8 @@ describe('Phase 8 User Library', () => {
     });
     render();
     expect(button('.buy').disabled).toBe(true);
+    const bookmark = await vi.waitFor(() => http.expectOne('/api/v1/wishlist/my/' + gameId));
+    bookmark.flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
     const ownership = await vi.waitFor(() => http.expectOne(base + '/' + gameId));
     ownership.flush(detail);
     render();

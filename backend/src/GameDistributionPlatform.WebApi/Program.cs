@@ -100,6 +100,7 @@ builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IGameService, GameService>();
 builder.Services.AddScoped<IOrderService, OrderService>();
 builder.Services.AddScoped<IUserLibraryService, UserLibraryService>();
+builder.Services.AddScoped<IUserWishlistService, UserWishlistService>();
 builder.Services.AddScoped<IGameDownloadService, GameDownloadService>();
 var demoPackages = isLocalEnvironment && !verifyOnly
     ? builder.Configuration.GetSection("GameDownloads:Packages").GetChildren()

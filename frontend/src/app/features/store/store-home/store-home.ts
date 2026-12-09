@@ -1,9 +1,10 @@
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import { catchError, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { Category, StoreCardGame, StoreGameDetails } from '../../../core/models/game-store.models';
 import { GameStoreService } from '../../../core/services/game-store.service';
+import { WishlistStore } from '../../../core/services/wishlist-store';
 import { GameArtwork } from '../components/game-artwork/game-artwork';
 import { GameCard } from '../components/game-card/game-card';
 import { storeError, toCards } from '../store-presentation';
@@ -51,6 +52,13 @@ export class StoreHome {
       startWith<Result<Category[]>>({ loading: true }),
     )),
   ), { requireSync: true });
+
+  constructor() {
+    inject(WishlistStore).watchVisibleGames(computed(() => {
+      const result = this.games();
+      return 'data' in result ? [...result.data.featured, ...result.data.recent].map(game => game.id) : [];
+    }));
+  }
 
   protected reloadGames(): void { this.retryGames.next(); }
   protected reloadCategories(): void { this.retryCategories.next(); }

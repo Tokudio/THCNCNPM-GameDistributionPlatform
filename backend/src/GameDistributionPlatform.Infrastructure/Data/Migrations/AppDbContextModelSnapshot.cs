@@ -17,7 +17,7 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.2")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -376,6 +376,29 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.ToTable("UserLibraries");
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.UserWishlist", b =>
+                {
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("AddedAt")
+                        .HasPrecision(7)
+                        .HasColumnType("datetime2(7)");
+
+                    b.HasKey("UserId", "GameId")
+                        .HasName("PK_UserWishlists");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("UserId", "AddedAt", "GameId")
+                        .IsDescending(false, true, false);
+
+                    b.ToTable("UserWishlists", "dbo");
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", b =>
                 {
                     b.Property<Guid>("Id")
@@ -678,6 +701,21 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.Navigation("Game");
 
                     b.Navigation("OrderItem");
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.UserWishlist", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Game", null)
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

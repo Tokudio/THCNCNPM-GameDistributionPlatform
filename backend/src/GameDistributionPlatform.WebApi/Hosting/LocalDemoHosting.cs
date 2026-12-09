@@ -13,7 +13,7 @@ internal sealed partial class LocalDemoHosting(bool verifyOnly, string? connecti
 {
     private const string DemoDatabase = "GameDistributionPlatform_Demo";
     private static readonly string[] SpaRoutes =
-        ["store", "checkout", "login", "register", "library", "profile", "admin", "access-denied"];
+        ["store", "checkout", "login", "register", "library", "wishlist", "profile", "admin", "access-denied"];
 
     public bool VerifyOnly { get; } = verifyOnly;
     public string? ConnectionString { get; } = connectionString;

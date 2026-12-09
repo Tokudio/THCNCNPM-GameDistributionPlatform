@@ -1,11 +1,12 @@
 import { DOCUMENT, NgTemplateOutlet } from '@angular/common';
-import { ChangeDetectionStrategy, Component, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, distinctUntilChanged, fromEvent, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
 import { Category, GameSort, Page, StoreCardGame, StoreQuery } from '../../../core/models/game-store.models';
 import { GameStoreService } from '../../../core/services/game-store.service';
+import { WishlistStore } from '../../../core/services/wishlist-store';
 import { GameCard } from '../components/game-card/game-card';
 import { minorUnits, storeError, toCards } from '../store-presentation';
 
@@ -87,6 +88,10 @@ export class GameCatalog {
   ), { requireSync: true });
 
   constructor() {
+    inject(WishlistStore).watchVisibleGames(computed(() => {
+      const result = this.result();
+      return 'page' in result ? result.page.items.map(game => game.id) : [];
+    }));
     effect(() => {
       if (this.compact()) return;
       const dialog = this.filterDialog()?.nativeElement;

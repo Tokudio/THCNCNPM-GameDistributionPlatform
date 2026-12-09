@@ -8,9 +8,16 @@ export function loginUrl(router: Router, returnUrl: string): UrlTree {
 }
 
 export function postLoginUrl(router: Router, returnUrl: string | null): UrlTree {
-  return returnUrl && /^\/(?:profile|access-denied|library(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?|store(?:\/games(?:\/[a-fA-F0-9-]+)?)?|checkout\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}(?:\/(?:payment|result))?|admin(?:\/categories|\/games(?:\/new|\/[a-fA-F0-9-]+\/edit)?|\/(?:orders|users)(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?)?)(?:[?#]|$)/.test(returnUrl)
-    ? router.parseUrl(returnUrl)
-    : router.createUrlTree(['/profile']);
+  const allowed = /^\/(?:profile|access-denied|wishlist|library(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?|store(?:\/games(?:\/[a-fA-F0-9-]+)?)?|checkout\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}(?:\/(?:payment|result))?|admin(?:\/categories|\/games(?:\/new|\/[a-fA-F0-9-]+\/edit)?|\/(?:orders|users)(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?)?)(?:[?#]|$)/;
+  if (returnUrl && !/[\u0000-\u001f\u007f]/.test(returnUrl) && allowed.test(returnUrl)) {
+    try {
+      decodeURI(returnUrl);
+      return router.parseUrl(returnUrl);
+    } catch {
+      // Invalid URI encoding falls back to the existing post-login destination.
+    }
+  }
+  return router.createUrlTree(['/profile']);
 }
 
 export const authGuard: CanActivateFn = (_route, state) => {

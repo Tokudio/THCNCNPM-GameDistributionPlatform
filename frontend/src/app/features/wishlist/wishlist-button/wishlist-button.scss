@@ -1,0 +1,7 @@
+:host { display: block; min-width: 0; }
+.wishlist-button { min-width: 2.75rem; min-height: 2.75rem; width: auto; gap: .4rem; }
+.wishlist-button:focus-visible { outline: 2px solid var(--store-cyan, var(--accent)); outline-offset: 3px; }
+.wishlist-button.saved { border-color: var(--accent); color: var(--store-cyan, var(--text)); }
+.icon-only { padding: .25rem; }
+.heart { font-size: 1.35rem; line-height: 1; }
+.feedback { color: var(--text); font-size: .8rem; margin: .45rem 0 0; overflow-wrap: anywhere; }

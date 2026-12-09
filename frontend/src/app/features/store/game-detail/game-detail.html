@@ -60,6 +60,7 @@
         <p role="alert">{{ feedback?.owned ? 'We could not load the library details for this game.' : 'We could not check ownership.' }}</p>
         <button class="button button-secondary" type="button" (click)="retryOwnership()">Retry ownership check</button>
       }
+      <app-wishlist-button class="detail-wishlist" [gameId]="game.id" [gameTitle]="game.title" />
       @if (purchasing()) { <p role="status">Creating your order…</p> }
       @if (feedback) { <p role="alert">{{ feedback.message }}</p> }
       @if (game.developer || game.publisher || game.releaseDate) {

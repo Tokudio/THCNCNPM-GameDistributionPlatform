@@ -1,12 +1,13 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StoreCardGame } from '../../../../core/models/game-store.models';
+import { WishlistButton } from '../../../wishlist/wishlist-button/wishlist-button';
 import { cardArtwork, gamePrice } from '../../store-presentation';
 import { GameArtwork } from '../game-artwork/game-artwork';
 
 @Component({
   selector: 'app-game-card',
-  imports: [RouterLink, GameArtwork],
+  imports: [RouterLink, GameArtwork, WishlistButton],
   templateUrl: './game-card.html',
   styleUrl: './game-card.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

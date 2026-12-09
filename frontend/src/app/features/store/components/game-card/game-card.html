@@ -1,14 +1,17 @@
-<a class="card" [class.compact]="compact()" [routerLink]="['/store/games', game().id]" [attr.aria-label]="'View details for ' + game().title">
-  <app-game-artwork class="cover" [source]="game().coverImageUrl" [fallback]="placeholder()" [alt]="'Cover art for ' + game().title" />
-  <div class="card-copy">
-    <h3>{{ game().title }}</h3>
-    @if (genres()) { <p class="genres">{{ genres() }}</p> }
-    <div class="card-bottom">
-      <div class="prices">
-        @if (price().original; as original) { <del>{{ original }}</del> <span class="discount">−{{ price().discount }}%</span> }
-        <strong [class.free]="price().free">{{ price().final }}</strong>
+<article class="card" [class.compact]="compact()">
+  <a class="card-link" [routerLink]="['/store/games', game().id]" [attr.aria-label]="'View details for ' + game().title">
+    <app-game-artwork class="cover" [source]="game().coverImageUrl" [fallback]="placeholder()" [alt]="'Cover art for ' + game().title" />
+    <div class="card-copy">
+      <h3>{{ game().title }}</h3>
+      @if (genres()) { <p class="genres">{{ genres() }}</p> }
+      <div class="card-bottom">
+        <div class="prices">
+          @if (price().original; as original) { <del>{{ original }}</del> <span class="discount">−{{ price().discount }}%</span> }
+          <strong [class.free]="price().free">{{ price().final }}</strong>
+        </div>
+        @if (!compact()) { <span class="details" aria-hidden="true">↗</span> }
       </div>
-      @if (!compact()) { <span class="details" aria-hidden="true">↗</span> }
     </div>
-  </div>
-</a>
+  </a>
+  <app-wishlist-button class="card-wishlist" variant="icon" [gameId]="game().id" [gameTitle]="game().title" />
+</article>

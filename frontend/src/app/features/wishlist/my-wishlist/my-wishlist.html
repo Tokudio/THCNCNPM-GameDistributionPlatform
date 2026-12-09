@@ -1,0 +1,77 @@
+<header class="heading">
+  <h1 #heading tabindex="-1">My Wishlist</h1>
+</header>
+@let state = result();
+<p class="page-announcement" aria-live="polite" aria-atomic="true">
+  @if (state.kind === 'ready' && state.page.items.length) {
+    Page {{ state.page.pageNumber }} of {{ state.page.totalPages }}
+  }
+</p>
+<section aria-label="Saved games" [attr.aria-busy]="state.kind === 'loading'">
+  @switch (state.kind) {
+    @case ('signed-out') {
+      <a class="button button-secondary" routerLink="/login" [queryParams]="{ returnUrl: '/wishlist' }">Sign in to view your wishlist</a>
+    }
+    @case ('loading') {
+      <p class="state" role="status">Loading your wishlist…</p>
+    }
+    @case ('error') {
+      <div class="state">
+        <p role="alert">{{ state.message }}</p>
+        <button #retryButton type="button" class="button button-secondary" (click)="retry()">Retry</button>
+      </div>
+    }
+    @case ('ready') {
+      @if (state.warning; as warning) {
+        <div class="state">
+          <p role="status">{{ warning }}</p>
+          <button type="button" class="button button-secondary" (click)="retry()">Retry</button>
+        </div>
+      }
+      @if (!state.page.items.length) {
+        <div class="state empty">
+          <h2>Your wishlist is empty</h2>
+          <a class="button button-primary" routerLink="/store/games">Explore the Store</a>
+        </div>
+      } @else {
+        <ul class="games">
+          @for (item of state.page.items; track item.gameId) {
+            <li class="game">
+              @if (item.game; as game) {
+                @let price = pricing(game);
+                <a class="game-link" [routerLink]="['/store/games', item.gameId]">
+                  <app-game-artwork class="cover" [source]="game.coverImageUrl" [fallback]="fallback($index)" alt="" />
+                  <div>
+                    <h2>{{ game.title }}</h2>
+                    <p class="price">
+                      @if (price.original) { <del>{{ price.original }}</del> <span class="discount">−{{ price.discount }}%</span> }
+                      <strong>{{ price.final }}</strong>
+                    </p>
+                  </div>
+                </a>
+              } @else {
+                <h2>Game no longer available</h2>
+              }
+              <div class="actions">
+                <span class="added">Saved <time [attr.datetime]="item.addedAt">{{ item.addedAt | date:'d MMM y' }}</time></span>
+                <app-wishlist-button variant="remove" [gameId]="item.gameId"
+                  [gameTitle]="item.game?.title ?? 'the unavailable game'"
+                  (removed)="afterRemove($index, state.page.pageNumber)" />
+              </div>
+            </li>
+          }
+        </ul>
+        @if (state.page.totalPages > 1) {
+          <nav class="paging" aria-label="Wishlist pages">
+            <button type="button" class="button button-secondary" [disabled]="state.page.pageNumber <= 1"
+              (click)="changePage(state.page.pageNumber - 1)">Previous</button>
+            <span>Page {{ state.page.pageNumber }} of {{ state.page.totalPages }}</span>
+            <button type="button" class="button button-secondary"
+              [disabled]="state.page.pageNumber >= state.page.totalPages || state.page.pageNumber >= 1000000"
+              (click)="changePage(state.page.pageNumber + 1)">Next</button>
+          </nav>
+        }
+      }
+    }
+  }
+</section>

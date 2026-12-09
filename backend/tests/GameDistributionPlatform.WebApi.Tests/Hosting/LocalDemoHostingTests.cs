@@ -30,6 +30,7 @@ public sealed class LocalDemoHostingTests : IDisposable
     [InlineData("/store/games")]
     [InlineData("/checkout/" + GameId + "/payment")]
     [InlineData("/library/" + GameId)]
+    [InlineData("/wishlist")]
     [InlineData("/admin/orders")]
     public async Task PublishedSpaRoutesServeIndexWithRevalidation(string path)
     {

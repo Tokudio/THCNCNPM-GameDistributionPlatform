@@ -71,6 +71,8 @@ describe('Phase 7 checkout', () => {
   async function confirmGameIsUnowned() {
     const ownership = await vi.waitFor(() => http.expectOne(libraryGameUrl));
     ownership.flush({ code: 'library_game_not_found' }, { status: 404, statusText: 'Not Found' });
+    const wishlist = await vi.waitFor(() => http.expectOne('/api/v1/wishlist/my/' + gameId));
+    wishlist.flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
     render();
   }
 

@@ -15,6 +15,7 @@ import { gamePrice } from './store-presentation';
 
 const games = '/api/v1/games';
 const categories = '/api/v1/categories';
+const wishlist = '/api/v1/wishlist/my';
 const category: Category = {
   id: '144d1387-dc08-4c39-99c2-a2665a43b2b8', name: 'Puzzle', slug: 'puzzle',
   description: null, isActive: true, isDefault: false,
@@ -119,6 +120,68 @@ describe('Public Store', () => {
     expect(view().querySelector('#genres a')?.getAttribute('href')).toBe(`/store/games?category=${category.id}`);
     expect(view().textContent).not.toContain('Inactive');
     http.expectNone(AUTH_API.me);
+    http.expectNone(req => req.url.startsWith(wishlist));
+  });
+
+  it('uses one wishlist batch on Home and keeps the bookmark button beside the detail link', async () => {
+    await signIn(['User']);
+    await open('/store');
+    const second = { ...game, id: 'b3c8526c-aa76-43e7-8f73-f57aab31e579', title: 'Another game' };
+    http.expectOne(categories).flush([]);
+    list().flush(page([game, second]));
+    detail().flush(game);
+    detail(second).flush(second);
+    render();
+    const status = await vi.waitFor(() => http.expectOne(req => req.url === `${wishlist}/status`));
+    expect(status.request.params.getAll('gameIds')).toEqual([game.id, second.id]);
+    expect(status.request.headers.get('Authorization')).toContain('Bearer ');
+    status.flush({ savedGameIds: [game.id] });
+    render();
+    const firstCard = view().querySelector('app-game-card')!;
+    expect(firstCard.querySelector('a button')).toBeNull();
+    const link = firstCard.querySelector('a')!;
+    expect(link.getAttribute('href')).toBe(`/store/games/${game.id}`);
+    expect(firstCard.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
+    (link as HTMLAnchorElement).click();
+    await vi.waitFor(() => expect(router.url).toBe(`/store/games/${game.id}`));
+    detail().flush(game);
+    render();
+    (await vi.waitFor(() => http.expectOne(`/api/v1/library/my/${game.id}`))).flush({ gameId: game.id, isOwned: true });
+    render();
+    expect(button('app-wishlist-button button').getAttribute('aria-pressed')).toBe('true');
+    (await vi.waitFor(() => http.expectOne(`${wishlist}/${game.id}`)))
+      .flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
+    render();
+    expect(button('app-wishlist-button button').getAttribute('aria-pressed')).toBe('false');
+    expect(view().querySelector(`a[href="/library/${game.id}"]`)).not.toBeNull();
+    http.expectNone(req => req.url.startsWith(wishlist));
+  });
+
+  it('cancels the old catalog batch when filters change and keeps results when the new batch fails', async () => {
+    const second = { ...game, id: 'b3c8526c-aa76-43e7-8f73-f57aab31e579', title: 'Search result' };
+    await signIn(['User']);
+    await open('/store/games?page=2');
+    http.expectOne(categories).flush([category]);
+    list().flush(page([game], 2, 13));
+    detail().flush(game);
+    render();
+    const batch = await vi.waitFor(() => http.expectOne(req => req.url === `${wishlist}/status`));
+    expect(batch.request.params.getAll('gameIds')).toEqual([game.id]);
+    await harness.navigateByUrl(`/store/games?search=signal&category=${category.id}&page=2`);
+    const next = list();
+    expect(next.request.params.get('pageNumber')).toBe('2');
+    expect(next.request.params.get('search')).toBe('signal');
+    expect(next.request.params.get('categoryId')).toBe(category.id);
+    next.flush(page([second], 2, 13));
+    detail(second).flush(second);
+    render();
+    expect(batch.cancelled).toBe(true);
+    const newBatch = await vi.waitFor(() => http.expectOne(req => req.url === `${wishlist}/status`));
+    expect(newBatch.request.params.getAll('gameIds')).toEqual([second.id]);
+    newBatch.flush({}, { status: 503, statusText: 'Unavailable' });
+    render();
+    expect(view().querySelector('.game-grid h3')?.textContent).toBe('Search result');
+    expect(view().querySelector('app-game-card [role="alert"]')?.textContent).toContain('Could not check');
   });
 
   it('uses cover art after a broken banner and lets the guest retry a failed homepage list', async () => {
@@ -342,6 +405,41 @@ describe('Public Store', () => {
     expect(view().textContent).toContain('Game not found');
   });
 
+  it('isolates detail membership across route IDs and leaves checkout, claim, and Library unchanged', async () => {
+    await signIn(['User']);
+    await open(`/store/games/${game.id}`);
+    detail().flush({ ...game, mockPaymentAvailable: true });
+    render();
+    const previous = await vi.waitFor(() => http.expectOne(`${wishlist}/${game.id}`));
+    http.expectOne(`/api/v1/library/my/${game.id}`).flush({ gameId: game.id, isOwned: true });
+    render();
+    expect(view().querySelector(`a[href="/library/${game.id}"]`)).not.toBeNull();
+
+    const free = { ...game, id: 'b3c8526c-aa76-43e7-8f73-f57aab31e579', price: 0, mockPaymentAvailable: true };
+    await harness.navigateByUrl(`/store/games/${free.id}`);
+    detail(free).flush(free);
+    render();
+    const endpoint = `${wishlist}/${free.id}`;
+    const current = await vi.waitFor(() => http.expectOne(endpoint));
+    expect(previous.cancelled).toBe(true);
+    expect(button('app-wishlist-button button').disabled).toBe(true);
+    http.expectOne(`/api/v1/library/my/${free.id}`).flush(
+      { code: 'library_game_not_found' }, { status: 404, statusText: 'Not Found' });
+    current.flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
+    render();
+    expect(button('.buy').textContent).toContain('Claim game');
+    button('app-wishlist-button button').click();
+    http.expectOne({ method: 'POST', url: endpoint }).flush({ gameId: free.id, addedAt: '2026-12-09T01:00:00Z' });
+    render();
+    expect(button('app-wishlist-button button').getAttribute('aria-pressed')).toBe('true');
+    expect(button('.buy').textContent).toContain('Claim game');
+    button('app-wishlist-button button').click();
+    http.expectOne({ method: 'DELETE', url: endpoint }).flush(null, { status: 204, statusText: 'No Content' });
+    render();
+    expect(button('app-wishlist-button button').getAttribute('aria-pressed')).toBe('false');
+    http.expectNone(req => req.url.startsWith('/api/v1/orders') || req.url.includes('/download'));
+  });
+
   it('uses the game cover when its detail banner fails to load', async () => {
     await open(`/store/games/${game.id}`);
     detail().flush(game);
@@ -389,6 +487,7 @@ describe('Public Store', () => {
     await signIn(['User']);
     fixture.detectChanges();
     expect(link('/profile')).toBeTruthy();
+    expect(link('/wishlist')).toBeTruthy();
     expect(link('/admin')).toBeNull();
     await signIn(['Admin']);
     fixture.detectChanges();
