@@ -1,70 +1,70 @@
 @let results = games();
 <section class="hero" aria-labelledby="home-title">
   <div class="hero-copy">
-    <p class="eyebrow">Discover the extraordinary</p>
-    <h1 id="home-title">Your next<br class="desktop-break" /> great adventure</h1>
-    <p class="intro">Curated worlds. Epic stories. Unlimited possibilities.<br /> Explore a digital universe built for the games you love.</p>
+    <p class="eyebrow">Sẵn sàng phiêu lưu</p>
+    <h1 id="home-title">Khám phá<br class="desktop-break" /> thế giới trò chơi</h1>
+    <p class="intro">Tìm trò chơi yêu thích, khám phá những tựa game mới và xây dựng thư viện của riêng bạn.</p>
   </div>
   <div class="hero-media">
     @if ('data' in results && results.data.hero; as game) {
-      <a class="hero-link" [routerLink]="['/store/games', game.id]" [attr.aria-label]="'View featured game ' + game.title">
-        <app-game-artwork [source]="game.bannerImageUrl" [alternate]="game.coverImageUrl" [alt]="'Artwork for ' + game.title" [eager]="true" />
-        <span class="featured-label">Featured world</span>
+      <a class="hero-link" [routerLink]="['/store/games', game.id]" [attr.aria-label]="'Xem trò chơi nổi bật ' + game.title">
+        <app-game-artwork [source]="game.bannerImageUrl" [alternate]="game.coverImageUrl" [alt]="'Ảnh minh họa của ' + game.title" [eager]="true" />
+        <span class="featured-label">Nổi bật</span>
         <strong>{{ game.title }}</strong>
       </a>
     } @else {
-      <app-game-artwork alt="Store illustration" [eager]="true" />
+      <app-game-artwork alt="" [eager]="true" />
     }
   </div>
   <div class="hero-actions">
-    <a class="button button-primary" routerLink="/store/games">Explore all games</a>
+    <a class="button button-primary" routerLink="/store/games">Khám phá trò chơi</a>
     @if ('data' in results && results.data.featured.length) {
-      <a class="button button-secondary featured-link" routerLink="/store" fragment="featured">View featured</a>
+      <a class="button button-secondary featured-link" routerLink="/store" fragment="featured">Xem trò chơi nổi bật</a>
     }
   </div>
 </section>
 
 <section class="store-section" id="featured" aria-labelledby="featured-title">
   <header class="section-heading">
-    <h2 id="featured-title"><span class="desktop-featured-title">Featured picks</span><span class="compact-featured-title">Featured games</span></h2>
-    <a class="section-link" routerLink="/store/games">Browse all games</a>
+    <h2 id="featured-title"><span class="desktop-featured-title">Trò chơi nổi bật</span><span class="compact-featured-title">Nổi bật</span></h2>
+    <a class="section-link" routerLink="/store/games">Xem tất cả trò chơi</a>
   </header>
   @if (results.loading) {
-    <p class="state" role="status">Loading featured games…</p>
+    <p class="state" role="status">Đang tải trò chơi nổi bật…</p>
   } @else if ('error' in results) {
-    <div class="state"><p role="alert">{{ results.error }}</p><button type="button" class="button button-secondary" (click)="reloadGames()">Retry</button></div>
+    <div class="state"><p role="alert">{{ results.error }}</p><button type="button" class="button button-secondary" (click)="reloadGames()">Thử lại</button></div>
   } @else if (results.data.featured.length) {
     <div class="featured-grid">
-      @for (game of results.data.featured; track game.id) { <app-game-card [game]="game" [index]="$index" /> }
+      @for (game of results.data.featured; track game.id) { <app-game-card [game]="game" [index]="$index" [vietnamese]="true" /> }
     </div>
   } @else {
-    <p class="state" role="status">No published games are available yet.</p>
+    <p class="state" role="status">Chưa có trò chơi nào được phát hành.</p>
   }
 </section>
 
 <section class="store-section" id="genres" aria-labelledby="genres-title">
-  <header class="section-heading"><h2 id="genres-title">Explore by genre</h2></header>
+  <header class="section-heading"><h2 id="genres-title">Khám phá thể loại</h2></header>
   @let genres = categories();
   @if (genres.loading) {
-    <p class="state" role="status">Loading categories…</p>
+    <p class="state" role="status">Đang tải thể loại…</p>
   } @else if ('error' in genres) {
-    <div class="state"><p role="alert">{{ genres.error }}</p><button type="button" class="button button-secondary" (click)="reloadCategories()">Retry categories</button></div>
+    <div class="state"><p role="alert">{{ genres.error }}</p><button type="button" class="button button-secondary" (click)="reloadCategories()">Tải lại thể loại</button></div>
   } @else if (genres.data.length) {
     <ul class="genre-grid">
       @for (category of genres.data; track category.id) {
-        <li><a routerLink="/store/games" [queryParams]="{ category: category.id }"><span class="genre-dot" aria-hidden="true"></span>{{ category.name }}<span class="genre-arrow" aria-hidden="true">↗</span></a></li>
+        <li><a routerLink="/store/games" [queryParams]="{ category: category.id }"><span class="genre-dot" aria-hidden="true"></span>{{ categoryName(category) }}<span class="genre-arrow" aria-hidden="true">↗</span></a></li>
       }
     </ul>
   } @else {
-    <p class="state" role="status">No categories are available yet.</p>
+    <p class="state" role="status">Chưa có thể loại nào.</p>
   }
 </section>
 
 @if ('data' in results && results.data.recent.length) {
   <section class="store-section recent" aria-labelledby="recent-title">
-    <header class="section-heading"><h2 id="recent-title">New and noteworthy</h2></header>
+    <header class="section-heading"><h2 id="recent-title">Trò chơi mới đáng chú ý</h2></header>
     <div class="recent-grid">
-      @for (game of results.data.recent; track game.id) { <app-game-card [game]="game" [index]="$index + 2" [compact]="true" /> }
+      @for (game of results.data.recent; track game.id) { <app-game-card [game]="game" [index]="$index + 2" [compact]="true" [vietnamese]="true" /> }
     </div>
   </section>
 }

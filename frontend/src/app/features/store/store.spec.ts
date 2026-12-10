@@ -101,23 +101,32 @@ describe('Public Store', () => {
   it('loads the guest homepage with the newest published hero, reusable cards and active category links', async () => {
     await open('/');
     expect(router.url).toBe('/store');
-    expect(view().textContent).toContain('Loading featured games');
-    expect(view().textContent).toContain('Loading categories');
+    expect(view().textContent).toContain('Đang tải trò chơi nổi bật');
+    expect(view().textContent).toContain('Đang tải thể loại');
+    const rolePlaying = { ...category, id: '7a4d1387-dc08-4c39-99c2-a2665a43b2b8', name: 'RPG', slug: 'rpg' };
     const fixtures = Array.from({ length: 6 }, (_, index) => ({ ...game, id: `${game.id.slice(0, -1)}${index}`,
-      title: `Signal Tower ${index + 1}`, price: index === 1 ? 0 : game.price }));
-    http.expectOne(categories).flush([category, { ...category, id: 'inactive', name: 'Inactive', isActive: false }]);
+      title: `Signal Tower ${index + 1}`, price: index === 1 ? 0 : game.price, categories: [rolePlaying, category] }));
+    http.expectOne(categories).flush([rolePlaying, category, { ...category, id: 'inactive', name: 'Inactive', isActive: false }]);
     const request = list();
     expect(request.request.params.get('pageSize')).toBe('9');
     request.flush(page(fixtures));
     http.expectNone(`${games}/${fixtures[4].id}`);
     for (const item of fixtures) detail(item).flush(item);
     render();
+    expect(view().querySelector('#home-title')?.textContent).toMatch(/Khám phá\s*thế giới trò chơi/);
+    expect(view().querySelector('.hero-link')?.getAttribute('aria-label')).toBe('Xem trò chơi nổi bật Signal Tower 1');
     expect(view().querySelector('.hero-link img')?.getAttribute('src')).toBe(game.bannerImageUrl);
+    expect(view().querySelector('.hero-link img')?.getAttribute('alt')).toBe('Ảnh minh họa của Signal Tower 1');
     expect(view().querySelectorAll('.featured-grid app-game-card')).toHaveLength(5);
     expect(view().querySelector('.recent-grid h3')?.textContent).toBe('Signal Tower 6');
-    expect(view().querySelector('.featured-grid .free')?.textContent).toBe('Free');
+    expect(view().querySelector('.featured-grid .free')?.textContent).toBe('Miễn phí');
     expect(view().querySelector('.featured-grid .prices')?.textContent).toContain('344.250 ₫');
-    expect(view().querySelector('#genres a')?.getAttribute('href')).toBe(`/store/games?category=${category.id}`);
+    expect(view().querySelector('.featured-grid .genres')?.textContent).toBe('Nhập vai (RPG) · Puzzle');
+    expect(view().querySelector('.featured-grid .card-link')?.getAttribute('aria-label')).toBe('Xem chi tiết Signal Tower 1');
+    expect(button('app-wishlist-button button').getAttribute('aria-label')).toBe('Đăng nhập để lưu Signal Tower 1 vào danh sách yêu thích');
+    expect(view().querySelector('#genres a')?.getAttribute('href')).toBe(`/store/games?category=${rolePlaying.id}`);
+    expect(view().querySelector('#genres a')?.textContent).toContain('Nhập vai (RPG)');
+    expect(view().querySelector(`#genres a[href$="${category.id}"]`)?.textContent).toContain('Puzzle');
     expect(view().textContent).not.toContain('Inactive');
     http.expectNone(AUTH_API.me);
     http.expectNone(req => req.url.startsWith(wishlist));
@@ -142,6 +151,7 @@ describe('Public Store', () => {
     const link = firstCard.querySelector('a')!;
     expect(link.getAttribute('href')).toBe(`/store/games/${game.id}`);
     expect(firstCard.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
+    expect(firstCard.querySelector('button')?.getAttribute('title')).toBe('Xóa khỏi danh sách yêu thích');
     (link as HTMLAnchorElement).click();
     await vi.waitFor(() => expect(router.url).toBe(`/store/games/${game.id}`));
     detail().flush(game);
@@ -181,15 +191,20 @@ describe('Public Store', () => {
     newBatch.flush({}, { status: 503, statusText: 'Unavailable' });
     render();
     expect(view().querySelector('.game-grid h3')?.textContent).toBe('Search result');
-    expect(view().querySelector('app-game-card [role="alert"]')?.textContent).toContain('Could not check');
+    expect(view().querySelector('app-game-card [role="alert"]')?.textContent).toContain('Không thể kiểm tra danh sách yêu thích');
   });
 
   it('uses cover art after a broken banner and lets the guest retry a failed homepage list', async () => {
     await open('/store');
-    http.expectOne(categories).flush([]);
+    http.expectOne(categories).flush({}, { status: 503, statusText: 'Unavailable' });
     list().error(new ProgressEvent('error'));
     render();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('Check your connection');
+    expect(view().querySelector('#featured [role=alert]')?.textContent).toContain('Hãy kiểm tra kết nối mạng');
+    expect(view().querySelector('#genres [role=alert]')?.textContent).toContain('Không thể tải nội dung');
+    expect(button('#featured button').textContent).toBe('Thử lại');
+    expect(button('#genres button').textContent).toBe('Tải lại thể loại');
+    button('#genres button').click();
+    http.expectOne(categories).flush([]);
     button('#featured button').click();
     list().flush(page([game]));
     detail().flush(game);
@@ -204,8 +219,10 @@ describe('Public Store', () => {
     http.expectOne(categories).flush([]);
     list().flush(page());
     render();
-    expect(view().textContent).toContain('No published games');
+    expect(view().textContent).toContain('Chưa có trò chơi nào được phát hành.');
+    expect(view().textContent).toContain('Chưa có thể loại nào.');
     expect(view().querySelector('.hero-media img')?.getAttribute('src')).toBe('store/artwork-wide.svg');
+    expect(view().querySelector('.hero-media img')?.getAttribute('alt')).toBe('');
     expect(view().querySelector('.hero-link')).toBeNull();
   });
 
@@ -224,9 +241,10 @@ describe('Public Store', () => {
     detail().flush(game);
     render();
     expect(view().querySelector<HTMLInputElement>('.catalog-search input')?.value).toBe('signal');
-    expect(view().querySelector('.count')?.textContent).toContain('13 games');
+    expect(view().querySelector('.count')?.textContent?.trim()).toBe('Tìm thấy 13 trò chơi');
     expect(view().querySelector('[aria-current=page]')?.textContent).toBe('2');
-    button('[aria-label="Next page"]').click();
+    expect(view().querySelector('[aria-current=page]')?.getAttribute('aria-label')).toBe('Trang 2');
+    button('[aria-label="Trang sau"]').click();
     const next = await vi.waitFor(list);
     expect(next.request.params.get('pageNumber')).toBe('3');
     expect(next.request.params.get('search')).toBe('signal');
@@ -242,7 +260,7 @@ describe('Public Store', () => {
     enter('.catalog-search input', '  signal  ');
     enter('#min-price', '100.01');
     enter('#max-price', '1');
-    expect(view().querySelector('#range-error')?.textContent).toContain('Minimum price cannot exceed');
+    expect(view().querySelector('#range-error')?.textContent).toContain('Giá thấp nhất không được vượt quá giá cao nhất');
     button('.apply').click();
     http.expectNone(req => req.url === games);
     enter('#max-price', '459000');
@@ -265,7 +283,7 @@ describe('Public Store', () => {
     expect(sorted.request.params.get('categoryId')).toBe(category.id);
     sorted.flush(page());
     render();
-    expect(view().textContent).toContain('No games found');
+    expect(view().textContent).toContain('Không tìm thấy trò chơi nào');
     button('.empty button').click();
     const reset = await vi.waitFor(list);
     expect(reset.request.params.get('categoryId')).toBeNull();
@@ -288,7 +306,7 @@ describe('Public Store', () => {
     expect(current.request.params.get('search')).toBe('new');
     current.flush(page());
     render();
-    expect(view().textContent).toContain('No games found');
+    expect(view().textContent).toContain('Không tìm thấy trò chơi nào');
     expect(view().textContent).not.toContain(game.title);
   });
 
@@ -318,6 +336,36 @@ describe('Public Store', () => {
     expect(searched.request.params.has('maxPrice')).toBe(false);
     expect(searched.request.params.get('sort')).toBe('2');
     searched.flush(page());
+  });
+
+  it('localizes catalog errors, filters and free cards while retaining API names and links', async () => {
+    const action = { ...category, id: '39d1387c-dc08-4c39-99c2-a2665a43b2b8', slug: 'action', name: 'Action' };
+    await open('/store/games');
+    expect(view().querySelector('.wide-title')?.textContent).toBe('Khám phá tất cả trò chơi');
+    expect(view().querySelector('.results [role=status]')?.textContent).toBe('Đang tải trò chơi…');
+    expect(view().querySelector<HTMLInputElement>('.catalog-search input')?.placeholder).toBe('Tìm theo tên trò chơi…');
+    expect([...view().querySelectorAll('option')].map(option => option.textContent)).toEqual([
+      'Mới nhất', 'Tên A–Z', 'Giá tăng dần', 'Giá giảm dần',
+    ]);
+    http.expectOne(categories).flush({}, { status: 503, statusText: 'Unavailable' });
+    list().error(new ProgressEvent('error'));
+    render();
+    expect(view().querySelector('fieldset [role=alert]')?.textContent).toContain('Không thể tải nội dung');
+    expect(view().querySelector('.results [role=alert]')?.textContent).toContain('Hãy kiểm tra kết nối mạng');
+    button('fieldset button').click();
+    http.expectOne(categories).flush([action, category]);
+    button('.results button').click();
+    const freeGame = { ...game, price: 0, categories: [action, category] };
+    list().flush(page([freeGame]));
+    detail().flush(freeGame);
+    render();
+    expect([...view().querySelectorAll('fieldset label')].map(label => label.textContent?.trim())).toContain('Hành động');
+    expect(view().querySelector('.genres')?.textContent).toBe('Hành động · Puzzle');
+    expect(view().querySelector('.count')?.textContent?.trim()).toBe('Tìm thấy 1 trò chơi');
+    expect(view().querySelector('.prices strong')?.textContent).toBe('Miễn phí');
+    expect(view().querySelector('.card-link')?.getAttribute('aria-label')).toBe('Xem chi tiết ' + game.title);
+    expect(view().querySelector('.card-link')?.getAttribute('href')).toBe('/store/games/' + game.id);
+    expect(button('.wishlist-button').title).toBe('Đăng nhập để lưu ' + game.title + ' vào danh sách yêu thích');
   });
 
   it('skips duplicate requests for equivalent query parameters and cancels details when leaving the catalog', async () => {
@@ -473,7 +521,7 @@ describe('Public Store', () => {
   it('gives the compact navigation toggle an accessible name with its visible label hidden', () => {
     const fixture = TestBed.createComponent(StoreHeader);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.menu-button').getAttribute('aria-label')).toBe('Menu');
+    expect(fixture.nativeElement.querySelector('.menu-button').getAttribute('aria-label')).toBe('Điều hướng');
   });
 
   it('preserves guest, user and admin navigation and uses the catalog for header search', async () => {
@@ -481,21 +529,93 @@ describe('Public Store', () => {
     fixture.detectChanges();
     const header: HTMLElement = fixture.nativeElement;
     const link = (url: string) => header.querySelector(`a[href^="${url}"]`);
-    expect(link('/login')).toBeTruthy();
-    expect(link('/register')).toBeTruthy();
+    expect(link('/login')?.textContent?.trim()).toBe('Đăng nhập');
+    expect(link('/register')?.textContent?.trim()).toBe('Đăng ký');
     expect(link('/admin')).toBeNull();
     await signIn(['User']);
     fixture.detectChanges();
+    const toggle = header.querySelector<HTMLButtonElement>('.account-toggle')!;
+    const panel = header.querySelector<HTMLElement>('#store-account-actions')!;
+    expect(panel.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-controls')).toBe(panel.id);
+    toggle.click();
+    fixture.detectChanges();
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
     expect(link('/profile')).toBeTruthy();
-    expect(link('/wishlist')).toBeTruthy();
+    expect(link('/library')?.textContent?.trim()).toBe('Thư viện của tôi');
+    expect(link('/wishlist')?.textContent?.trim()).toBe('Danh sách yêu thích');
     expect(link('/admin')).toBeNull();
     await signIn(['Admin']);
     fixture.detectChanges();
-    expect(link('/admin')).toBeTruthy();
+    expect(panel.hidden).toBe(true);
+    expect(link('/admin')?.textContent?.trim()).toBe('Quản trị');
     const search = header.querySelector<HTMLInputElement>('input')!;
+    expect(search.placeholder).toBe('Tìm trò chơi…');
+    expect(search.getAttribute('aria-label')).toBe('Tìm trò chơi theo tên');
     search.value = '  signal  ';
     header.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     await vi.waitFor(() => expect(router.url).toBe('/store/games?search=signal'));
+  });
+
+  it('dismisses the account disclosure before the compact menu and restores keyboard focus', async () => {
+    await signIn(['User']);
+    const fixture = TestBed.createComponent(StoreHeader);
+    fixture.detectChanges();
+    const header: HTMLElement = fixture.nativeElement;
+    const mobile = header.querySelector<HTMLButtonElement>('.menu-button')!;
+    const account = header.querySelector<HTMLButtonElement>('.account-toggle')!;
+    const profile = header.querySelector<HTMLAnchorElement>('a[href="/profile"]')!;
+    mobile.click();
+    account.click();
+    fixture.detectChanges();
+    profile.focus();
+    profile.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(mobile.getAttribute('aria-expanded')).toBe('true');
+    expect(document.activeElement).toBe(account);
+    account.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(mobile.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(mobile);
+  });
+
+  it('closes the account disclosure on outside interaction and emits the existing logout action', async () => {
+    await signIn(['User']);
+    const fixture = TestBed.createComponent(StoreHeader);
+    const signOut = vi.fn();
+    fixture.componentInstance.signOut.subscribe(signOut);
+    fixture.detectChanges();
+    const header: HTMLElement = fixture.nativeElement;
+    const account = header.querySelector<HTMLButtonElement>('.account-toggle')!;
+    const profile = header.querySelector<HTMLAnchorElement>('a[href="/profile"]')!;
+    const search = header.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const logout = header.querySelector<HTMLButtonElement>('.account-sign-out button')!;
+    account.click();
+    fixture.detectChanges();
+    profile.focus();
+    search.focus();
+    fixture.detectChanges();
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(search);
+
+    account.click();
+    fixture.detectChanges();
+    profile.focus();
+    document.body.click();
+    fixture.detectChanges();
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(account);
+    expect(signOut).not.toHaveBeenCalled();
+
+    account.click();
+    fixture.detectChanges();
+    logout.click();
+    fixture.detectChanges();
+    expect(signOut).toHaveBeenCalledTimes(1);
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(header.querySelector('.wordmark'));
   });
 
   it('rounds discounted minor units precisely at the schema scale and marks free games', () => {

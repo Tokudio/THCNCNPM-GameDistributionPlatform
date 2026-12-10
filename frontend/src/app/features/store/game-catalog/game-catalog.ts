@@ -8,7 +8,7 @@ import { Category, GameSort, Page, StoreCardGame, StoreQuery } from '../../../co
 import { GameStoreService } from '../../../core/services/game-store.service';
 import { WishlistStore } from '../../../core/services/wishlist-store';
 import { GameCard } from '../components/game-card/game-card';
-import { minorUnits, storeError, toCards } from '../store-presentation';
+import { minorUnits, storeError, toCards, vietnameseCategoryName } from '../store-presentation';
 
 type CatalogQuery = Required<Omit<StoreQuery, 'pageSize'>>;
 type Result = { loading: true } | { loading: false; page: Page<StoreCardGame> } | { loading: false; error: string };
@@ -51,6 +51,7 @@ export class GameCatalog {
     ? fromEvent<MediaQueryListEvent>(this.media, 'change').pipe(map(event => event.matches))
     : of(false), { initialValue: this.media?.matches ?? false });
   protected readonly sort = GameSort;
+  protected readonly categoryName = vietnameseCategoryName;
   protected readonly applied = signal(defaults);
   protected readonly form = inject(FormBuilder).nonNullable.group({
     search: ['', Validators.maxLength(200)],
@@ -63,7 +64,7 @@ export class GameCatalog {
     startWith(undefined),
     switchMap(() => this.api.categories().pipe(
       map(items => ({ items, loading: false, error: '' })),
-      catchError(error => of({ items: [] as Category[], loading: false, error: storeError(error) })),
+      catchError(error => of({ items: [] as Category[], loading: false, error: storeError(error, true) })),
       startWith({ items: [] as Category[], loading: true, error: '' }),
     )),
   ), { requireSync: true });
@@ -82,7 +83,7 @@ export class GameCatalog {
       switchMap(page => this.api.detailsFor(page.items).pipe(
         map(details => ({ loading: false, page: { ...page, items: toCards(page.items, details) } }) as const),
       )),
-      catchError(error => of<Result>({ loading: false, error: storeError(error) })),
+      catchError(error => of<Result>({ loading: false, error: storeError(error, true) })),
       startWith<Result>({ loading: true }),
     )),
   ), { requireSync: true });
@@ -101,9 +102,9 @@ export class GameCatalog {
 
   protected get priceError(): string {
     const { minPrice, maxPrice } = this.form.getRawValue();
-    if (this.form.controls.minPrice.invalid || this.form.controls.maxPrice.invalid) return 'Enter nonnegative prices with up to two decimal places.';
+    if (this.form.controls.minPrice.invalid || this.form.controls.maxPrice.invalid) return 'Nhập giá không âm, dùng dấu chấm và tối đa hai chữ số thập phân.';
     return minPrice && maxPrice && minorUnits(minPrice) > minorUnits(maxPrice)
-      ? 'Minimum price cannot exceed maximum price.' : '';
+      ? 'Giá thấp nhất không được vượt quá giá cao nhất.' : '';
   }
 
   protected apply(dialog?: HTMLDialogElement): void {

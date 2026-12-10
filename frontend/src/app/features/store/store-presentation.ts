@@ -1,7 +1,21 @@
-import { StoreCardGame, StoreGame, StoreGameDetails } from '../../core/models/game-store.models';
+import { Category, StoreCardGame, StoreGame, StoreGameDetails } from '../../core/models/game-store.models';
 
 const formatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
+const vietnameseCategories = new Map([
+  ['action', 'Hành động'],
+  ['adventure', 'Phiêu lưu'],
+  ['rpg', 'Nhập vai (RPG)'],
+  ['strategy', 'Chiến thuật'],
+  ['simulation', 'Mô phỏng'],
+  ['sports', 'Thể thao'],
+  ['racing', 'Đua xe'],
+  ['horror', 'Kinh dị'],
+]);
 export const wideArtwork = 'store/artwork-wide.svg';
+
+export function vietnameseCategoryName(category: Pick<Category, 'slug' | 'name'>): string {
+  return vietnameseCategories.get(category.slug) ?? category.name;
+}
 
 export function cardArtwork(index: number): string {
   return `store/artwork-${index % 6 + 1}.svg`;
@@ -53,7 +67,10 @@ export function gamePrice(game: Pick<StoreGame, 'price' | 'discountPercent' | 'c
   };
 }
 
-export function storeError(error: unknown): string {
+export function storeError(error: unknown, vietnamese = false): string {
   const status = typeof error === 'object' && error !== null && 'status' in error ? error.status : null;
+  if (vietnamese) {
+    return status === 0 ? 'Hãy kiểm tra kết nối mạng rồi thử lại.' : 'Không thể tải nội dung. Vui lòng thử lại.';
+  }
   return status === 0 ? 'Check your connection and try again.' : 'The store could not load this content. Try again.';
 }

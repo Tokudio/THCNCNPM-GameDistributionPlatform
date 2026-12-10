@@ -64,14 +64,19 @@ describe('Wishlist button', () => {
   });
 
   it('distinguishes loading from unsaved and toggles only after confirmed Add and Remove', async () => {
+    fixture.componentRef.setInput('vietnamese', true);
+    fixture.componentRef.setInput('variant', 'icon');
     await login();
     const read = startMembership();
     expect(button().disabled).toBe(true);
     expect(button().hasAttribute('aria-pressed')).toBe(false);
+    expect(button().getAttribute('aria-busy')).toBe('true');
+    expect(button().title).toBe('Đang kiểm tra danh sách yêu thích…');
     read.flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
     expect(button().getAttribute('aria-pressed')).toBe('false');
-    expect(button().getAttribute('aria-label')).toBe('Wishlist for Signal Tower');
+    expect(button().getAttribute('aria-label')).toBe('Danh sách yêu thích: Signal Tower');
+    expect(button().title).toBe('Thêm vào danh sách yêu thích');
     button().focus();
     expect(document.activeElement).toBe(button());
     button().click();
@@ -79,9 +84,12 @@ describe('Wishlist button', () => {
     fixture.detectChanges();
     expect(button().disabled).toBe(true);
     expect(button().getAttribute('aria-pressed')).toBe('false');
+    expect(button().title).toBe('Đang cập nhật danh sách yêu thích…');
     http.expectOne({ method: 'POST', url: endpoint }).flush(saved, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
     expect(button().getAttribute('aria-pressed')).toBe('true');
+    expect(button().getAttribute('aria-label')).toBe('Danh sách yêu thích: Signal Tower');
+    expect(button().title).toBe('Xóa khỏi danh sách yêu thích');
     button().click();
     http.expectOne({ method: 'DELETE', url: endpoint }).flush(null, { status: 204, statusText: 'No Content' });
     fixture.detectChanges();
@@ -101,6 +109,7 @@ describe('Wishlist button', () => {
   });
 
   it('announces a failed mutation, preserves the verified state and can retry', async () => {
+    fixture.componentRef.setInput('vietnamese', true);
     await login();
     startMembership().flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
@@ -109,7 +118,7 @@ describe('Wishlist button', () => {
       .flush({ code: 'wishlist_game_unavailable' }, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
     expect(button().getAttribute('aria-pressed')).toBe('false');
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('no longer available');
+    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain('Trò chơi này không còn lưu được');
     button().click();
     http.expectOne({ method: 'POST', url: endpoint }).flush(saved);
     fixture.detectChanges();

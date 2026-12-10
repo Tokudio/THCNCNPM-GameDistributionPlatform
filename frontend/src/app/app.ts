@@ -25,6 +25,10 @@ export class App {
     this.router.lastSuccessfulNavigation();
     return this.router.routerState.snapshot.root.firstChild?.data['store'] === true;
   });
+protected readonly vietnamesePage = computed(() => {
+    this.router.lastSuccessfulNavigation();
+return this.router.routerState.snapshot.root.firstChild?.data['lang'] === 'vi';
+  });
   protected readonly adminPage = computed(() => {
     this.router.lastSuccessfulNavigation();
     return this.router.routerState.snapshot.root.firstChild?.data['admin'] === true;

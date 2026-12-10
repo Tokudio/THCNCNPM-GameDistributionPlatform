@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { App } from './app';
+import { routes } from './app.routes';
 import { AUTH_API } from './core/auth/auth-api';
 import { AuthService } from './core/auth/auth.service';
 
@@ -28,6 +29,46 @@ describe('App', () => {
     expect(compiled.querySelector('header .brand')?.textContent).toContain('GameVault');
     expect(compiled.querySelector('nav a')?.getAttribute('href')).toBe('/register');
     expect(compiled.querySelector('main router-outlet')).not.toBeNull();
+  });
+
+  it('keeps the shared header Vietnamese on Home, Catalog and an untranslated store page', async () => {
+    const router = TestBed.inject(Router);
+    const http = TestBed.inject(HttpTestingController);
+    router.resetConfig(routes);
+    const fixture = TestBed.createComponent(App);
+    const host: HTMLElement = fixture.nativeElement;
+    fixture.detectChanges();
+    const finishStoreRequests = () => {
+      http.expectOne('/api/v1/categories').flush([]);
+      http.expectOne(request => request.url === '/api/v1/games').flush({
+        items: [], pageNumber: 1, pageSize: 9, totalCount: 0, totalPages: 0,
+      });
+      fixture.detectChanges();
+    };
+
+    await router.navigateByUrl('/');
+    finishStoreRequests();
+    expect(host.querySelector('.store-shell')?.getAttribute('lang')).toBe('vi');
+    expect(host.querySelector('.skip-link')?.textContent?.trim()).toBe('Đến nội dung chính');
+    expect(host.querySelector('.store-nav a')?.textContent?.trim()).toBe('Trang chủ');
+    expect(host.querySelector<HTMLAnchorElement>('a[href^="/login"]')?.search).toBe('?returnUrl=%2Fstore');
+
+    await router.navigateByUrl('/store/games');
+    finishStoreRequests();
+    expect(host.querySelector('.store-shell')?.getAttribute('lang')).toBe('vi');
+    expect(host.querySelector('.skip-link')?.textContent?.trim()).toBe('Đến nội dung chính');
+    expect(host.querySelector('.store-nav a[href="/store/games"]')?.textContent?.trim()).toBe('Cửa hàng');
+    expect(host.querySelector<HTMLAnchorElement>('a[href^="/login"]')?.search).toBe('?returnUrl=%2Fstore%2Fgames');
+
+    const gameId = 'c3c8526c-aa76-43e7-8f73-f57aab31e579';
+    await router.navigateByUrl('/store/games/' + gameId);
+    http.expectOne('/api/v1/games/' + gameId).flush({}, { status: 404, statusText: 'Not Found' });
+    fixture.detectChanges();
+    expect(host.querySelector('.store-shell')?.hasAttribute('lang')).toBe(false);
+    expect(host.querySelector('.skip-link')?.textContent?.trim()).toBe('Skip to main content');
+    expect(host.querySelector('.store-header')?.getAttribute('lang')).toBe('vi');
+    expect(host.querySelector('.store-nav a')?.textContent?.trim()).toBe('Trang chủ');
+    http.verify();
   });
 
   it('hides a signed-in view before browser history can cache that document', async () => {

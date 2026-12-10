@@ -1,35 +1,50 @@
-<header class="store-header" (keydown.escape)="closeMenu(menu)">
+@let labels = text;
+<header class="store-header" lang="vi" (keydown.escape)="closeMenu($event, menu)">
   <div class="header-content">
-    <a class="wordmark" routerLink="/store" aria-label="Game Distribution home" (click)="open.set(false)">
+    <a #brand class="wordmark" routerLink="/store" [attr.aria-label]="labels.brand" (click)="closeNavigation()">
       <span class="mark" aria-hidden="true"><img src="store/brand-mark.svg" alt="" width="40" height="37" /><b>G</b></span>
       <span>GAME <small>DISTRIBUTION</small></span>
     </a>
     <button #menu type="button" class="button button-secondary menu-button"
-      aria-label="Menu" [attr.aria-expanded]="open()" aria-controls="store-navigation" (click)="open.set(!open())">
-      <span aria-hidden="true">☰</span><span class="menu-label"> Menu</span>
+      [attr.aria-label]="labels.menu" [attr.aria-expanded]="open()" aria-controls="store-navigation" (click)="toggleNavigation()">
+      <span aria-hidden="true">☰</span><span class="menu-label"> {{ labels.menu }}</span>
     </button>
     <div id="store-navigation" class="navigation" [class.menu-open]="open()">
-      <nav class="store-nav" aria-label="Store">
+      <nav class="store-nav" [attr.aria-label]="labels.navigation">
         <a routerLink="/store" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }"
-          ariaCurrentWhenActive="page" (click)="open.set(false)">Home</a>
+          ariaCurrentWhenActive="page" (click)="selectNavigation(menu)">{{ labels.home }}</a>
         <a routerLink="/store/games" routerLinkActive="active" [class.checkout-active]="onCheckout()"
-          ariaCurrentWhenActive="page" (click)="open.set(false)">Store</a>
-        <a routerLink="/store" fragment="genres" (click)="open.set(false)">Categories</a>
+          ariaCurrentWhenActive="page" (click)="selectNavigation(menu)">{{ labels.store }}</a>
+        <a routerLink="/store" fragment="genres" (click)="selectNavigation(menu)">{{ labels.categories }}</a>
       </nav>
-      <form class="header-search" (submit)="search($event, headerSearch.value)" role="search" aria-label="Quick game search">
-        <button type="submit" aria-label="Search games">⌕</button>
-        <input #headerSearch type="search" aria-label="Search games by title" placeholder="Search games…" maxlength="200" />
+      <form class="header-search" (submit)="search($event, headerSearch.value, menu)" role="search" [attr.aria-label]="labels.quickSearch">
+        <button type="submit" class="button button-quiet search-submit" [attr.aria-label]="labels.search"><span aria-hidden="true">⌕</span></button>
+        <input #headerSearch type="search" [attr.aria-label]="labels.searchInput" [placeholder]="labels.searchPlaceholder" maxlength="200" />
       </form>
-      <nav class="account-links" aria-label="Account">
+      <nav class="account-links" [attr.aria-label]="labels.account">
         @if (auth.currentUser(); as user) {
-          @if (user.roles.includes('Admin')) { <a class="button button-secondary" routerLink="/admin" (click)="open.set(false)">Admin</a> }
-          <a class="button button-quiet" routerLink="/library" routerLinkActive="active-library" ariaCurrentWhenActive="page" (click)="open.set(false)">My Library</a>
-          <a class="button button-quiet" routerLink="/wishlist" routerLinkActive="active-library" ariaCurrentWhenActive="page" (click)="open.set(false)">My Wishlist</a>
-          <a class="button button-secondary" routerLink="/profile" (click)="open.set(false)"><span class="avatar" aria-hidden="true">{{ user.displayName.charAt(0).toUpperCase() }}</span> My profile</a>
-          <button type="button" class="button button-quiet" (click)="open.set(false); signOut.emit()">Sign out</button>
+          @if (user.roles.includes('Admin')) {
+            <a class="button button-secondary admin-link" routerLink="/admin" (click)="closeNavigation()">{{ labels.admin }}</a>
+          }
+          <div #account class="account-menu" routerLinkActive="account-current"
+            (focusout)="closeAccountOnFocusOut($event, account)"
+            (document:click)="closeAccountOnOutsideClick($event, account, accountTrigger)">
+            <button #accountTrigger type="button" class="button button-secondary account-toggle"
+              [attr.aria-expanded]="accountOpen()" aria-controls="store-account-actions" (click)="accountOpen.set(!accountOpen())">
+              <span class="avatar" aria-hidden="true">{{ user.displayName.charAt(0).toUpperCase() }}</span>
+              {{ labels.account }}
+              <span class="chevron" aria-hidden="true">▾</span>
+            </button>
+            <ul id="store-account-actions" class="account-panel" [hidden]="!accountOpen()">
+              <li><a class="button button-quiet account-item" routerLink="/profile" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.profile }}</a></li>
+              <li><a class="button button-quiet account-item" routerLink="/library" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.library }}</a></li>
+              <li><a class="button button-quiet account-item" routerLink="/wishlist" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.wishlist }}</a></li>
+              <li class="account-sign-out"><button type="button" class="button button-quiet account-item" (click)="closeNavigation(brand); signOut.emit()">{{ labels.signOut }}</button></li>
+            </ul>
+          </div>
         } @else {
-          <a class="button button-secondary" routerLink="/login" [queryParams]="{ returnUrl: router.url }" (click)="open.set(false)">Log in</a>
-          <a class="button button-primary" routerLink="/register" [queryParams]="{ returnUrl: router.url }" (click)="open.set(false)">Sign up</a>
+          <a class="button button-secondary" routerLink="/login" [queryParams]="{ returnUrl: router.url }" (click)="closeNavigation()">{{ labels.logIn }}</a>
+          <a class="button button-primary" routerLink="/register" [queryParams]="{ returnUrl: router.url }" (click)="closeNavigation()">{{ labels.signUp }}</a>
         }
       </nav>
     </div>

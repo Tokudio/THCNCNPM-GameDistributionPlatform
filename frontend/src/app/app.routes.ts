@@ -5,14 +5,14 @@ export const routes: Routes = [
   { path: '', pathMatch: 'full', redirectTo: 'store' },
   {
     path: 'store',
-    title: 'Game Distribution',
-    data: { store: true },
+    title: 'Trang chủ | Game Distribution',
+data: { store: true, lang: 'vi' },
     loadComponent: () => import('./features/store/store-home/store-home').then(m => m.StoreHome),
   },
   {
     path: 'store/games',
-    title: 'Explore all games | Game Distribution',
-    data: { store: true },
+    title: 'Khám phá tất cả trò chơi | Game Distribution',
+    data: { store: true, lang: 'vi' },
     loadComponent: () => import('./features/store/game-catalog/game-catalog').then(m => m.GameCatalog),
   },
   {

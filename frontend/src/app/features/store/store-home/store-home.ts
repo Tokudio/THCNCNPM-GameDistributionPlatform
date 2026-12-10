@@ -7,7 +7,7 @@ import { GameStoreService } from '../../../core/services/game-store.service';
 import { WishlistStore } from '../../../core/services/wishlist-store';
 import { GameArtwork } from '../components/game-artwork/game-artwork';
 import { GameCard } from '../components/game-card/game-card';
-import { storeError, toCards } from '../store-presentation';
+import { storeError, toCards, vietnameseCategoryName } from '../store-presentation';
 
 type HomeGames = { hero: (StoreCardGame & Pick<StoreGameDetails, 'bannerImageUrl'>) | null; featured: StoreCardGame[]; recent: StoreCardGame[] };
 type Result<T> = { loading: true } | { loading: false; data: T } | { loading: false; error: string };
@@ -22,6 +22,7 @@ export class StoreHome {
   private readonly api = inject(GameStoreService);
   private readonly retryGames = new Subject<void>();
   private readonly retryCategories = new Subject<void>();
+  protected readonly categoryName = vietnameseCategoryName;
   protected readonly games = toSignal(this.retryGames.pipe(
     startWith(undefined),
     switchMap(() => this.api.list({ pageSize: 9 }).pipe(
@@ -39,7 +40,7 @@ export class StoreHome {
           } as const;
         }),
       )),
-      catchError(error => of<Result<HomeGames>>({ loading: false, error: storeError(error) })),
+      catchError(error => of<Result<HomeGames>>({ loading: false, error: storeError(error, true) })),
       startWith<Result<HomeGames>>({ loading: true }),
     )),
   ), { requireSync: true });
@@ -48,7 +49,7 @@ export class StoreHome {
     startWith(undefined),
     switchMap(() => this.api.categories().pipe(
       map(data => ({ loading: false, data }) as const),
-      catchError(error => of<Result<Category[]>>({ loading: false, error: storeError(error) })),
+      catchError(error => of<Result<Category[]>>({ loading: false, error: storeError(error, true) })),
       startWith<Result<Category[]>>({ loading: true }),
     )),
   ), { requireSync: true });
