@@ -1,0 +1,9 @@
+@use '../wallet';
+@include wallet.page;
+@include wallet.details;
+@include wallet.fields;
+.review { margin-top: 1rem; }
+.review h3 { font-size: 1.05rem; margin: .85rem 0 .5rem; }
+.review-actions { margin-top: .8rem; }
+.field-error { color: var(--danger); min-height: 1em; font-size: .875rem; margin: .3rem 0 .55rem; }
+textarea { resize: vertical; }

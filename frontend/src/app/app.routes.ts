@@ -68,6 +68,27 @@ data: { store: true, lang: 'vi' },
     loadComponent: () => import('./features/wishlist/my-wishlist/my-wishlist').then(m => m.MyWishlist),
   },
   {
+    path: 'wallet',
+    title: 'Ví của tôi | Game Distribution',
+    canActivate: [authGuard],
+    data: { store: true, protected: true, lang: 'vi' },
+    loadComponent: () => import('./features/wallet/my-wallet/my-wallet').then(m => m.MyWallet),
+  },
+  {
+    path: 'wallet/topups/new',
+    title: 'Yêu cầu nạp tiền | Game Distribution',
+    canActivate: [authGuard],
+    data: { store: true, protected: true, lang: 'vi' },
+    loadComponent: () => import('./features/wallet/topup-form/topup-form').then(m => m.TopupForm),
+  },
+  {
+    path: 'wallet/topups/:id',
+    title: 'Chi tiết yêu cầu nạp | Game Distribution',
+    canActivate: [authGuard],
+    data: { store: true, protected: true, lang: 'vi' },
+    loadComponent: () => import('./features/wallet/topup-detail/topup-detail').then(m => m.TopupDetail),
+  },
+  {
     path: 'library',
     title: 'My Library | Game Distribution',
     canActivate: [authGuard],
@@ -122,6 +143,15 @@ data: { store: true, lang: 'vi' },
       {
         path: 'orders/:id', title: 'Chi tiết đơn hàng | GameVault',
         loadComponent: () => import('./features/admin/orders/order-detail/order-detail').then(m => m.OrderDetail),
+      },
+      {
+        path: 'wallet/topups', title: 'Quản lý nạp tiền | GameVault',
+        loadComponent: () => import('./features/admin/wallet/admin-wallet-topups').then(m => m.AdminWalletTopups),
+      },
+      {
+        path: 'wallet/topups/:id', title: 'Xử lý yêu cầu nạp | GameVault',
+        data: { reviewWallet: true },
+        loadComponent: () => import('./features/wallet/topup-detail/topup-detail').then(m => m.TopupDetail),
       },
       {
         path: 'users', title: 'Người dùng | GameVault',

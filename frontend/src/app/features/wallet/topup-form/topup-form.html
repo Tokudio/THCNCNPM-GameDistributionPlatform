@@ -1,0 +1,47 @@
+<div class="wallet-page narrow" lang="vi">
+  <a class="back" routerLink="/wallet">← Ví của tôi</a>
+  <header class="heading"><h1>Yêu cầu nạp tiền</h1></header>
+  <app-wallet-feedback />
+
+  @let state = summary.state();
+  @if (state.loading && !completed()) {
+    <p class="panel state" role="status">Đang kiểm tra trạng thái ví…</p>
+  } @else if (state.problem; as problem) {
+    <section class="panel">
+      <p class="notice notice-error" role="alert">{{ problem.message }}</p>
+      <button class="button button-secondary" type="button" (click)="summary.reload()">Thử lại</button>
+    </section>
+  } @else if (frozen()) {
+    <p class="notice" role="status">Ví đang bị khóa nên bạn chưa thể gửi yêu cầu nạp mới.</p>
+  } @else if (completed()) {
+    <div class="actions">
+      <a class="button button-primary" routerLink="/wallet">Về lịch sử yêu cầu</a>
+      <button class="button button-secondary" type="button" (click)="next()">Tạo yêu cầu mới</button>
+    </div>
+  } @else if (state.value) {
+    <section class="panel amount-panel">
+      <h2>Thông tin nạp tiền</h2>
+      <p class="muted">Số dư được cập nhật sau khi yêu cầu được duyệt.</p>
+      <form [formGroup]="form" novalidate (ngSubmit)="submit()">
+        <label for="wallet-amount">Số tiền muốn nạp</label>
+        <div class="amount-field">
+          <input id="wallet-amount" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
+            formControlName="amount" [readOnly]="wallet.locked()" required
+            [attr.aria-invalid]="showError() && !!error()" aria-describedby="wallet-amount-hint wallet-amount-error" />
+          <span aria-label="Đồng Việt Nam">VND</span>
+        </div>
+        <p id="wallet-amount-hint" class="muted hint">
+          Chỉ nhập chữ số. Khoảng tham khảo 10.000–5.000.000 ₫; hệ thống xác nhận hạn mức thực tế.
+        </p>
+        <p id="wallet-amount-error" [class.field-error]="showError() && error()" role="status">
+          @if (showError() && error()) { {{ error() }} }
+          @else if (formatted(); as preview) { {{ preview }} }
+        </p>
+        <div class="actions">
+          <button class="button button-primary" type="submit" [disabled]="wallet.locked()">Gửi yêu cầu nạp tiền</button>
+          <a class="button button-quiet" routerLink="/wallet">Quay lại</a>
+        </div>
+      </form>
+    </section>
+  }
+</div>

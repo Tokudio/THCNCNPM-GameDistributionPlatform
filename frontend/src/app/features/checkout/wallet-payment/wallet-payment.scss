@@ -1,0 +1,12 @@
+:host { display: block; min-width: 0; }
+.wallet-payment { margin-top: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: .85rem; background: var(--input); }
+h3, h4 { margin: 0; }
+.muted { color: var(--muted); font-size: .875rem; margin: .4rem 0 .8rem; }
+.totals { margin: .8rem 0; }
+.totals div { display: flex; justify-content: space-between; gap: .5rem; flex-wrap: wrap; padding: .45rem 0; border-bottom: 1px solid var(--border); }
+dt { color: var(--muted); }
+dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: .55rem; }
+.button { width: auto; min-height: 2.65rem; white-space: normal; text-align: center; }
+.confirm { margin-top: 1rem; padding: .8rem; border: 1px solid var(--border); border-radius: .65rem; }
+@media (max-width: 35rem) { .actions .button { width: 100%; } }

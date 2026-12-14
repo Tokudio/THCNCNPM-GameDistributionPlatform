@@ -21,6 +21,10 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<UserLibrary> UserLibraries => Set<UserLibrary>();
     public DbSet<UserWishlist> UserWishlists => Set<UserWishlist>();
+    public DbSet<Wallet> Wallets => Set<Wallet>();
+    public DbSet<WalletTopupRequest> WalletTopupRequests => Set<WalletTopupRequest>();
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+    public DbSet<WalletOperation> WalletOperations => Set<WalletOperation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,5 +43,13 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
         // Áp dụng tất cả các cấu hình IEntityTypeConfiguration trong assembly này
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+
+        if (Database.IsSqlServer())
+        {
+            var wallet = modelBuilder.Entity<Wallet>();
+            wallet.Property(row => row.RowVersion).IsRowVersion();
+            wallet.Property(row => row.Currency).UseCollation("Latin1_General_100_BIN2");
+            modelBuilder.Entity<WalletOperation>().Property(row => row.RequestHash).HasColumnType("binary(32)");
+        }
     }
 }

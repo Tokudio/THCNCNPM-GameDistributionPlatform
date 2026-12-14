@@ -1,7 +1,10 @@
 using System.Text;
+using System.Xml.Linq;
 using GameDistributionPlatform.Infrastructure.Data;
 using GameDistributionPlatform.Infrastructure.Data.Seeding;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
+using Microsoft.AspNetCore.DataProtection.Repositories;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -70,6 +73,7 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
         builder.ConfigureServices(services =>
         {
             services.AddDataProtection().UseEphemeralDataProtectionProvider();
+            services.Configure<KeyManagementOptions>(options => options.XmlRepository = new FixtureKeyRepository());
 
             // 1. Loại bỏ các Service Registration liên quan đến SQL Server Provider cho AppDbContext
             services.RemoveAll<DbContextOptions<AppDbContext>>();
@@ -134,6 +138,22 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>
             _sqliteConnection?.Close();
             _sqliteConnection?.Dispose();
             _sqliteConnection = null;
+        }
+    }
+
+    // The hosted key-ring warmup needs its own in-memory repository as well as the ephemeral protector.
+    private sealed class FixtureKeyRepository : IXmlRepository
+    {
+        private readonly List<XElement> elements = [];
+
+        public IReadOnlyCollection<XElement> GetAllElements()
+        {
+            lock (elements) return elements.Select(element => new XElement(element)).ToArray();
+        }
+
+        public void StoreElement(XElement element, string friendlyName)
+        {
+            lock (elements) elements.Add(new XElement(element));
         }
     }
 }

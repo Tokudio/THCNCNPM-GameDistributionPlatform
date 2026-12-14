@@ -3,7 +3,7 @@
   <nav class="crumb" aria-label="Breadcrumb"><a routerLink="/store/games">Store</a> / <span aria-current="page">Checkout</span></nav>
   @if (state.kind === 'ready') {
     @switch (outcome(state.order)) {
-      @case ('paid') { <h1>Payment successful</h1> }
+      @case ('paid') { <h1>{{ state.order.paymentMethod === method.Wallet ? 'Đã thanh toán bằng ví' : 'Payment successful' }}</h1> }
       @case ('free') { <h1>Game claimed</h1> }
       @case ('failed') { <h1>Payment failed</h1> }
       @case ('pending') { <h1>Payment pending</h1> }
@@ -28,7 +28,13 @@
   <section class="panel result-panel" [class.success]="result === 'paid' || result === 'free'" [class.failed]="result === 'failed'">
     <div class="result-mark" aria-hidden="true">{{ result === 'paid' || result === 'free' ? '✓' : result === 'failed' ? '×' : '⋯' }}</div>
     @switch (result) {
-      @case ('paid') { <h2>Your library just got bigger!</h2><p>{{ order.items[0]?.gameTitle }} is now part of your game library.</p> }
+      @case ('paid') {
+        @if (order.paymentMethod === method.Wallet) {
+          <h2>Trò chơi đã được thêm vào thư viện</h2><p>{{ order.items[0]?.gameTitle }} đã thuộc bộ sưu tập của bạn.</p>
+        } @else {
+          <h2>Your library just got bigger!</h2><p>{{ order.items[0]?.gameTitle }} is now part of your game library.</p>
+        }
+      }
       @case ('free') { <h2>Added to your library</h2><p>{{ order.items[0]?.gameTitle }} is yours. No payment was needed.</p> }
       @case ('failed') { <h2>Something went wrong</h2><p>{{ order.paymentMessage || 'The simulated payment failed. No money was charged.' }}</p> }
       @case ('pending') { <h2>Awaiting payment</h2><p>This order has no completed payment.</p> }
@@ -38,7 +44,7 @@
       <div><dt>Order total</dt><dd>{{ money(order.totalAmount, order.currency) }}</dd></div></dl>
     <div class="actions">
       @if (result === 'paid' || result === 'free') {
-        <a class="button button-primary" routerLink="/library">Go to My Library</a>
+        <a class="button button-primary" routerLink="/library">{{ order.paymentMethod === method.Wallet ? 'Mở thư viện' : 'Go to My Library' }}</a>
       }
       <a class="button" [class.button-primary]="result !== 'paid' && result !== 'free'"
         [class.button-secondary]="result === 'paid' || result === 'free'" routerLink="/store/games">Back to Store</a>

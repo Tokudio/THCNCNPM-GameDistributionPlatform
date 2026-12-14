@@ -3,7 +3,9 @@ using System.Security.Claims;
 using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
+using GameDistributionPlatform.WebApi.Hosting;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 
 namespace GameDistributionPlatform.WebApi.Controllers;
@@ -37,6 +39,17 @@ public sealed class OrdersController(IOrderService orders, ILogger<OrdersControl
         var result = await orders.CompleteMockPaymentAsync(UserId(), id, request.Outcome!.Value, cancellationToken);
         logger.LogInformation("Mock payment for order {OrderId} returned status {Status}.", result.OrderId, result.PaymentStatus);
         return result;
+    }
+
+    [HttpPost("{id:guid}/wallet-payment")]
+    [ServiceFilter(typeof(WalletFeatureGate))]
+    public Task<WalletCheckoutReceipt> WalletPayment(Guid id, [FromServices] IWalletCheckoutService checkout,
+        CancellationToken cancellationToken)
+    {
+        if (HttpContext.Features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true || Request.ContentLength > 0)
+            throw WalletException.Invalid("wallet_unexpected_body", "Wallet payment does not accept a request body.");
+
+        return checkout.PayAsync(WalletRequest.UserId(User), id, WalletRequest.Key(Request), cancellationToken);
     }
 
     private Guid UserId() => Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var userId)

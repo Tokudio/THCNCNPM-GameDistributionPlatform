@@ -1,0 +1,28 @@
+@if (wallet.action(); as action) {
+  @if (action.phase !== 'confirmed' || showConfirmed()) {
+    <section class="feedback" aria-label="Kết quả yêu cầu">
+      @if (action.phase === 'sending' || action.phase === 'checking') {
+        <p class="notice" role="status">{{ action.message }}</p>
+      } @else if (action.phase === 'uncertain') {
+        <p class="notice" role="status">
+          <strong>Chưa xác nhận kết quả.</strong> {{ action.message }}
+        </p>
+        <div class="actions">
+          <button type="button" class="button button-secondary" (click)="wallet.recover()">Tra biên nhận</button>
+          <button type="button" class="button button-quiet" (click)="wallet.retry()">Gửi lại cùng yêu cầu</button>
+        </div>
+        <p class="muted">{{ action.kind === 'demo-topup'
+          ? 'Nếu tải lại trang, hãy kiểm tra số dư trước khi nạp lại.'
+          : 'Nếu tải lại trang, hãy kiểm tra lịch sử trước khi gửi yêu cầu mới.' }}</p>
+      } @else {
+        <p class="notice" [class.notice-success]="action.phase === 'confirmed'"
+          [class.notice-error]="action.phase === 'error'" [attr.role]="action.phase === 'error' ? 'alert' : 'status'">
+          {{ action.message }}
+          @if (action.kind === 'create-topup' && action.topup; as topup) {
+            <a [routerLink]="['/wallet/topups', topup.id]">Xem yêu cầu</a>
+          }
+        </p>
+      }
+    </section>
+  }
+}

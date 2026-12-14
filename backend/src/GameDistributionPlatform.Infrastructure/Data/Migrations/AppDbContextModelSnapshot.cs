@@ -331,6 +331,10 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.HasIndex("OrderId", "IdempotencyKey")
                         .IsUnique();
 
+                    b.HasIndex(new[] { "OrderId" }, "IX_Payments_OrderId_Succeeded")
+                        .IsUnique()
+                        .HasFilter("[Status] = 1");
+
                     b.ToTable("Payments", t =>
                         {
                             t.HasCheckConstraint("CK_Payment_Amount", "[Amount] >= 0");
@@ -397,6 +401,236 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         .IsDescending(false, true, false);
 
                     b.ToTable("UserWishlists", "dbo");
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.Wallet", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Balance")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)")
+                        .UseCollation("Latin1_General_100_BIN2");
+
+                    b.Property<long>("LastSequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "Currency")
+                        .IsUnique();
+
+                    b.ToTable("Wallets", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_Wallets_Balance", "CAST([Balance] AS decimal(18,2)) >= 0");
+
+                            t.HasCheckConstraint("CK_Wallets_Currency", "[Currency] = 'VND'");
+
+                            t.HasCheckConstraint("CK_Wallets_LastSequence", "[LastSequence] >= 0");
+
+                            t.HasCheckConstraint("CK_Wallets_Status", "[Status] IN (0, 1)");
+                        });
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.WalletOperation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ActorUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("FingerprintVersion")
+                        .HasColumnType("int");
+
+                    b.Property<int>("HttpStatus")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("IdempotencyKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Operation")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OutcomeCode")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<int>("ReceiptVersion")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RequestHash")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("binary(32)")
+                        .IsFixedLength();
+
+                    b.Property<Guid>("ResourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorUserId", "Operation", "IdempotencyKey")
+                        .IsUnique();
+
+                    b.ToTable("WalletOperations", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_WalletOperations_Receipt", "[FingerprintVersion] > 0 AND [ReceiptVersion] > 0 AND [HttpStatus] BETWEEN 200 AND 599");
+
+                            t.HasCheckConstraint("CK_WalletOperations_Type", "[Operation] IN (0, 1, 2)");
+                        });
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.WalletTopupRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("RequestedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ReviewedByUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("WalletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReviewedByUserId");
+
+                    b.HasIndex("RequestedAtUtc", "Id")
+                        .IsDescending();
+
+                    b.HasIndex("Status", "RequestedAtUtc", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.HasIndex("WalletId", "RequestedAtUtc", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("WalletTopupRequests", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_WalletTopupRequests_Amount", "CAST([Amount] AS decimal(18,2)) > 0 AND\nCAST([Amount] AS decimal(18,2)) = CAST([Amount] AS bigint)");
+
+                            t.HasCheckConstraint("CK_WalletTopupRequests_Decision", "([Status] = 0 AND [ReviewedAtUtc] IS NULL AND [ReviewedByUserId] IS NULL AND [RejectionReason] IS NULL)\nOR ([Status] IN (1, 2) AND [ReviewedAtUtc] IS NOT NULL AND [ReviewedAtUtc] >= [RequestedAtUtc]\n    AND [ReviewedByUserId] IS NOT NULL\n    AND (([Status] = 1 AND [RejectionReason] IS NULL)\n        OR ([Status] = 2 AND [RejectionReason] IS NOT NULL AND TRIM([RejectionReason]) <> '')))");
+                        });
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.WalletTransaction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("BalanceAfter")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("BalanceBefore")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid?>("PaymentId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("PostedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("Sequence")
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid?>("TopupRequestId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Type")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("WalletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("WalletOperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PaymentId")
+                        .IsUnique()
+                        .HasFilter("[PaymentId] IS NOT NULL");
+
+                    b.HasIndex("TopupRequestId")
+                        .IsUnique()
+                        .HasFilter("[TopupRequestId] IS NOT NULL");
+
+                    b.HasIndex("WalletOperationId")
+                        .IsUnique();
+
+                    b.HasIndex("WalletId", "Sequence")
+                        .IsUnique()
+                        .IsDescending(false, true);
+
+                    b.HasIndex("WalletId", "TopupRequestId");
+
+                    b.HasIndex("WalletId", "Type", "PostedAtUtc");
+
+                    b.ToTable("WalletTransactions", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_WalletTransactions_Money", "CAST([Amount] AS decimal(18,2)) > 0 AND CAST([BalanceBefore] AS decimal(18,2)) >= 0\nAND CAST([BalanceAfter] AS decimal(18,2)) >= 0");
+
+                            t.HasCheckConstraint("CK_WalletTransactions_Sequence", "[Sequence] > 0");
+
+                            t.HasCheckConstraint("CK_WalletTransactions_SourceAndBalance", "([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) - CAST([Amount] AS decimal(18,2)))");
+                        });
                 });
 
             modelBuilder.Entity("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", b =>
@@ -716,6 +950,64 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.Wallet", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.WalletOperation", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ActorUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.WalletTopupRequest", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByUserId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Wallet", null)
+                        .WithMany()
+                        .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.WalletTransaction", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Payment", null)
+                        .WithMany()
+                        .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Wallet", null)
+                        .WithMany()
+                        .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.WalletOperation", null)
+                        .WithMany()
+                        .HasForeignKey("WalletOperationId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.WalletTopupRequest", null)
+                        .WithMany()
+                        .HasForeignKey("WalletId", "TopupRequestId")
+                        .HasPrincipalKey("WalletId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
                 });
 
             modelBuilder.Entity("Microsoft.AspNetCore.Identity.IdentityRoleClaim<System.Guid>", b =>

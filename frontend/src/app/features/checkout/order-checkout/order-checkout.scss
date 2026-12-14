@@ -10,6 +10,9 @@
 .method p, .game p { margin: .25rem 0 0; font-size: .88rem; }
 .notice-box { margin: 2rem 0; padding: 1rem 1.2rem; background: var(--input); border-radius: .8rem; }
 .payment-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
+.payment-methods { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: .75rem; }
+.payment-methods .button { white-space: normal; }
+.payment-methods .button[aria-pressed='true'] { border-color: var(--accent); color: var(--accent-text); }
 .primary-action { width: 100%; }
 .payment-actions .button:disabled { opacity: .75; cursor: not-allowed; }
 .back-link { display: inline-block; color: var(--store-cyan); margin-top: 1rem; }

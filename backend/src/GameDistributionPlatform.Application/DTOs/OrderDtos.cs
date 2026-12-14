@@ -39,7 +39,7 @@ public sealed record OrderResponse(
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
     decimal TotalAmount,
     IReadOnlyList<OrderItemResponse> Items, PaymentStatus? PaymentStatus, string? PaymentMessage,
-    bool OwnershipGranted, bool MockPaymentAvailable);
+    bool OwnershipGranted, bool MockPaymentAvailable, PaymentMethod? PaymentMethod = null);
 
 public sealed record OrderSummaryResponse(
     Guid Id, string OrderCode, OrderStatus Status, string Currency, DateTime CreatedAt,

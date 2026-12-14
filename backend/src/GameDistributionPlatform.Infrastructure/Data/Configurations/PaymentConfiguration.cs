@@ -1,4 +1,5 @@
 using GameDistributionPlatform.Domain.Entities;
+using GameDistributionPlatform.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -60,5 +61,9 @@ public class PaymentConfiguration : IEntityTypeConfiguration<Payment>
 
         builder.HasIndex(p => new { p.OrderId, p.IdempotencyKey })
             .IsUnique();
+
+        builder.HasIndex(p => p.OrderId, "IX_Payments_OrderId_Succeeded")
+            .IsUnique()
+            .HasFilter($"[Status] = {(int)PaymentStatus.Succeeded}");
     }
 }

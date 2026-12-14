@@ -1,0 +1,123 @@
+<div class="wallet-page" lang="vi">
+  <header class="heading">
+    <div><h1>Ví của tôi</h1>
+      @if (summary.state().value && !demo()) { <p class="muted">Theo dõi số dư, giao dịch và yêu cầu nạp tiền.</p> }
+    </div>
+  </header>
+  <app-wallet-feedback [showConfirmed]="wallet.action()?.kind === 'demo-topup'" />
+
+  @let current = summary.state();
+  @if (current.loading) {
+    <div class="panel state" role="status">Đang tải thông tin ví…</div>
+  } @else if (current.problem; as problem) {
+    <div class="panel">
+      <p class="notice notice-error" role="alert">{{ problem.message }}</p>
+      <button class="button button-secondary" type="button" (click)="summary.reload()">Thử lại</button>
+    </div>
+  } @else if (current.value; as balance) {
+    <section class="panel balance" aria-labelledby="balance-title">
+      <div>
+        <h2 id="balance-title">Số dư hiện tại</h2>
+        <p class="balance-value">{{ money(balance.balance, balance.currency) }}</p>
+        @if (!demo()) {
+          <p class="balance-info"><span>{{ balance.currency }}</span>
+            <span class="status" [class.negative]="balance.status === frozen">{{ walletLabel(balance.status) }}</span>
+          </p>
+          @if (balance.updatedAtUtc; as updated) {
+            <p class="muted timestamp">Cập nhật <time [attr.datetime]="updated">{{ date(updated) }}</time></p>
+          }
+        }
+      </div>
+      @if (!demo() && balance.status !== frozen) {
+        <a class="button button-primary" routerLink="/wallet/topups/new">Yêu cầu nạp tiền</a>
+      }
+    </section>
+    @if (demo()) {
+      @if (balance.status === frozen) {
+        <p class="notice frozen" role="status">Ví đang bị khóa.</p>
+      } @else {
+        <form class="panel demo-topup" [formGroup]="demoForm" (ngSubmit)="submitDemo()" novalidate>
+          <label for="demo-wallet-amount">Số tiền muốn nạp</label>
+          <p id="demo-wallet-hint" class="muted">Tiền ảo dùng để trình diễn, đơn vị VND.</p>
+          <input id="demo-wallet-amount" type="text" inputmode="numeric" autocomplete="off"
+            formControlName="amount" required [readOnly]="wallet.locked()" [attr.aria-invalid]="!!demoError()"
+            aria-describedby="demo-wallet-hint demo-wallet-error" (input)="demoError.set(null)" />
+          <p id="demo-wallet-error" class="field-error" aria-live="polite">{{ demoError() }}</p>
+          <button class="button button-primary" type="submit" [disabled]="wallet.locked()">Nạp tiền</button>
+        </form>
+      }
+    }
+    @if (!demo()) {
+    @if (balance.status === frozen) {
+      <p class="notice frozen" role="status">Ví đang bị khóa nên bạn chưa thể gửi yêu cầu nạp mới. Số dư và lịch sử vẫn có thể xem được.</p>
+    }
+
+    <div class="sections">
+      <section class="panel" aria-labelledby="tx-title">
+        <header class="list-heading"><h2 id="tx-title">Lịch sử giao dịch</h2></header>
+        @let tx = transactions.state();
+        @if (tx.loading && !tx.value) { <p class="state" role="status">Đang tải giao dịch…</p> }
+        @if (tx.problem; as problem) { <p class="notice notice-error" role="alert">{{ problem.message }}</p> }
+        @if (tx.value; as page) {
+          <ul class="records">
+            @for (entry of page.items; track entry.id) {
+              <li class="record transaction">
+                <strong>{{ transaction(entry.type) }}</strong>
+                <strong class="amount">{{ money(entry.amount) }}</strong>
+                <time class="muted" [attr.datetime]="entry.postedAtUtc">{{ date(entry.postedAtUtc) }}</time>
+                <span class="muted amount">Số dư sau giao dịch {{ money(entry.balanceAfter) }}</span>
+                @if (entry.topupRequestId; as id) {
+                  <a class="code" [routerLink]="['/wallet/topups', id]">Xem yêu cầu nạp</a>
+                } @else if (entry.paymentId; as id) {
+                  <span class="code muted">Mã thanh toán {{ id }}</span>
+                }
+              </li>
+            } @empty { <li class="state">Bạn chưa có giao dịch nào.</li> }
+          </ul>
+          @if (page.nextCursor) {
+            <button class="button button-secondary load-more" type="button" [disabled]="tx.loading" (click)="transactions.loadMore()">
+              {{ tx.loading ? 'Đang tải…' : 'Tải thêm giao dịch' }}
+            </button>
+          }
+        } @else if (tx.problem) {
+          <button class="button button-secondary" type="button" (click)="transactions.reload()">Thử lại</button>
+        }
+      </section>
+
+      <section class="panel" aria-labelledby="topups-title">
+        <header class="list-heading">
+          <h2 id="topups-title">Yêu cầu nạp tiền</h2>
+          <label>Trạng thái
+            <select #selection (change)="changeFilter(selection.value)">
+              @for (option of filters; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+            </select>
+          </label>
+        </header>
+        @let requests = topups.state();
+        @if (requests.loading && !requests.value) { <p class="state" role="status">Đang tải yêu cầu nạp…</p> }
+        @if (requests.problem; as problem) { <p class="notice notice-error" role="alert">{{ problem.message }}</p> }
+        @if (requests.value; as page) {
+          <ul class="records">
+            @for (request of page.items; track request.id) {
+              <li class="record request">
+                <strong>{{ money(request.amount, request.currency) }}</strong>
+                <span class="status" [class]="tone(request.status)">{{ label(request.status) }}</span>
+                <time class="muted" [attr.datetime]="request.requestedAtUtc">{{ date(request.requestedAtUtc) }}</time>
+                <a [routerLink]="['/wallet/topups', request.id]" [attr.aria-label]="'Xem yêu cầu nạp ' + money(request.amount, request.currency)">Xem chi tiết</a>
+                @if (request.rejectionReason; as reason) { <span class="reason muted">{{ reason }}</span> }
+              </li>
+            } @empty { <li class="state">Không có yêu cầu nạp phù hợp.</li> }
+          </ul>
+          @if (page.nextCursor) {
+            <button class="button button-secondary load-more" type="button" [disabled]="requests.loading" (click)="topups.loadMore()">
+              {{ requests.loading ? 'Đang tải…' : 'Tải thêm yêu cầu' }}
+            </button>
+          }
+        } @else if (requests.problem) {
+          <button class="button button-secondary" type="button" (click)="topups.reload()">Thử lại</button>
+        }
+      </section>
+    </div>
+    }
+  }
+</div>

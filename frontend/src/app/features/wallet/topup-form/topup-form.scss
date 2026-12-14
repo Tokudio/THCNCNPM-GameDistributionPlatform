@@ -1,0 +1,11 @@
+@use '../wallet';
+@include wallet.page;
+@include wallet.fields;
+.amount-panel { max-width: 40rem; }
+.amount-panel > p { margin: .5rem 0 1.2rem; }
+.amount-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; align-items: center; }
+.amount-field > span { font-size: .85rem; color: var(--muted); }
+.hint { margin: .35rem 0; font-size: .875rem; }
+#wallet-amount-error { margin: .45rem 0; min-height: 1.45rem; font-size: .875rem; }
+.field-error { color: var(--danger); }
+input[aria-invalid='true'] { border-color: var(--danger); }

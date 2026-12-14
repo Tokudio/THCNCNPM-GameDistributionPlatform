@@ -1,0 +1,82 @@
+export enum WalletStatus { Active = 0, Frozen = 1 }
+export enum WalletTopupStatus { Pending = 0, Approved = 1, Rejected = 2 }
+export enum WalletTransactionType { TopupCredit = 0, PurchaseDebit = 1 }
+export type WalletOperation = 'create-topup' | 'review-topup';
+
+export interface WalletPage<T> {
+  items: readonly T[];
+  nextCursor: string | null;
+}
+
+export interface WalletSummary {
+  exists: boolean;
+  id: string | null;
+  balance: string;
+  currency: string;
+  status: WalletStatus | null;
+  updatedAtUtc: string | null;
+  demoInstantTopupAvailable?: boolean;
+}
+
+export interface WalletTransaction {
+  id: string;
+  sequence: string;
+  type: WalletTransactionType;
+  amount: string;
+  balanceBefore: string;
+  balanceAfter: string;
+  topupRequestId: string | null;
+  paymentId: string | null;
+  postedAtUtc: string;
+}
+
+export interface WalletTopup {
+  id: string;
+  amount: string;
+  currency: string;
+  status: WalletTopupStatus;
+  requestedAtUtc: string;
+  reviewedAtUtc: string | null;
+  rejectionReason: string | null;
+}
+
+export interface AdminWalletTopup {
+  userId: string;
+  reviewedByUserId: string | null;
+  topup: WalletTopup;
+}
+
+export interface WalletReceipt {
+  id: string;
+  httpStatus: number;
+  outcomeCode: string;
+  completedAtUtc: string;
+  topup: WalletTopup;
+}
+
+export interface WalletCheckoutReceipt {
+  id: string;
+  orderId: string;
+  paymentId: string;
+  walletTransactionId: string;
+  amount: string;
+  currency: string;
+  balanceAfter: string;
+  orderStatus: OrderStatus;
+  paymentStatus: PaymentStatus;
+  ownedGameId: string;
+  completedAtUtc: string;
+}
+
+export interface CreateWalletTopup { amount: string; currency: 'VND' }
+export type ReviewWalletTopup =
+  | { decision: 'approve'; rejectionReason: null }
+  | { decision: 'reject'; rejectionReason: string };
+
+export interface WalletQuery {
+  limit?: number;
+  cursor?: string | null;
+  status?: WalletTopupStatus | null;
+}
+import { OrderStatus, PaymentStatus } from './order.models';
+

@@ -39,6 +39,9 @@ public sealed class AdminReportingTests
     {
         using var fixture = new SqliteAuthTestDb();
         await using var db = fixture.CreateContext();
+        // This case deliberately reads data from before the single-success migration.
+        Assert.True(db.Database.IsSqlite());
+        await db.Database.ExecuteSqlRawAsync("DROP INDEX [IX_Payments_OrderId_Succeeded]");
         var user = new ApplicationUser { Id = Guid.NewGuid(), DisplayName = "Người mua" };
         var paidAt = DateTime.UtcNow.Date.AddDays(-2).AddHours(23);
         // Giá trị này vượt giới hạn số nguyên an toàn của JavaScript và SQLite vẫn biểu diễn chính xác.
@@ -67,6 +70,28 @@ public sealed class AdminReportingTests
         Assert.All(result.DailyRevenue, item => Assert.Equal(DateOnly.FromDateTime(paidAt), item.Date));
         Assert.Equal(5, result.RecentOrders.Count);
         Assert.Empty(reader.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task CurrentSchemaRejectsTwoSucceededPaymentsEvenWhenMethodsDiffer()
+    {
+        using var fixture = new SqliteAuthTestDb();
+        await using var db = fixture.CreateContext();
+        var user = new ApplicationUser { Id = Guid.NewGuid() };
+        var order = Order(user.Id, "TWO-SUCCESSES", OrderStatus.Paid, 100m, DateTime.UtcNow,
+            PaymentStatus.Succeeded, PaymentStatus.Failed);
+        db.AddRange(user, order);
+        await db.SaveChangesAsync();
+
+        var second = order.Payments.Single(payment => payment.Status == PaymentStatus.Failed);
+        second.Method = PaymentMethod.VnPay;
+        second.Status = PaymentStatus.Succeeded;
+        var failure = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("UNIQUE constraint failed: Payments.OrderId", failure.GetBaseException().Message);
+
+        await using var reader = fixture.CreateContext();
+        Assert.Single(await reader.Payments.Where(payment => payment.OrderId == order.Id &&
+            payment.Status == PaymentStatus.Succeeded).ToListAsync());
     }
 
     [Fact]

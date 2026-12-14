@@ -1,0 +1,44 @@
+<div class="wallet-page" lang="vi">
+  <header class="heading"><h1>Quản lý nạp tiền</h1></header>
+  <app-wallet-feedback [showConfirmed]="false" />
+  <section class="panel" aria-label="Danh sách yêu cầu nạp">
+    <div class="list-heading">
+      <label>Trạng thái
+        <select #selection (change)="changeFilter(selection.value)">
+          @for (option of filters; track option.value) { <option [value]="option.value">{{ option.label }}</option> }
+        </select>
+      </label>
+      <button class="button button-secondary" type="button" (click)="page.reload()">Làm mới danh sách</button>
+    </div>
+    @let requests = page.state();
+    @if (requests.loading && !requests.value) { <p class="state" role="status">Đang tải yêu cầu nạp…</p> }
+    @if (requests.problem; as problem) { <p class="notice notice-error" role="alert">{{ problem.message }}</p> }
+    @if (requests.value; as result) {
+      @if (result.items.length) {
+        <ul class="records">
+          @for (row of result.items; track row.topup.id) {
+            <li class="record">
+              <div><strong>{{ money(row.topup.amount, row.topup.currency) }}</strong>
+                <p><time [attr.datetime]="row.topup.requestedAtUtc">{{ date(row.topup.requestedAtUtc) }}</time></p>
+              </div>
+              <div><p>Mã yêu cầu <span class="code">{{ row.topup.id }}</span></p>
+                <p>Người dùng <span class="code">{{ row.userId }}</span></p>
+                @if (row.reviewedByUserId; as reviewer) { <p>Người duyệt <span class="code">{{ reviewer }}</span></p> }
+              </div>
+              <div class="record-action">
+                <span class="status" [class]="tone(row.topup.status)">{{ label(row.topup.status) }}</span>
+                <a class="button button-quiet" [routerLink]="['/admin/wallet/topups', row.topup.id]"
+                  [attr.aria-label]="'Xem chi tiết yêu cầu ' + row.topup.id">Xem chi tiết</a>
+              </div>
+            </li>
+          }
+        </ul>
+      } @else { <p class="state" role="status">Không có yêu cầu nạp phù hợp.</p> }
+      @if (result.nextCursor) {
+        <button class="button button-secondary load-more" type="button" [disabled]="requests.loading" (click)="page.loadMore()">
+          {{ requests.loading ? 'Đang tải…' : 'Tải thêm yêu cầu' }}
+        </button>
+      }
+    }
+  </section>
+</div>

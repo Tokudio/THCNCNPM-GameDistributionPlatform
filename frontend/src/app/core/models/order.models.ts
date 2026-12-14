@@ -1,5 +1,6 @@
 export enum OrderStatus { Pending, Paid, Cancelled }
 export enum PaymentStatus { Pending, Succeeded, Failed }
+export enum PaymentMethod { Mock = 0, VnPay = 1, Wallet = 2 }
 export enum MockPaymentOutcome { Success, Failure }
 
 export interface OrderItem {
@@ -25,6 +26,7 @@ export interface Order {
   paymentMessage: string | null;
   ownershipGranted: boolean;
   mockPaymentAvailable: boolean;
+  paymentMethod?: PaymentMethod | null;
 }
 
 export interface MockPaymentResult {

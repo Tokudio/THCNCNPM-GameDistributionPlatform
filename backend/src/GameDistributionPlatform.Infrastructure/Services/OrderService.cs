@@ -3,9 +3,11 @@ using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Orders;
+using GameDistributionPlatform.Application.Wallet;
 using GameDistributionPlatform.Domain.Entities;
 using GameDistributionPlatform.Domain.Enums;
 using GameDistributionPlatform.Infrastructure.Data;
+using GameDistributionPlatform.Infrastructure.Data.Wallets;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
@@ -85,9 +87,7 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
 
         return WriteAsync(userId, async () =>
         {
-            var order = await db.Orders.Where(order => order.UserId == userId && order.Id == orderId)
-                .Include(order => order.Items).ThenInclude(item => item.Game)
-                .Include(order => order.Payments).AsSplitQuery().SingleOrDefaultAsync(cancellationToken)
+            var order = await LoadPaymentOrderAsync(userId, orderId, cancellationToken)
                 ?? throw new NotFoundException("Order was not found.");
             var success = outcome == MockPaymentOutcome.Success;
             var orderStatus = success ? OrderStatus.Paid : OrderStatus.Cancelled;
@@ -138,6 +138,62 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
         }, cancellationToken);
     }
 
+    internal Task<WalletCheckoutReceipt> CompleteWalletPaymentAsync(Guid userId, Guid orderId, Guid key,
+        WalletOperationService operations, IWalletBalanceWriter writer, TimeProvider clock, CancellationToken token)
+    {
+        if (orderId == Guid.Empty)
+            throw WalletException.Invalid("wallet_invalid_order_id", "A valid order ID is required.");
+
+        var fingerprint = WalletRequestFingerprint.Checkout(orderId);
+        return operations.ExecuteCheckoutAsync(userId, key, fingerprint, async cancellationToken =>
+        {
+            var order = await LoadPaymentOrderAsync(userId, orderId, cancellationToken)
+                ?? throw WalletException.NotFound("wallet_order_not_found", "Order was not found.");
+            if (order.Status == OrderStatus.Paid)
+                throw WalletException.Conflict("wallet_order_paid", "This order is already paid.");
+            if (order.Status == OrderStatus.Cancelled)
+                throw WalletException.Conflict("wallet_order_cancelled", "This order was cancelled.");
+            if (order.Status != OrderStatus.Pending || order.TotalAmount <= 0 ||
+                order.Items.Count != 1 || order.Payments.Count != 0)
+                throw WalletException.Conflict("wallet_order_ineligible", "This order cannot accept wallet payment.");
+            if (order.Currency != Wallet.Vnd)
+                throw WalletException.Conflict("wallet_currency_unsupported", "Wallet supports VND only.");
+
+            var item = order.Items.Single();
+            if (item.Game.Status != GameStatus.Published)
+                throw WalletException.Conflict("wallet_game_unavailable", "This game is no longer available.");
+            await EnsureNotOwnedAsync(userId, item.GameId, cancellationToken);
+
+            var walletId = await db.Wallets.AsNoTracking()
+                .Where(wallet => wallet.UserId == userId && wallet.Currency == Wallet.Vnd)
+                .Select(wallet => (Guid?)wallet.Id).SingleOrDefaultAsync(cancellationToken)
+                ?? throw WalletException.NotFound("wallet_not_found", "Wallet was not found.");
+            var now = clock.GetUtcNow().UtcDateTime;
+            var posted = await writer.DebitAsync(db, walletId, userId, order.TotalAmount, now, cancellationToken);
+            var payment = new Payment
+            {
+                OrderId = order.Id, Amount = order.TotalAmount, Currency = order.Currency,
+                Method = PaymentMethod.Wallet, Status = PaymentStatus.Succeeded, AttemptNumber = 1,
+                IdempotencyKey = $"wallet:{key:N}", CreatedAt = now, CompletedAt = now,
+            };
+            var operation = WalletOperationService.Complete(userId, WalletOperationType.WalletCheckout, key, fingerprint,
+                payment.Id, 200, WalletOperationService.CheckoutPaid, now);
+            var ledger = new WalletTransaction(walletId, operation.Id, WalletTransactionType.PurchaseDebit, order.TotalAmount,
+                posted.Before, posted.After, posted.Sequence, null, payment.Id, posted.UpdatedAtUtc);
+            db.Payments.Add(payment);
+            db.UserLibraries.Add(MarkPaid(order, item, now));
+            db.WalletOperations.Add(operation);
+            db.WalletTransactions.Add(ledger);
+            return WalletOperationService.ToCheckoutReceipt(operation, order.Id, payment.Id, ledger.Id,
+                payment.Amount, payment.Currency, posted.After, item.GameId);
+        }, token);
+    }
+
+    private Task<Order?> LoadPaymentOrderAsync(Guid userId, Guid orderId, CancellationToken token) =>
+        db.Orders.Where(order => order.UserId == userId && order.Id == orderId)
+            .Include(order => order.Items).ThenInclude(item => item.Game)
+            .Include(order => order.Payments).AsSplitQuery().SingleOrDefaultAsync(token);
+
     private void EnsureCheckoutAvailable()
     {
         if (!availability.MockPaymentAvailable) throw new CheckoutUnavailableException();
@@ -148,12 +204,7 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
         try
         {
             await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
-            // SQL Server serializes this user's checkout writes on their existing account row.
-            // The SQLite test provider starts an immediate write transaction.
-            var users = db.Database.IsSqlServer()
-                ? db.Users.FromSqlInterpolated($"SELECT * FROM [AspNetUsers] WITH (UPDLOCK, HOLDLOCK) WHERE [Id] = {userId}")
-                : db.Users.Where(user => user.Id == userId);
-            if (!await users.AnyAsync(user => user.IsActive, cancellationToken))
+            if (!await CheckoutAccountLock.IsActiveAsync(db, userId, cancellationToken))
                 throw new UnauthorizedException("User account not found or is inactive.");
 
             var result = await write();
@@ -203,7 +254,8 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
         }).ToArray();
         return new OrderResponse(order.Id, order.OrderCode, order.Status, order.Currency, order.CreatedAt, order.PaidAt,
             original, original - order.TotalAmount, order.TotalAmount, items, payment?.Status, payment?.FailureReason,
-            order.Items.Count > 0 && order.Items.All(item => item.UserLibrary is not null), availability.MockPaymentAvailable);
+            order.Items.Count > 0 && order.Items.All(item => item.UserLibrary is not null), availability.MockPaymentAvailable,
+            payment?.Method);
     }
 
     private static MockPaymentResponse ToPaymentResponse(Order order, Payment payment) =>

@@ -1,4 +1,4 @@
-import { OrderStatus, PaymentStatus } from '../../core/models/order.models';
+import { OrderStatus, PaymentMethod, PaymentStatus } from '../../core/models/order.models';
 
 export const orderStatusLabel = (status: OrderStatus): string => ({
   [OrderStatus.Pending]: 'Chờ thanh toán', [OrderStatus.Paid]: 'Đã thanh toán', [OrderStatus.Cancelled]: 'Đã hủy',
@@ -14,8 +14,11 @@ export const orderStatusTone = (status: OrderStatus): string => status === Order
 export const paymentStatusTone = (status: PaymentStatus | null): string => status === PaymentStatus.Succeeded ? 'positive' :
   status === PaymentStatus.Failed ? 'negative' : status === PaymentStatus.Pending ? 'pending' : '';
 
-export const paymentMethodLabel = (method: number): string => method === 0 ? 'Thanh toán mô phỏng' :
-  method === 1 ? 'VnPay' : 'Chưa xác định';
+export const paymentMethodLabel = (method: number): string => ({
+  [PaymentMethod.Mock]: 'Thanh toán mô phỏng',
+  [PaymentMethod.VnPay]: 'VnPay',
+  [PaymentMethod.Wallet]: 'Ví (mô phỏng)',
+})[method as PaymentMethod] ?? 'Chưa xác định';
 
 export const accountStatusLabel = (active: boolean): string => active ? 'Đang hoạt động' : 'Tạm khóa';
 

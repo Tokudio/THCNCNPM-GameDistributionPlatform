@@ -25,6 +25,7 @@ export class AuthService {
   private readonly document = inject(DOCUMENT);
   private readonly session = signal<Session | null>(null);
   private readonly user = signal<UserInfoResponse | null>(null);
+  private readonly sessionIdentity = computed(() => this.session() ? Symbol() : null);
   private readonly notice = signal<string | null>(null);
   private expirationTimer: ReturnType<typeof setTimeout> | undefined;
   private revision = 0;
@@ -32,6 +33,8 @@ export class AuthService {
   readonly currentUser = this.user.asReadonly();
   readonly sessionNotice = this.notice.asReadonly();
   readonly isAuthenticated = computed(() => this.session() !== null && this.user() !== null);
+  // Consumers can bind private state to a verified session without reading its token.
+  readonly verifiedSessionScope = computed(() => this.user() ? this.sessionIdentity() : null);
 
   constructor() {
     inject(DestroyRef).onDestroy(() => clearTimeout(this.expirationTimer));

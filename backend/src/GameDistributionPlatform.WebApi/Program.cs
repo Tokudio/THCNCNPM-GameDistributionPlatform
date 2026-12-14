@@ -1,9 +1,12 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Runtime.ExceptionServices;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using GameDistributionPlatform.Application.Interfaces;
+using GameDistributionPlatform.Application.Wallet;
 using GameDistributionPlatform.Infrastructure.Data;
 using GameDistributionPlatform.Infrastructure.Data.Seeding;
+using GameDistributionPlatform.Infrastructure.Data.Wallets;
 using GameDistributionPlatform.Infrastructure.Identity;
 using GameDistributionPlatform.Infrastructure.Options;
 using GameDistributionPlatform.Infrastructure.Services;
@@ -26,6 +29,10 @@ var builder = WebApplication.CreateBuilder(args);
 var isLocalEnvironment = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
 var forwarding = DeploymentSecurity.ReadForwardedHeaders(builder.Configuration);
 var localDemo = LocalDemoHosting.Configure(builder, forwarding is not null);
+var localMainWallet = LocalMainWalletHosting.Configure(builder, localDemo is not null, forwarding is not null);
+var demoInstantTopup = localMainWallet && builder.Configuration.GetValue<bool>("Wallet:DemoInstantTopup");
+if (localMainWallet && string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
+    builder.Configuration["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 var verifyOnly = localDemo?.VerifyOnly == true;
 var useHsts = !isLocalEnvironment && builder.Configuration.GetValue("HttpSecurity:HstsEnabled", false);
 
@@ -59,6 +66,9 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
         };
 
         problemDetails.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+        if (context.ActionDescriptor.EndpointMetadata.OfType<ServiceFilterAttribute>()
+            .Any(filter => filter.ServiceType == typeof(WalletFeatureGate)))
+            problemDetails.Extensions["code"] = "wallet_validation_failed";
 
         var result = new BadRequestObjectResult(problemDetails);
         result.ContentTypes.Add("application/problem+json");
@@ -98,9 +108,25 @@ builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IGameService, GameService>();
-builder.Services.AddScoped<IOrderService, OrderService>();
+builder.Services.AddScoped<OrderService>();
+builder.Services.AddScoped<IOrderService>(services => services.GetRequiredService<OrderService>());
+builder.Services.AddScoped<IWalletCheckoutService, WalletCheckoutService>();
 builder.Services.AddScoped<IUserLibraryService, UserLibraryService>();
 builder.Services.AddScoped<IUserWishlistService, UserWishlistService>();
+builder.Services.AddScoped(_ => WalletFeatureGate.ReadOptions(builder.Configuration));
+builder.Services.AddSingleton(new WalletHostSafety(isLocalEnvironment, localDemo is not null, localMainWallet)
+{
+    DemoInstantTopup = demoInstantTopup,
+});
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<WalletMutationLimiter>();
+builder.Services.AddScoped<IWalletDatabaseGuard, SqlServerWalletDatabaseGuard>();
+builder.Services.AddScoped<WalletFeatureGate>();
+builder.Services.AddScoped<IWalletService, WalletService>();
+builder.Services.AddScoped<IWalletTopupService, WalletTopupService>();
+builder.Services.AddScoped<IWalletBalanceWriter, SqlServerWalletBalanceWriter>();
+builder.Services.AddScoped<WalletOperationService>();
+builder.Services.AddScoped<IWalletOperationReader>(services => services.GetRequiredService<WalletOperationService>());
 builder.Services.AddScoped<IGameDownloadService, GameDownloadService>();
 var demoPackages = isLocalEnvironment && !verifyOnly
     ? builder.Configuration.GetSection("GameDownloads:Packages").GetChildren()
@@ -359,7 +385,12 @@ if (validationResult.Failed)
 }
 
 // Seed và bootstrap tự động chỉ dành cho môi trường phát triển và kiểm thử biệt lập.
-if (localDemo is { VerifyOnly: false })
+if (localMainWallet)
+{
+    using var startupDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    await LocalMainWalletHosting.VerifyDatabaseAsync(app.Services, builder.Configuration, startupDeadline.Token);
+}
+else if (localDemo is { VerifyOnly: false })
 {
     await using var scope = app.Services.CreateAsyncScope();
     await localDemo.VerifyDatabaseAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
@@ -390,6 +421,19 @@ if (forwarding is not null)
 app.UseApiResponseSecurity();
 app.UseExceptionHandler();
 
+if (localMainWallet)
+{
+    app.Use(async (context, next) =>
+    {
+        if (!LocalMainWalletHosting.IsLoopbackRequest(context))
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            return;
+        }
+        await next(context);
+    });
+}
+
 // Configure OpenAPI and Swagger UI
 if (app.Environment.IsDevelopment())
 {
@@ -409,7 +453,8 @@ if (app.Environment.IsDevelopment())
 if (useHsts)
     app.UseHsts();
 
-app.UseHttpsRedirection();
+if (!localMainWallet)
+    app.UseHttpsRedirection();
 if (!isLocalEnvironment)
 {
     // Nếu HTTPS redirect chưa có đích, vẫn từ chối HTTP trước khi vào API.

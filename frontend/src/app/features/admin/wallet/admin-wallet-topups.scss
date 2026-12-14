@@ -1,0 +1,13 @@
+@use '../../wallet/wallet';
+@include wallet.page;
+@include wallet.fields;
+@include wallet.records;
+
+.notice, .records { margin-top: 1rem; }
+.record { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto; align-items: center; }
+.record p { margin: .25rem 0 0; color: var(--muted); overflow-wrap: anywhere; }
+.record-action { display: flex; gap: .25rem; flex-wrap: wrap; align-items: center; justify-content: end; }
+@media (max-width: 44rem) {
+  .record { grid-template-columns: minmax(0, 1fr); }
+  .record-action { justify-content: start; }
+}

@@ -1,0 +1,44 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Wallet Demo: prepare",
+      "dependsOrder": "sequence",
+      "dependsOn": ["Wallet Demo: build WebApi", "Wallet Demo: Angular"],
+      "problemMatcher": []
+    },
+    {
+      "label": "Wallet Demo: build WebApi",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "Wallet Demo: Angular",
+      "type": "process",
+      "command": "node",
+      "args": ["node_modules/@angular/cli/bin/ng.js", "serve", "--configuration", "wallet-demo"],
+      "options": { "cwd": "${workspaceFolder}/frontend", "env": { "NO_COLOR": "1" } },
+      "isBackground": true,
+      "runOptions": { "instanceLimit": 1 },
+      "problemMatcher": {
+        "owner": "wallet-demo-angular",
+        "fileLocation": ["relative", "${workspaceFolder}/frontend"],
+        "pattern": {
+          "regexp": "^(.+):(\\d+):(\\d+):\\s+(.+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        },
+        "background": {
+          "activeOnStart": true,
+          "beginsPattern": "Building|Application bundle generation",
+          "endsPattern": "Local:\\s+http://127\\.0\\.0\\.1:4200/"
+        }
+      }
+    }
+  ]
+}

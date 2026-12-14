@@ -2,6 +2,7 @@ using System.Diagnostics;
 using GameDistributionPlatform.Application.Exceptions;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace GameDistributionPlatform.WebApi.Exceptions;
 
@@ -63,6 +64,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         if (exception is GameAlreadyOwnedException) problemDetails.Extensions["code"] = "game_already_owned";
         if (exception is CheckoutUnavailableException) problemDetails.Extensions["code"] = "checkout_unavailable";
         if (exception is NotFoundException { Code: { } code }) problemDetails.Extensions["code"] = code;
+        if (exception is WalletException wallet) problemDetails.Extensions["code"] = wallet.Code;
 
         httpContext.Response.StatusCode = statusCode;
 
@@ -120,6 +122,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     {
         return exception switch
         {
+            WalletException wallet => (wallet.Status, ReasonPhrases.GetReasonPhrase(wallet.Status), wallet.Message, "about:blank"),
             BadRequestException badRequest => (
                 StatusCodes.Status400BadRequest,
                 "Bad Request",

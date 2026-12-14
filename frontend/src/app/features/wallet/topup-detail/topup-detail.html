@@ -1,0 +1,70 @@
+<div class="wallet-page narrow" lang="vi">
+  <a class="back" [routerLink]="destination">← {{ admin ? 'Quản lý nạp tiền' : 'Ví của tôi' }}</a>
+  <header class="heading"><h1>Chi tiết yêu cầu nạp</h1></header>
+  <app-wallet-feedback />
+
+  @let state = detail.state();
+  @if (state.loading) {
+    <p class="panel state" role="status">Đang tải yêu cầu nạp…</p>
+  } @else if (state.problem; as problem) {
+    <div class="panel">
+      <p class="notice notice-error" role="alert">{{ problem.message }}</p>
+      <button class="button button-secondary" type="button" (click)="detail.reload()">Thử lại</button>
+    </div>
+  } @else if (topup(); as request) {
+    <section class="panel" aria-labelledby="request-title">
+      <h2 id="request-title">{{ money(request.amount, request.currency) }}</h2>
+      <dl>
+        <div><dt>Mã yêu cầu</dt><dd class="code">{{ request.id }}</dd></div>
+        <div><dt>Đơn vị</dt><dd>{{ request.currency }}</dd></div>
+        <div><dt>Trạng thái</dt><dd><span class="status" [class]="tone(request.status)">{{ label(request.status) }}</span></dd></div>
+        @if (adminData(); as owner) {
+          <div><dt>Chủ ví</dt><dd class="code">{{ owner.userId }}</dd></div>
+          @if (owner.reviewedByUserId; as reviewer) {
+            <div><dt>Người duyệt</dt><dd class="code">{{ reviewer }}</dd></div>
+          }
+        }
+        <div><dt>Ngày gửi</dt><dd><time [attr.datetime]="request.requestedAtUtc">{{ date(request.requestedAtUtc) }}</time></dd></div>
+        @if (request.reviewedAtUtc; as reviewed) {
+          <div><dt>Ngày xử lý</dt><dd><time [attr.datetime]="reviewed">{{ date(reviewed) }}</time></dd></div>
+        }
+        @if (request.rejectionReason; as reason) { <div><dt>Lý do từ chối</dt><dd>{{ reason }}</dd></div> }
+      </dl>
+    </section>
+    @if (admin && request.status === pending) {
+      <section class="panel review" aria-labelledby="review-title">
+        <h2 id="review-title">Xử lý yêu cầu</h2>
+        @if (self()) {
+          <p class="muted" role="status">Bạn không thể tự xử lý yêu cầu nạp của mình.</p>
+        } @else if (decision(); as choice) {
+          <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+            <h3 #confirmHeading tabindex="-1">
+              {{ choice === 'approve' ? 'Xác nhận phê duyệt' : 'Xác nhận từ chối' }}
+            </h3>
+            @if (choice === 'approve') {
+              <p>Bạn có chắc muốn phê duyệt yêu cầu nạp {{ money(request.amount, request.currency) }}?</p>
+            } @else {
+              <label for="wallet-reason">Lý do từ chối</label>
+              <textarea id="wallet-reason" rows="3" maxlength="500" required formControlName="reason"
+                [attr.aria-invalid]="attempted() && !!reasonError()" aria-describedby="wallet-reason-error"></textarea>
+              <p id="wallet-reason-error" class="field-error" role="status">
+                @if (attempted() && reasonError()) { {{ reasonError() }} }
+              </p>
+            }
+            <div class="actions">
+              <button class="button button-primary" type="submit" [disabled]="wallet.locked()">
+                {{ choice === 'approve' ? 'Xác nhận phê duyệt' : 'Xác nhận từ chối' }}
+              </button>
+              <button class="button button-secondary" type="button" (click)="cancel()">Hủy</button>
+            </div>
+          </form>
+        } @else {
+          <div class="actions review-actions">
+            <button #reviewTrigger class="button button-primary" type="button" [disabled]="wallet.locked()" (click)="open('approve')">Phê duyệt</button>
+            <button class="button button-secondary" type="button" [disabled]="wallet.locked()" (click)="open('reject')">Từ chối</button>
+          </div>
+        }
+      </section>
+    }
+  }
+</div>

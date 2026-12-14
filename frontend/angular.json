@@ -67,6 +67,11 @@
             "development": {
               "buildTarget": "frontend:build:development",
               "proxyConfig": "proxy.conf.json"
+            },
+            "wallet-demo": {
+              "buildTarget": "frontend:build:development",
+              "proxyConfig": "proxy.wallet-main.conf.json",
+              "host": "127.0.0.1"
             }
           },
           "defaultConfiguration": "development"

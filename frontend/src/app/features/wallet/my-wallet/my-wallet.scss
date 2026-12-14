@@ -1,0 +1,28 @@
+@use '../wallet';
+@include wallet.page;
+@include wallet.fields;
+@include wallet.records;
+
+.heading p { margin: .45rem 0 0; }
+.demo-topup { display: grid; gap: .65rem; margin-top: 1rem; }
+.demo-topup p { margin: 0; }
+.demo-topup p:empty { display: none; }
+.demo-topup .button { justify-self: start; }
+.balance { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem;
+  background: radial-gradient(ellipse at 84% 0, #33305c 0, transparent 58%), linear-gradient(135deg, #26203b, #181824);
+  padding: clamp(1.15rem, 5vw, 2rem); }
+.balance h2 { color: #c7bce7; font-size: .95rem; }
+.balance-value { font-size: clamp(1.8rem, 6vw, 3.35rem); letter-spacing: -.04em; line-height: 1.15;
+  font-weight: 780; font-variant-numeric: tabular-nums; margin: .35rem 0 .6rem; overflow-wrap: anywhere; }
+.balance-info { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: 0; }
+.timestamp { margin: .5rem 0 0; font-size: .85rem; }
+.frozen { margin: .8rem 0 0; }
+.sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
+.record { grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; }
+.record > * { overflow-wrap: anywhere; }
+.record .status, .request a { justify-self: end; }
+.reason { grid-column: 1 / -1; white-space: pre-wrap; }
+.amount { text-align: end; font-variant-numeric: tabular-nums; }
+.list-heading label { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
+@media (max-width: 54rem) { .sections { grid-template-columns: 1fr; } }
+@media (max-width: 29rem) { .balance .button { width: 100%; } }

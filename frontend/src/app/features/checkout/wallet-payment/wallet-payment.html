@@ -1,0 +1,69 @@
+<section class="wallet-payment" lang="vi" aria-labelledby="wallet-payment-title">
+  <h3 id="wallet-payment-title">Thanh toán bằng ví</h3>
+  <p class="muted">Thanh toán mô phỏng bằng số dư ví.</p>
+  @let current = wallet.state();
+  <dl class="totals">
+    <div><dt>Số tiền cần thanh toán</dt><dd>{{ money(order().totalAmount, order().currency) }}</dd></div>
+    @if (current.value; as summary) {
+      <div><dt>{{ checkout.busy(order().id) ? 'Số dư lần đọc gần nhất' : 'Số dư hiện tại' }}</dt>
+        <dd>{{ money(summary.balance, summary.currency) }}</dd></div>
+      <div><dt>Trạng thái ví</dt><dd>{{ label(summary.status) }}</dd></div>
+    }
+  </dl>
+  @if (current.loading) {
+    <p class="muted" role="status">Đang kiểm tra số dư ví…</p>
+  } @else if (current.problem; as problem) {
+    <p class="notice notice-error" role="alert">{{ problem.message }}</p>
+    <button class="button button-secondary" type="button" (click)="wallet.reload()">Tải lại số dư</button>
+  } @else if (reason(); as message) {
+    @if (!active()) {
+      <p class="notice" role="status">{{ message }} <a routerLink="/wallet">Ví của tôi</a></p>
+    }
+  }
+
+  @if (active(); as action) {
+    <p class="notice" [class.notice-success]="action.phase === 'verified'" [class.notice-error]="action.phase === 'error'"
+      [attr.role]="action.phase === 'error' ? 'alert' : 'status'">{{ action.text }}</p>
+    @switch (action.phase) {
+      @case ('verified') {
+        <div class="actions">
+          <a class="button button-primary" routerLink="/library">Mở thư viện</a>
+          <a class="button button-secondary" [routerLink]="['/checkout', order().id, 'result']">Xem kết quả đơn hàng</a>
+        </div>
+      }
+      @case ('uncertain') {
+        <div class="actions">
+          <button class="button button-secondary" type="button" (click)="checkout.receipt(order().id)">Tra biên nhận</button>
+          <button class="button button-secondary" type="button" (click)="checkout.check(order().id)">Kiểm tra đơn hàng và thư viện</button>
+          <button class="button button-quiet" type="button" (click)="checkout.retry(order().id)">Gửi lại cùng yêu cầu</button>
+        </div>
+        <p class="muted">Nếu tải lại trang, hãy kiểm tra đơn hàng và thư viện trước khi gửi yêu cầu mới.</p>
+      }
+      @case ('needs-verification') {
+        <button class="button button-secondary" type="button" (click)="checkout.check(order().id)">Kiểm tra lại đơn hàng và thư viện</button>
+      }
+      @case ('error') {
+        @if (action.issue === 'insufficient_funds' || action.issue === 'wallet_not_found') {
+          <a class="button button-secondary" routerLink="/wallet/topups/new">Yêu cầu nạp tiền</a>
+        } @else if (action.issue === 'wallet_order_paid' || action.issue === 'wallet_order_cancelled') {
+          <a class="button button-secondary" [routerLink]="['/checkout', order().id, 'result']">Kiểm tra trạng thái đơn hàng</a>
+        }
+      }
+    }
+  } @else if (checkout.busy()) {
+    <p class="notice" role="status">Bạn còn một yêu cầu thanh toán cần xác minh ở đơn hàng khác.</p>
+  }
+
+  @if (confirmation()) {
+    <section class="confirm" aria-labelledby="confirm-wallet-heading">
+      <h4 #confirmHeading tabindex="-1" id="confirm-wallet-heading">Xác nhận thanh toán</h4>
+      <p>Bạn có muốn thanh toán {{ money(order().totalAmount, order().currency) }} bằng ví?</p>
+      <div class="actions">
+        <button class="button button-primary" type="button" (click)="pay()">Xác nhận thanh toán bằng ví</button>
+        <button class="button button-secondary" type="button" (click)="cancel()">Hủy</button>
+      </div>
+    </section>
+  } @else if (canPay()) {
+    <button #confirmTrigger class="button button-primary" type="button" (click)="confirm()">Thanh toán bằng ví</button>
+  }
+</section>
