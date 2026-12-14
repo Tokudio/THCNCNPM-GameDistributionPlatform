@@ -31,6 +31,15 @@ export function publicWebUrl(value: string | null): string | null {
   }
 }
 
+export function isSampleCover(value: string | null): boolean {
+  return value !== null && !/[\u0000-\u0020]/.test(value) &&
+    /^\/store\/sample-games\/[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/.test(value);
+}
+
+export function gameArtworkUrl(value: string | null): string | null {
+  return isSampleCover(value) ? value : publicWebUrl(value);
+}
+
 export function toCards(games: StoreGame[], details: ReadonlyMap<string, StoreGameDetails | null | undefined>): StoreCardGame[] {
   return games.flatMap(game => {
     const detail = details.get(game.id);

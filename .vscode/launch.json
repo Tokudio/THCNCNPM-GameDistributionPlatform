@@ -2,18 +2,18 @@
   "version": "0.2.0",
   "configurations": [
     {
-      "name": "Wallet Demo (Main)",
+      "name": "GameDistributionPlatform (Main)",
       "type": "coreclr",
       "request": "launch",
-      "preLaunchTask": "Wallet Demo: prepare",
-      "program": "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi/bin/Debug/net10.0/GameDistributionPlatform.WebApi.dll",
+      "preLaunchTask": "Main: prepare",
+      "program": "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi/bin/Debug/local-main/GameDistributionPlatform.WebApi.dll",
       "cwd": "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi",
-      "launchSettingsProfile": "Wallet Demo (Main)",
+      "launchSettingsProfile": "GameDistributionPlatform (Main)",
       "console": "internalConsole",
       "serverReadyAction": {
         "action": "openExternally",
-        "pattern": "\\bNow listening on:\\s+(http://127\\.0\\.0\\.1:5106)",
-        "uriFormat": "http://127.0.0.1:4200"
+        "pattern": "\\bNow listening on:\\s+(http://localhost:5105)",
+        "uriFormat": "http://localhost:4200/store"
       }
     }
   ]

@@ -147,7 +147,7 @@
             <div class="field">
               @let coverError = fieldError(form.controls.coverImageUrl, 'Cover image URL');
               <label for="cover-url">Cover image URL</label>
-              <input id="cover-url" type="url" formControlName="coverImageUrl" maxlength="500"
+              <input id="cover-url" type="text" inputmode="url" formControlName="coverImageUrl" maxlength="500"
                 [attr.aria-invalid]="coverError ? 'true' : null" [attr.aria-describedby]="coverError ? 'cover-error' : 'media-help'" />
               @if (coverError) { <small id="cover-error" class="field-error">{{ coverError }}</small> }
             </div>

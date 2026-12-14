@@ -3,13 +3,14 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
 import { Category, GameDetails, GameSort, GameStatus, MediaType, Page } from '../../core/models/game-store.models';
 import { GameStoreService } from '../../core/services/game-store.service';
+import { NotificationApiService } from '../../core/services/notification-api.service';
 import { StoreHeader } from './components/store-header/store-header';
 import { gamePrice } from './store-presentation';
 
@@ -46,6 +47,7 @@ describe('Public Store', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);

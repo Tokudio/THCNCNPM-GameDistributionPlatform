@@ -1,0 +1,12 @@
+:host { display: block; position: relative; }
+.bell { position: relative; min-width: 2.6rem; min-height: 2.6rem; padding: .5rem; }
+.badge { position: absolute; inset-block-start: -.35rem; inset-inline-end: -.3rem; min-width: 1.15rem;
+  padding: .1rem .22rem; border-radius: 1rem; background: var(--accent); color: #12121a; font-size: .72rem; font-weight: 800; }
+.panel { position: absolute; z-index: 3; inset-inline-end: 0; inset-block-start: calc(100% + .55rem);
+  width: min(23rem, calc(100vw - 1.5rem)); max-height: min(70vh, 33rem); overflow: auto; padding: .85rem;
+  border: 1px solid var(--border); border-radius: .8rem; background: var(--raised); box-shadow: 0 12px 32px #0008; }
+h2, p { margin: 0 0 .7rem; }
+h2 { font-size: 1.1rem; }
+footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .4rem; margin-top: .7rem; }
+footer .button { font-size: .8rem; }
+@media (max-width: 48rem) { .panel { position: fixed; inset: 4.25rem .75rem auto auto; } }

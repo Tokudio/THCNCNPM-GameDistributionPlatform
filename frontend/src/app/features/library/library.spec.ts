@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
@@ -12,6 +12,7 @@ import { GameStatus, Page } from '../../core/models/game-store.models';
 import { Order, OrderStatus, PaymentStatus } from '../../core/models/order.models';
 import { LibraryGame, LibraryGameDetail } from '../../core/models/user-library.models';
 import { StoreHeader } from '../store/components/store-header/store-header';
+import { NotificationApiService } from '../../core/services/notification-api.service';
 
 const base = '/api/v1/library/my';
 const gameId = '144d1387-dc08-4c39-99c2-a2665a43b2b8';
@@ -52,6 +53,7 @@ describe('Phase 8 User Library', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);

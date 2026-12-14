@@ -25,14 +25,14 @@ Mock Payment phục vụ `Development` và `Testing`, gồm Local Published Demo
 
 ## Chạy dự án trên Windows bằng Git Bash
 
-Chạy từ thư mục gốc với .NET SDK 10, Node.js 22.12+ trên nhánh Node 22, npm 11.21.1 và SQL Server. Backend sử dụng database Development đã được cấu hình và có schema tương ứng. Cấp `ConnectionStrings:DefaultConnection` và `Jwt:SigningKey` qua User Secrets của WebApi hoặc biến môi trường `ConnectionStrings__DefaultConnection` và `Jwt__SigningKey`. Bootstrap Admin Development là cấu hình tùy chọn dành cho người vận hành. [Cấu hình môi trường và cách khởi động](docs/deployment.md).
+Để chạy toàn bộ ứng dụng trên Main trong VS Code, chọn **GameDistributionPlatform (Main)** và nhấn **F5**. Profile dùng `GameDistributionPlatformDb`, mở `http://localhost:4200/store` và tắt Wallet. Nếu chạy từ hai terminal Git Bash, dùng .NET SDK 10, Node.js 22.12+ trên nhánh Node 22 và npm 11.21.1. [Cấu hình môi trường và cách khởi động](docs/deployment.md)
 
 ```bash
 dotnet restore backend/GameDistributionPlatform.sln
-dotnet run --project backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj --launch-profile https
+dotnet run --project backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj --launch-profile "GameDistributionPlatform (Main)"
 ```
 
-Profile `https` lắng nghe ở `https://localhost:7255` và `http://localhost:5105`. Nếu Windows chưa tin cậy chứng chỉ phát triển của .NET, chạy `dotnet dev-certs https --trust`.
+Web API lắng nghe ở `http://localhost:5105` và `https://localhost:7255`. Dừng phiên Backend cũ nếu nó đang giữ hai cổng. Nếu Windows chưa tin cậy chứng chỉ phát triển của .NET, chạy `dotnet dev-certs https --trust`.
 
 Mở terminal thứ hai tại thư mục gốc.
 
@@ -42,7 +42,7 @@ npm ci
 npm start
 ```
 
-Mở `http://localhost:4200`. Cấu hình `frontend/proxy.conf.json` chuyển tiếp `/api/**` tới `https://localhost:7255`. Khi triển khai, host phải phục vụ Angular và chuyển tiếp `/api/v1/**` trên cùng origin. Các route Angular như `/library` cần được trả về `index.html` khi refresh.
+Mở `http://localhost:4200/store`. Cấu hình `frontend/proxy.conf.json` chuyển tiếp `/api/**` tới `http://localhost:5105`. Khi triển khai, host phải phục vụ Angular và chuyển tiếp `/api/v1/**` trên cùng origin. Các route Angular như `/library` cần được trả về `index.html` khi refresh.
 
 Khi browser khôi phục một trang đã đăng nhập từ lịch sử, Angular tải lại trang để xác minh phiên hiện tại trước khi hiển thị dữ liệu riêng tư.
 

@@ -4,13 +4,13 @@ Ngày 14/12/2026, múi giờ Asia/Saigon. **Demo Instant Top-up đạt smoke tes
 
 ## Khởi động
 
-Trong VS Code, mở thư mục `D:\Workspace\GameDistributionPlatform`, vào **Run and Debug**, chọn **Wallet Demo (Main)** rồi nhấn **F5**. Cấu hình build WebApi hiện tại, chạy Angular với proxy `wallet-demo` và mở trình duyệt khi Backend báo sẵn sàng. Mở [Ví của tôi](http://127.0.0.1:4200/wallet) và đăng nhập. Backend bind `127.0.0.1:5106`, Angular bind `127.0.0.1:4200`. [VS Code – C# debugger settings](https://code.visualstudio.com/docs/csharp/debugger-settings), [Angular CLI – dev-server proxy](https://angular.dev/tools/cli/serve#proxying-to-a-backend-server)
+Luồng F5 mặc định trong VS Code là **GameDistributionPlatform (Main)** với Wallet tắt. Profile Backend **Wallet Demo (Main)** được giữ cho những lần trình diễn riêng có chủ đích. [Cách chạy ứng dụng Main](deployment.md#local-development)
 
-Trong Visual Studio, chọn `GameDistributionPlatform.WebApi` làm Startup Project, chọn profile **Wallet Demo (Main)** rồi nhấn **F5**. Chạy Angular bằng script `npm start -- --configuration wallet-demo` từ thư mục `frontend`. Cả hai IDE dùng cùng `Properties/launchSettings.json`.
+Để chạy Wallet Demo riêng trong Visual Studio, chọn `GameDistributionPlatform.WebApi` làm Startup Project, chọn profile **Wallet Demo (Main)** rồi nhấn **F5**. Chạy Angular bằng `npm start` từ thư mục `frontend`. Web API dùng HTTP `5105` và HTTPS `7255`; hãy dừng phiên Backend khác đang giữ các cổng đó trước.
 
-Cấu hình trước đây cần một PowerShell launcher để đưa các biến Wallet và connection string vào process, rồi cần chọn proxy riêng. Profile hiện gói các thiết lập Backend, còn VS Code chạy Angular và chọn proxy trong cùng thao tác F5. Nếu chưa có JWT signing key trong local configuration, Backend tạo key ngẫu nhiên cho process. Lần khởi động dùng key tạm mới yêu cầu đăng nhập lại.
+Cấu hình profile gói các thiết lập Backend. Angular dùng `frontend/proxy.conf.json` để chuyển `/api/**` tới `http://localhost:5105`. Nếu chưa có JWT signing key trong local configuration, Backend tạo key ngẫu nhiên cho process. Lần khởi động dùng key tạm mới yêu cầu đăng nhập lại.
 
-Để tắt phiên Demo, nhấn **Shift+F5** hoặc **Stop Debugging**. Nếu Angular còn chạy trong terminal của VS Code, dùng **Tasks: Terminate Task** và chọn **Wallet Demo: Angular**. Có thể đặt `Wallet__DemoInstantTopup=false` riêng trong profile để vẫn dùng Wallet trên Main với quy trình xét duyệt hiện có. `Wallet.Enabled=false` tiếp tục là mặc định trong cấu hình dùng chung.
+Để tắt phiên Demo, nhấn **Shift+F5** hoặc **Stop Debugging** rồi dừng Angular trong terminal chạy `npm start` nếu cần. Có thể đặt `Wallet__DemoInstantTopup=false` riêng trong profile để dùng Wallet trên Main với quy trình xét duyệt hiện có. `Wallet.Enabled=false` tiếp tục là mặc định trong cấu hình dùng chung.
 
 ## Endpoint và cách Credit được ghi nhận
 

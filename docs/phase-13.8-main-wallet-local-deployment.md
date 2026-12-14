@@ -78,10 +78,10 @@ Frontend trong terminal thứ hai:
 
 ```powershell
 Set-Location 'D:\Workspace\GameDistributionPlatform\frontend'
-npm.cmd start -- --host 127.0.0.1 --proxy-config proxy.wallet-main.conf.json
+npm.cmd start
 ```
 
-Mở `http://127.0.0.1:4200` và đăng nhập lại. Tạo yêu cầu từ **Ví của tôi**, dùng tài khoản Admin hiện có để xử lý, rồi chọn **Ví của tôi** ở bước xác nhận Checkout. Dừng backend bằng `Ctrl+C` để kết thúc chế độ. Dùng launcher với `-WalletOff` nếu muốn tiếp tục thử Mock trên Main với Wallet tắt. Cổng 5106 chỉ phục vụ loopback.
+Mở `http://localhost:4200` và đăng nhập lại. Tạo yêu cầu từ **Ví của tôi**, dùng tài khoản Admin hiện có để xử lý, rồi chọn **Ví của tôi** ở bước xác nhận Checkout. Dừng backend bằng `Ctrl+C` để kết thúc chế độ. Dùng launcher với `-WalletOff` nếu muốn tiếp tục thử Mock trên Main với Wallet tắt. Cấu hình hiện hành dùng HTTP `localhost:5105` và HTTPS `localhost:7255`, đều chỉ phục vụ loopback.
 
 Trong SSMS, chọn `GameDistributionPlatformDb` rồi chạy truy vấn chỉ đọc:
 

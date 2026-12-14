@@ -1,0 +1,21 @@
+@let state = store.view();
+<section class="notification-page" aria-labelledby="notifications-title">
+  <header>
+    <h1 id="notifications-title">Thông báo</h1>
+    <button class="button button-secondary" type="button" [disabled]="!store.canMarkAll()"
+      (click)="store.markAllRead()">Đánh dấu tất cả đã đọc</button>
+  </header>
+  @if (state.loading && state.items.length === 0) { <p role="status">Đang tải thông báo…</p> }
+  @else if (!state.listError && state.items.length === 0) { <p>Bạn chưa có thông báo.</p> }
+  @if (state.listError) {
+    <p role="alert">Không tải được thông báo.</p>
+    <button class="button button-secondary" type="button" (click)="store.retry()">Thử lại</button>
+  }
+  @if (state.updateError) { <p role="alert">Không cập nhật được thông báo. Vui lòng thử lại.</p> }
+  <app-notification-list [items]="state.items" [disabled]="state.loading || state.updating" (read)="store.markRead($event)" />
+  @if (state.cursor && !state.listError) {
+    <button class="button button-primary more" type="button" [disabled]="state.loading || state.updating" (click)="store.loadMore()">
+      {{ state.loading ? 'Đang tải…' : 'Tải thêm thông báo' }}
+    </button>
+  }
+</section>

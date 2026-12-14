@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
@@ -12,6 +12,7 @@ import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
 import { WalletStatus, WalletTopup, WalletTopupStatus } from '../../core/models/wallet.models';
 import { StoreHeader } from '../store/components/store-header/store-header';
+import { NotificationApiService } from '../../core/services/notification-api.service';
 import { amountError, money } from './wallet-presentation';
 
 const api = '/api/v1/wallet/my';
@@ -51,6 +52,7 @@ describe('Wallet screens and routes', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
     ] });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);

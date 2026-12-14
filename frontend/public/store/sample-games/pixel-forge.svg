@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 450">
+  <defs><linearGradient id="fire" x2="0" y2="1"><stop stop-color="#402747"/><stop offset="1" stop-color="#221c35"/></linearGradient></defs>
+  <path fill="url(#fire)" d="M0 0h720v450H0z"/><path d="M67 60h586v307H67z" fill="#292139"/><path d="M0 355h720v95H0z" fill="#302437"/><path d="M85 377h550v15H85z" fill="#754848"/>
+  <g shape-rendering="crispEdges"><path fill="#6c485e" d="M131 148h96v171h-96zM149 103h60v45h-60zM100 319h158v58H100z"/><path fill="#fe8c49" d="M153 204h49v103h-49zM164 185h22v22h-22z"/><path fill="#ffcf6c" d="M173 222h19v84h-19z"/><path fill="#604c82" d="M303 250h260v43h-46v20h-53v64h-84v-64h-48v-20h-29z"/><path fill="#a788b5" d="M300 250h269v14H300z"/><path fill="#fed166" d="M384 241h102v13H384z"/><path fill="#a06d69" d="M470 174h111v22H470z"/><path fill="#845e93" d="M447 142h44v55h-44zM432 128h70v17h-70z"/><path fill="#f9a467" d="M407 161h12v13h-12zM385 189h14v15h-14zM428 207h11v12h-11zM338 209h10v10h-10z"/></g>
+  <path d="M52 55h616v341H52z" fill="none" stroke="#ffbe70" stroke-opacity=".36" stroke-width="2"/>
+</svg>

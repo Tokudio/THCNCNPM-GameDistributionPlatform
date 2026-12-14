@@ -29,9 +29,11 @@ var builder = WebApplication.CreateBuilder(args);
 var isLocalEnvironment = builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing");
 var forwarding = DeploymentSecurity.ReadForwardedHeaders(builder.Configuration);
 var localDemo = LocalDemoHosting.Configure(builder, forwarding is not null);
+var localMain = LocalMainHosting.Configure(builder, localDemo is not null, forwarding is not null);
 var localMainWallet = LocalMainWalletHosting.Configure(builder, localDemo is not null, forwarding is not null);
+var useLocalMain = localMain || localMainWallet;
 var demoInstantTopup = localMainWallet && builder.Configuration.GetValue<bool>("Wallet:DemoInstantTopup");
-if (localMainWallet && string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
+if (useLocalMain && string.IsNullOrWhiteSpace(builder.Configuration["Jwt:SigningKey"]))
     builder.Configuration["Jwt:SigningKey"] = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 var verifyOnly = localDemo?.VerifyOnly == true;
 var useHsts = !isLocalEnvironment && builder.Configuration.GetValue("HttpSecurity:HstsEnabled", false);
@@ -108,6 +110,8 @@ builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IGameService, GameService>();
+builder.Services.AddScoped<NotificationService>();
+builder.Services.AddScoped<INotificationService>(services => services.GetRequiredService<NotificationService>());
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<IOrderService>(services => services.GetRequiredService<OrderService>());
 builder.Services.AddScoped<IWalletCheckoutService, WalletCheckoutService>();
@@ -385,7 +389,12 @@ if (validationResult.Failed)
 }
 
 // Seed và bootstrap tự động chỉ dành cho môi trường phát triển và kiểm thử biệt lập.
-if (localMainWallet)
+if (localMain)
+{
+    using var startupDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+    await LocalMainHosting.VerifyDatabaseAsync(builder.Configuration, startupDeadline.Token);
+}
+else if (localMainWallet)
 {
     using var startupDeadline = new CancellationTokenSource(TimeSpan.FromSeconds(15));
     await LocalMainWalletHosting.VerifyDatabaseAsync(app.Services, builder.Configuration, startupDeadline.Token);
@@ -421,11 +430,11 @@ if (forwarding is not null)
 app.UseApiResponseSecurity();
 app.UseExceptionHandler();
 
-if (localMainWallet)
+if (useLocalMain)
 {
     app.Use(async (context, next) =>
     {
-        if (!LocalMainWalletHosting.IsLoopbackRequest(context))
+        if (!LocalMainHosting.IsLoopbackRequest(context))
         {
             context.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;
@@ -453,7 +462,7 @@ if (app.Environment.IsDevelopment())
 if (useHsts)
     app.UseHsts();
 
-if (!localMainWallet)
+if (!useLocalMain)
     app.UseHttpsRedirection();
 if (!isLocalEnvironment)
 {

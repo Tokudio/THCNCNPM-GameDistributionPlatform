@@ -1,0 +1,21 @@
+<ul class="notifications">
+  @for (item of items(); track item.id) {
+    <li [class.unread]="!item.isRead">
+      <div class="content">
+        <span class="status">{{ item.isRead ? 'Đã đọc' : 'Chưa đọc' }}</span>
+        @if (destination(item); as target) {
+          <a class="title" [routerLink]="target" (click)="read.emit(item)">{{ item.title }}</a>
+        } @else {
+          <strong class="title">{{ item.title }}</strong>
+        }
+        <p>{{ item.message }}</p>
+        <time [attr.datetime]="item.createdAtUtc">{{ item.createdAtUtc | date: 'dd/MM/yyyy, HH:mm' }}</time>
+      </div>
+      @if (!item.isRead) {
+        <button class="button button-quiet" type="button" [disabled]="disabled()" (click)="read.emit(item)">
+          Đánh dấu đã đọc
+        </button>
+      }
+    </li>
+  }
+</ul>

@@ -1,6 +1,6 @@
 @let labels = text;
 <header class="store-header" lang="vi" (keydown.escape)="closeMenu($event, menu)">
-  <div class="header-content">
+  <div class="header-content" [class.has-notifications]="!!auth.currentUser()">
     <a #brand class="wordmark" routerLink="/store" [attr.aria-label]="labels.brand" (click)="closeNavigation()">
       <span class="mark" aria-hidden="true"><img src="store/brand-mark.svg" alt="" width="40" height="37" /><b>G</b></span>
       <span>GAME <small>DISTRIBUTION</small></span>
@@ -49,5 +49,6 @@
         }
       </nav>
     </div>
+    @if (auth.currentUser()) { <app-notification-bell /> }
   </div>
 </header>

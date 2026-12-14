@@ -4,14 +4,12 @@
 
 Cần .NET SDK 10, Node.js 22.12+ nếu dùng nhánh Node 22, npm 11.21.1 và SQL Server đã có catalog Development với đúng schema. Dùng Windows PowerShell 5.1 trở lên cho scripts local và ODBC `sqlcmd` nếu làm việc với scripts database.
 
-1. Cấp `ConnectionStrings:DefaultConnection`, `Jwt:SigningKey` và cấu hình môi trường cần thiết qua User Secrets của WebApi hoặc biến môi trường. Dạng env là `ConnectionStrings__DefaultConnection` và `Jwt__SigningKey`. Key phải đáp ứng validation Base64 ≥ 32 bytes sau giải mã. `Jwt:Issuer`, `Jwt:Audience` và `Jwt:ExpiryMinutes` đọc từ cấu hình.
-2. Kiểm tra SQL Server Development và hai migrations theo [database guide](database.md). Startup Development thường gọi seeder cho roles, categories và tùy chọn BootstrapAdmin sau khi kết nối. Chuẩn bị schema là thao tác riêng.
-3. Khôi phục NuGet, chuẩn bị certificate phát triển khi được phép và khởi động backend từ repo root. Profile `https` khai báo HTTPS `7255` và HTTP `5105`. Swagger chỉ bật ở Development.
+Để chạy ứng dụng trên Main, chọn **GameDistributionPlatform (Main)** trong VS Code rồi nhấn **F5**. Profile xác minh `GameDistributionPlatformDb` trước khi nhận traffic, dùng HTTP `5105` và HTTPS `7255`, bỏ qua startup seeding và tắt Wallet. Swagger chỉ bật ở Development. Nếu chạy qua terminal, dùng lệnh sau từ thư mục gốc.
 
 ```powershell
 dotnet restore backend/GameDistributionPlatform.sln
 dotnet dev-certs https --check --trust
-dotnet run --project backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj --launch-profile https
+dotnet run --project backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj --launch-profile "GameDistributionPlatform (Main)"
 ```
 
 Nếu cần tạo hoặc trust development certificate, dùng `dotnet dev-certs https --trust` dưới tài khoản local tương ứng. Mở terminal khác từ repo root để chạy Angular.
@@ -22,7 +20,11 @@ npm ci
 npm start
 ```
 
-Mở `http://localhost:4200`. Dev proxy chuyển tiếp `/api/**` tới `https://localhost:7255`. Production bundle dùng cùng origin bằng URL tương đối. [Launch profiles](../backend/src/GameDistributionPlatform.WebApi/Properties/launchSettings.json) · [Angular proxy](../frontend/proxy.conf.json).
+Mở `http://localhost:4200/store`. Dev proxy chuyển tiếp `/api/**` tới `http://localhost:5105`. Production bundle dùng cùng origin bằng URL tương đối. [Launch profiles](../backend/src/GameDistributionPlatform.WebApi/Properties/launchSettings.json) · [Angular proxy](../frontend/proxy.conf.json).
+
+Main dùng JWT signing key từ cấu hình local nếu có. Khi chưa có key, Web API tạo key trong bộ nhớ của tiến trình. Hãy đăng nhập lại sau khi khởi động một tiến trình dùng key tạm mới.
+
+Nếu chạy Web API riêng với profile `http` hoặc `https`, cấu hình `ConnectionStrings:DefaultConnection`, `Jwt:SigningKey` và các biến cần thiết cho catalog Development qua User Secrets hoặc environment variables. Key phải đáp ứng validation Base64 ≥ 32 bytes sau giải mã. Các profile Development riêng dùng seeder cho roles, categories và BootstrapAdmin nếu được cấu hình. [Chuẩn bị schema Development](database.md)
 
 ## Local Published Demo
 

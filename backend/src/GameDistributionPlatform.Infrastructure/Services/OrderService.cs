@@ -13,7 +13,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameDistributionPlatform.Infrastructure.Services;
 
-public sealed class OrderService(AppDbContext db, CheckoutAvailability availability) : IOrderService
+public sealed class OrderService(AppDbContext db, CheckoutAvailability availability, NotificationService? notifications = null) : IOrderService
 {
     private const string FailureMessage = "The simulated payment failed. No money was charged.";
     private const string SuccessMessage = "The simulated payment succeeded. No money was charged.";
@@ -48,6 +48,7 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
             {
                 // A zero-total claim has a paid order and ownership, with no payment record.
                 MarkPaid(order, item, now);
+                notifications?.StageEntitlement(order, item, NotificationType.FreeClaim, now);
             }
 
             db.Orders.Add(order);
@@ -125,6 +126,7 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
             {
                 await EnsureNotOwnedAsync(userId, item.GameId, cancellationToken);
                 db.UserLibraries.Add(MarkPaid(order, item, now));
+                notifications?.StageEntitlement(order, item, NotificationType.MockPurchase, now);
             }
             else
             {

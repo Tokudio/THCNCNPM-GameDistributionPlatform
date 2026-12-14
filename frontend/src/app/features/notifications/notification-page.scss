@@ -1,0 +1,5 @@
+.notification-page { width: min(100%, 50rem); margin-inline: auto; padding-block: clamp(1rem, 4vw, 3rem); }
+header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .85rem; margin-bottom: 1.15rem; }
+h1 { margin: 0; }
+p { color: var(--muted); }
+.more { margin-top: 1rem; }

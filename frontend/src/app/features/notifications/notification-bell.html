@@ -1,0 +1,27 @@
+@let state = store.view();
+<button #trigger type="button" class="button button-secondary bell" [attr.aria-expanded]="open()"
+  aria-controls="store-notification-panel" [attr.aria-label]="state.unread ? 'Thông báo, ' + state.unread + ' chưa đọc' : 'Thông báo'"
+  (click)="toggle()">
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+    <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0" />
+  </svg>
+  @if (state.unread) { <span class="badge" aria-hidden="true">{{ state.unread > 99 ? '99+' : state.unread }}</span> }
+</button>
+@if (open()) {
+  <section id="store-notification-panel" class="panel" aria-label="Thông báo gần đây">
+    <h2>Thông báo</h2>
+    @if (state.loading && state.items.length === 0) { <p role="status">Đang tải thông báo…</p> }
+    @else if (!state.listError && state.items.length === 0) { <p>Bạn chưa có thông báo.</p> }
+    @if (state.listError) {
+      <p role="alert">Không tải được thông báo.</p>
+      <button type="button" class="button button-quiet" (click)="store.load()">Thử lại</button>
+    }
+    @if (state.updateError) { <p role="alert">Không cập nhật được thông báo. Vui lòng thử lại.</p> }
+    <app-notification-list [items]="state.items.slice(0, 5)" [disabled]="state.loading || state.updating" (read)="store.markRead($event)" />
+    <footer>
+      <button type="button" class="button button-quiet" [disabled]="!store.canMarkAll()"
+        (click)="store.markAllRead()">Đánh dấu tất cả đã đọc</button>
+      <a class="button button-secondary" routerLink="/notifications">Xem tất cả</a>
+    </footer>
+  </section>
+}

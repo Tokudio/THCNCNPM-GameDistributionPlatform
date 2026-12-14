@@ -66,12 +66,13 @@
             },
             "development": {
               "buildTarget": "frontend:build:development",
-              "proxyConfig": "proxy.conf.json"
+              "proxyConfig": "proxy.conf.json",
+              "host": "localhost",
+              "port": 4200
             },
             "wallet-demo": {
               "buildTarget": "frontend:build:development",
-              "proxyConfig": "proxy.wallet-main.conf.json",
-              "host": "127.0.0.1"
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"

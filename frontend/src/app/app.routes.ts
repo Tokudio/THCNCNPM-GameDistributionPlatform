@@ -61,6 +61,13 @@ data: { store: true, lang: 'vi' },
     ],
   },
   {
+    path: 'notifications',
+    title: 'Thông báo | Game Distribution',
+    canActivate: [authGuard],
+    data: { store: true, protected: true, lang: 'vi' },
+    loadComponent: () => import('./features/notifications/notification-page').then(m => m.NotificationPage),
+  },
+  {
     path: 'wishlist',
     title: 'My Wishlist | Game Distribution',
     canActivate: [authGuard],

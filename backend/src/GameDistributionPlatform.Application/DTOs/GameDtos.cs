@@ -120,8 +120,12 @@ public sealed class SaveGameRequest : IValidatableObject
             yield return new ValidationResult("Choose distinct, valid category IDs.", [nameof(CategoryIds)]);
         }
 
-        foreach (var (field, value) in new[]
-                 { (nameof(CoverImageUrl), CoverImageUrl), (nameof(BannerImageUrl), BannerImageUrl), (nameof(TrailerUrl), TrailerUrl) })
+        if (CoverImageUrl is not null && CatalogInput.WebUri(CoverImageUrl) is null && !CatalogInput.IsSampleCover(CoverImageUrl))
+        {
+            yield return new ValidationResult("Enter an HTTP(S) URL or a bundled sample cover path.", [nameof(CoverImageUrl)]);
+        }
+
+        foreach (var (field, value) in new[] { (nameof(BannerImageUrl), BannerImageUrl), (nameof(TrailerUrl), TrailerUrl) })
         {
             if (value is not null && CatalogInput.WebUri(value) is null)
             {

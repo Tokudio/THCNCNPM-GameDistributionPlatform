@@ -8,6 +8,7 @@ import { AdminGameService } from '../admin-game.service';
 import { catalogError } from '../catalog-http';
 import { Category, GameDetails, GameInput, GameMediaInput, GameStatus, MediaType, gameStatusLabels } from '../catalog.models';
 import { CategoryService } from '../category.service';
+import { isSampleCover } from '../../store/store-presentation';
 
 const guidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const emptyGuid = '00000000-0000-0000-0000-000000000000';
@@ -28,6 +29,8 @@ const webUrl: ValidatorFn = control => {
   const value: string = control.value.trim();
   return !value || normalizedWebUrl(value) ? null : { webUrl: true };
 };
+
+const coverUrl: ValidatorFn = control => isSampleCover(control.value.trim()) ? null : webUrl(control);
 
 const cents: ValidatorFn = control => {
   const value: number | null = control.value;
@@ -112,7 +115,7 @@ export class GameForm {
     price: this.fb.control<number | null>(null, [Validators.required, Validators.min(0), cents]),
     currency: ['VND', [Validators.required, Validators.pattern(/^[A-Za-z]{3}$/)]],
     discountPercent: this.fb.control<number | null>(0, [Validators.required, Validators.min(0), Validators.max(100), Validators.pattern(/^\d+$/)]),
-    coverImageUrl: ['', [Validators.maxLength(500), webUrl]],
+    coverImageUrl: ['', [Validators.maxLength(500), coverUrl]],
     bannerImageUrl: ['', [Validators.maxLength(500), webUrl]],
     trailerUrl: ['', [Validators.maxLength(500), webUrl]],
     publisher: ['', Validators.maxLength(100)],

@@ -8,7 +8,7 @@ export function loginUrl(router: Router, returnUrl: string): UrlTree {
 }
 
 export function postLoginUrl(router: Router, returnUrl: string | null): UrlTree {
-  const allowed = /^\/(?:profile|access-denied|wishlist|wallet(?:\/topups\/(?:new|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}))?|library(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?|store(?:\/games(?:\/[a-fA-F0-9-]+)?)?|checkout\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}(?:\/(?:payment|result))?|admin(?:\/categories|\/games(?:\/new|\/[a-fA-F0-9-]+\/edit)?|\/wallet\/topups(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?|\/(?:orders|users)(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?)?)(?:[?#]|$)/;
+  const allowed = /^\/(?:profile|access-denied|notifications|wishlist|wallet(?:\/topups\/(?:new|[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}))?|library(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?|store(?:\/games(?:\/[a-fA-F0-9-]+)?)?|checkout\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}(?:\/(?:payment|result))?|admin(?:\/categories|\/games(?:\/new|\/[a-fA-F0-9-]+\/edit)?|\/wallet\/topups(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?|\/(?:orders|users)(?:\/[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12})?)?)(?:[?#]|$)/;
   if (returnUrl && !/[\u0000-\u001f\u007f]/.test(returnUrl) && allowed.test(returnUrl)) {
     try {
       decodeURI(returnUrl);

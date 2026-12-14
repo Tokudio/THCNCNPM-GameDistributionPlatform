@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 450">
+  <defs><linearGradient id="night" x2="0" y2="1"><stop stop-color="#222050"/><stop offset="1" stop-color="#63509e"/></linearGradient><linearGradient id="gem" x2="0" y2="1"><stop stop-color="#fff0c6"/><stop offset="1" stop-color="#6de6ec"/></linearGradient></defs>
+  <rect width="720" height="450" fill="url(#night)"/><g fill="#ffe4b9"><circle cx="130" cy="70" r="3"/><circle cx="249" cy="35" r="2"/><circle cx="527" cy="78" r="5"/><circle cx="612" cy="114" r="2"/><circle cx="87" cy="152" r="4"/></g>
+  <circle cx="364" cy="170" r="112" fill="none" stroke="#dac6ee" stroke-width="2"/><circle cx="364" cy="170" r="146" fill="none" stroke="#dac6ee" opacity=".4"/>
+  <path d="M364 70l57 105-57 110-57-110z" fill="url(#gem)"/><path d="M364 70v219m-57-114 57 51 57-51" fill="none" stroke="#fff4dc" stroke-width="2"/>
+  <path d="M0 370l122-128 63 60 65-46 102 120 78-68 51 32 104-115 135 115v110H0z" fill="#302550"/><path d="M0 428l195-55 105 45 151-35 269 31v36H0z" fill="#1f1c3b"/>
+</svg>

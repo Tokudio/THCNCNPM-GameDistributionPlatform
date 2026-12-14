@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { NotificationBell } from '../../../notifications/notification-bell';
 
 const headerText = {
   brand: 'Trang chủ Game Distribution',
@@ -26,7 +27,7 @@ const headerText = {
 
 @Component({
   selector: 'app-store-header',
-  imports: [RouterLink, RouterLinkActive],
+  imports: [RouterLink, RouterLinkActive, NotificationBell],
   templateUrl: './store-header.html',
   styleUrl: './store-header.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

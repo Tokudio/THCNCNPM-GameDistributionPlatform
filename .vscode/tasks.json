@@ -2,29 +2,43 @@
   "version": "2.0.0",
   "tasks": [
     {
-      "label": "Wallet Demo: prepare",
+      "label": "Main: prepare",
       "dependsOrder": "sequence",
-      "dependsOn": ["Wallet Demo: build WebApi", "Wallet Demo: Angular"],
+      "dependsOn": ["Main: check WebApi ports", "Main: build WebApi", "Main: Angular"],
       "problemMatcher": []
     },
     {
-      "label": "Wallet Demo: build WebApi",
+      "label": "Main: check WebApi ports",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile", "-Command",
+        "$listeners = netstat.exe -ano | Select-String '^\\s*TCP\\s+\\S+:(5105|7255)\\s+\\S+\\s+LISTENING\\s+\\d+\\s*$'; if ($listeners) { $listeners | ForEach-Object { $_.Line.Trim() }; Write-Output 'Web API ports 5105 or 7255 are in use. Stop the current backend debug session before starting GameDistributionPlatform (Main).'; exit 1 }"
+      ],
+      "problemMatcher": []
+    },
+    {
+      "label": "Main: build WebApi",
       "type": "process",
       "command": "dotnet",
-      "args": ["build", "backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj"],
+      "args": [
+        "build", "backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj",
+        "--configuration", "Debug",
+        "--output", "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi/bin/Debug/local-main"
+      ],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": "$msCompile"
     },
     {
-      "label": "Wallet Demo: Angular",
+      "label": "Main: Angular",
       "type": "process",
       "command": "node",
-      "args": ["node_modules/@angular/cli/bin/ng.js", "serve", "--configuration", "wallet-demo"],
-      "options": { "cwd": "${workspaceFolder}/frontend", "env": { "NO_COLOR": "1" } },
+      "args": ["node_modules/@angular/cli/bin/ng.js", "serve"],
+      "options": { "cwd": "${workspaceFolder}/frontend", "env": { "NO_COLOR": "1", "NG_FORCE_TTY": "0" } },
       "isBackground": true,
       "runOptions": { "instanceLimit": 1 },
       "problemMatcher": {
-        "owner": "wallet-demo-angular",
+        "owner": "main-angular",
         "fileLocation": ["relative", "${workspaceFolder}/frontend"],
         "pattern": {
           "regexp": "^(.+):(\\d+):(\\d+):\\s+(.+)$",
@@ -36,7 +50,7 @@
         "background": {
           "activeOnStart": true,
           "beginsPattern": "Building|Application bundle generation",
-          "endsPattern": "Local:\\s+http://127\\.0\\.0\\.1:4200/"
+          "endsPattern": "Local:\\s+http://localhost:4200/"
         }
       }
     }

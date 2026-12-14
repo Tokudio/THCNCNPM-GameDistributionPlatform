@@ -1,0 +1,11 @@
+.notifications { display: grid; gap: .5rem; list-style: none; margin: 0; padding: 0; }
+li { display: flex; align-items: start; flex-wrap: wrap; gap: .6rem 1rem; padding: .85rem;
+  border: 1px solid var(--border); border-radius: .65rem; background: var(--surface); }
+.unread { border-inline-start: 3px solid var(--accent); }
+.content { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; }
+.title { display: block; color: var(--text); font-weight: 700; }
+.status, p, time { color: var(--muted); }
+.status, time { font-size: .8rem; }
+.unread .status { color: var(--accent); }
+p { margin: .3rem 0; line-height: 1.45; }
+.button { padding: .25rem; font-size: .8rem; }

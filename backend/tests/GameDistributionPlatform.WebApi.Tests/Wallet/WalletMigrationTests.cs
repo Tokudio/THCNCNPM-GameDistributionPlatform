@@ -37,12 +37,13 @@ public sealed class WalletMigrationTests
         using var db = new OfflineAppDbContextFactory().CreateDbContext([]);
         var migrations = db.GetService<IMigrationsAssembly>();
         var ids = migrations.Migrations.Keys.ToArray();
-        Assert.EndsWith("_AddUserWishlists", ids[^3]);
-        Assert.EndsWith("_AddWalletFoundation", ids[^2]);
-        Assert.EndsWith("_EnforceSingleSucceededPaymentPerOrder", ids[^1]);
+        var foundationId = ids.Single(id => id.EndsWith("_AddWalletFoundation", StringComparison.Ordinal));
+        var foundationIndex = Array.IndexOf(ids, foundationId);
+        Assert.EndsWith("_AddUserWishlists", ids[foundationIndex - 1]);
+        Assert.EndsWith("_EnforceSingleSucceededPaymentPerOrder", ids[foundationIndex + 1]);
         Assert.False(db.Database.HasPendingModelChanges());
 
-        var migration = migrations.CreateMigration(migrations.Migrations[ids[^2]], db.Database.ProviderName!);
+        var migration = migrations.CreateMigration(migrations.Migrations[foundationId], db.Database.ProviderName!);
         var tables = migration.UpOperations.OfType<CreateTableOperation>().ToDictionary(table => table.Name);
         Assert.Equal(new[] { "WalletOperations", "WalletTopupRequests", "WalletTransactions", "Wallets" },
             tables.Keys.Order(StringComparer.Ordinal));
@@ -76,7 +77,9 @@ public sealed class WalletMigrationTests
     {
         using var db = new OfflineAppDbContextFactory().CreateDbContext([]);
         var migrations = db.GetService<IMigrationsAssembly>();
-        var migration = migrations.CreateMigration(migrations.Migrations.Last().Value, db.Database.ProviderName!);
+        var paymentMigration = migrations.Migrations.Single(entry =>
+            entry.Key.EndsWith("_EnforceSingleSucceededPaymentPerOrder", StringComparison.Ordinal));
+        var migration = migrations.CreateMigration(paymentMigration.Value, db.Database.ProviderName!);
         var up = Assert.IsType<CreateIndexOperation>(Assert.Single(migration.UpOperations));
         Assert.Equal("Payments", up.Table);
         Assert.Equal("IX_Payments_OrderId_Succeeded", up.Name);
