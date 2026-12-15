@@ -1,0 +1,14 @@
+.reviews { margin-block: 2rem; padding: clamp(1rem, 3vw, 2rem); border: 1px solid #344054; border-radius: 1rem; background: #131b2b; color: #edf2fa; }
+h2, h3 { margin-top: 0; }
+a { color: #a8c9ff; }
+.card, form { margin-block: 1rem; padding: 1rem; border: 1px solid #344054; border-radius: .75rem; }
+.comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stars { margin-inline: .4rem; color: #ffcf70; }
+.actions, .rating { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.actions { margin-top: .75rem; }
+.rating label { cursor: pointer; font-size: 1.45rem; color: #a9b4c7; }
+.rating label.selected { color: #ffcf70; }
+fieldset { margin: 0 0 1rem; padding: 0; border: 0; }
+textarea { display: block; width: 100%; margin-top: .5rem; padding: .6rem; box-sizing: border-box; color: inherit; background: #0c1321; border: 1px solid #66758d; border-radius: .4rem; }
+dialog { max-width: min(24rem, 85vw); border: 1px solid #66758d; border-radius: .75rem; background: #131b2b; color: inherit; }
+dialog::backdrop { background: #000a; }

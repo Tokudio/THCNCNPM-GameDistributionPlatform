@@ -14,6 +14,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
 
     public DbSet<Category> Categories => Set<Category>();
     public DbSet<Game> Games => Set<Game>();
+    public DbSet<GameReview> GameReviews => Set<GameReview>();
     public DbSet<GameCategory> GameCategories => Set<GameCategory>();
     public DbSet<GameMedia> GameMedia => Set<GameMedia>();
     public DbSet<Order> Orders => Set<Order>();

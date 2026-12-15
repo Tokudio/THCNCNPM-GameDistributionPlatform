@@ -14,6 +14,7 @@ import { isLibraryGameNotFound, UserLibraryService } from '../../../core/service
 import { WishlistStore } from '../../../core/services/wishlist-store';
 import { checkoutError } from '../../checkout/checkout-state';
 import { WishlistButton } from '../../wishlist/wishlist-button/wishlist-button';
+import { GameReviews } from '../game-reviews/game-reviews';
 import { GameArtwork } from '../components/game-artwork/game-artwork';
 import { GameGallery } from '../components/game-gallery/game-gallery';
 import { gamePrice, publicWebUrl, storeError } from '../store-presentation';
@@ -22,7 +23,7 @@ type DetailState = { kind: 'loading' | 'missing' } | { kind: 'ready'; game: Stor
 type Ownership = 'checking' | 'owned' | 'available' | 'unavailable' | 'sign-in-required';
 
 @Component({
-  imports: [DatePipe, RouterLink, GameArtwork, GameGallery, WishlistButton],
+  imports: [DatePipe, RouterLink, GameArtwork, GameGallery, WishlistButton, GameReviews],
   templateUrl: './game-detail.html',
   styleUrl: './game-detail.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

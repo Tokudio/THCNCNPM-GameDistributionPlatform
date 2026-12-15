@@ -195,6 +195,45 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.ToTable("GameMedia");
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.GameReview", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId", "GameId")
+                        .IsUnique();
+
+                    b.HasIndex("GameId", "CreatedAtUtc", "Id")
+                        .IsDescending(false, true, true);
+
+                    b.ToTable("GameReviews", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_GameReviews_Rating", "[Rating] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.Notification", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1010,6 +1049,21 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Game");
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.GameReview", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Game", null)
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.Notification", b =>

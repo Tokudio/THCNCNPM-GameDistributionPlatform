@@ -1,0 +1,88 @@
+<section class="reviews" aria-labelledby="reviews-title">
+  <h2 id="reviews-title">Đánh giá của người chơi</h2>
+  @let info = details();
+  @let result = list();
+  @if (info?.data; as data) {
+    <p class="summary">
+      @if (data.summary.totalReviews) {
+        <span class="stars" aria-hidden="true">★</span>
+        <strong>{{ data.summary.averageRating | number:'1.0-2' }}/5</strong> · {{ data.summary.totalReviews }} đánh giá
+      } @else { Chưa có đánh giá }
+    </p>
+    @if (!signedIn()) {
+      <p><a [routerLink]="login()">Đăng nhập</a> để đánh giá game bạn sở hữu.</p>
+    } @else if (data.mine && !editing()) {
+      <div class="card">
+        <strong>Đánh giá của bạn · {{ data.mine.rating }}/5</strong>
+        @if (data.mine.comment) { <p class="comment">{{ data.mine.comment }}</p> }
+        <div class="actions">
+          <button class="button button-secondary" type="button" [disabled]="busy()" (click)="edit(data.mine)">Chỉnh sửa</button>
+          <button class="button button-secondary" type="button" [disabled]="busy()" (click)="confirmDelete.showModal()">Xóa đánh giá</button>
+        </div>
+        <dialog #confirmDelete aria-label="Xác nhận xóa đánh giá">
+          <p>Bạn muốn xóa đánh giá của mình?</p>
+          <div class="actions">
+            <button class="button button-secondary" type="button" (click)="confirmDelete.close()">Hủy</button>
+            <button class="button button-primary" type="button" (click)="remove(data.mine, confirmDelete)">Xác nhận xóa</button>
+          </div>
+        </dialog>
+      </div>
+    } @else if (ownership() === 'owned' || data.mine) {
+      <form (ngSubmit)="save(data.mine)">
+        <h3>{{ editing() ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá của bạn' }}</h3>
+        <fieldset [disabled]="busy()">
+          <legend>Số sao</legend>
+          <div class="rating">
+            @for (star of stars; track star) {
+              <label [class.selected]="star <= rating()">
+                <input type="radio" name="rating" [value]="star" [attr.aria-label]="star + ' sao'"
+                  [ngModel]="rating()" (ngModelChange)="rating.set($event)" required />
+                <span aria-hidden="true">★</span>
+              </label>
+            }
+          </div>
+        </fieldset>
+        <label for="review-comment">Bình luận (không bắt buộc)</label>
+        <textarea id="review-comment" name="comment" maxlength="1000" rows="4" [disabled]="busy()"
+          [ngModel]="comment()" (ngModelChange)="comment.set($event)"></textarea>
+        <div class="actions">
+          <button class="button button-primary" type="submit" [disabled]="!canSubmit()">{{ editing() ? 'Lưu' : 'Gửi đánh giá' }}</button>
+          @if (editing()) { <button class="button button-secondary" type="button" [disabled]="busy()" (click)="reset()">Hủy</button> }
+        </div>
+      </form>
+    } @else if (ownership() === 'checking') {
+      <p role="status">Đang kiểm tra thư viện…</p>
+    } @else if (ownership() === 'available') {
+      <p>Bạn cần sở hữu game để viết đánh giá.</p>
+    } @else {
+      <p>Chưa xác minh được quyền sở hữu.</p>
+    }
+  }
+  @if (message()) { <p role="alert">{{ message() }}</p> }
+  @if (!info || !result) { <p role="status">Đang tải đánh giá…</p> }
+  @if (info?.error || result?.error) {
+    <p role="alert">Không tải được đầy đủ đánh giá.</p>
+    <button class="button button-secondary" type="button" (click)="retry()">Thử lại</button>
+  }
+  @if (result?.data; as reviews) {
+    @for (review of reviews.items; track review.id) {
+      <article class="card">
+        <strong>{{ review.displayName }}</strong>
+        <span class="stars" [attr.aria-label]="review.rating + ' trên 5 sao'">{{ '★'.repeat(review.rating) }}</span>
+        @if (review.comment) { <p class="comment">{{ review.comment }}</p> }
+        <small>Ngày đánh giá <time [attr.datetime]="review.createdAtUtc">{{ review.createdAtUtc | date:'dd/MM/yyyy' }}</time>
+          @if (review.updatedAtUtc) {
+            · Đã chỉnh sửa <time [attr.datetime]="review.updatedAtUtc">{{ review.updatedAtUtc | date:'dd/MM/yyyy HH:mm' }}</time>
+          }
+        </small>
+      </article>
+    } @empty { <p>Chưa có bình luận trên trang này.</p> }
+    @if (reviews.totalPages > 1) {
+      <nav class="actions" aria-label="Trang đánh giá">
+        <button class="button button-secondary" type="button" [disabled]="page() === 1" (click)="go(page() - 1)">Trang trước</button>
+        <span>{{ page() }} / {{ reviews.totalPages }}</span>
+        <button class="button button-secondary" type="button" [disabled]="page() >= reviews.totalPages" (click)="go(page() + 1)">Trang sau</button>
+      </nav>
+    }
+  }
+</section>

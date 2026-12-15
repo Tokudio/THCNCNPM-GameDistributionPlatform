@@ -1,9 +1,10 @@
+import { ReviewApiService } from '../../core/services/review-api.service';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { postLoginUrl } from '../../core/auth/auth.guards';
@@ -44,6 +45,9 @@ describe('Phase 7 checkout', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: ReviewApiService, useValue: {
+        list: () => of({ items: [], totalPages: 0 }), summary: () => of({ averageRating: 0, totalReviews: 0 }), mine: () => of(null),
+      } },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);

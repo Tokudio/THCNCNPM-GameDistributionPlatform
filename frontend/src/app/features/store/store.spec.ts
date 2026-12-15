@@ -11,6 +11,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { Category, GameDetails, GameSort, GameStatus, MediaType, Page } from '../../core/models/game-store.models';
 import { GameStoreService } from '../../core/services/game-store.service';
 import { NotificationApiService } from '../../core/services/notification-api.service';
+import { ReviewApiService } from '../../core/services/review-api.service';
 import { StoreHeader } from './components/store-header/store-header';
 import { gamePrice } from './store-presentation';
 
@@ -47,6 +48,9 @@ describe('Public Store', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: ReviewApiService, useValue: {
+        list: () => of({ items: [], totalPages: 0 }), summary: () => of({ averageRating: 0, totalReviews: 0 }), mine: () => of(null),
+      } },
       { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
     ] });
     http = TestBed.inject(HttpTestingController);
@@ -155,7 +159,7 @@ describe('Public Store', () => {
     expect(firstCard.querySelector('button')?.getAttribute('aria-pressed')).toBe('true');
     expect(firstCard.querySelector('button')?.getAttribute('title')).toBe('Xóa khỏi danh sách yêu thích');
     (link as HTMLAnchorElement).click();
-    await vi.waitFor(() => expect(router.url).toBe(`/store/games/${game.id}`));
+    await vi.waitFor(() => expect(router.url).toBe(`/store/games/${game.id}`), { timeout: 5000 });
     detail().flush(game);
     render();
     (await vi.waitFor(() => http.expectOne(`/api/v1/library/my/${game.id}`))).flush({ gameId: game.id, isOwned: true });

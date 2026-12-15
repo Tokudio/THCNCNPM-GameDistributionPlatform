@@ -64,6 +64,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         if (exception is GameAlreadyOwnedException) problemDetails.Extensions["code"] = "game_already_owned";
         if (exception is CheckoutUnavailableException) problemDetails.Extensions["code"] = "checkout_unavailable";
         if (exception is NotFoundException { Code: { } code }) problemDetails.Extensions["code"] = code;
+        if (exception is ReviewException review) problemDetails.Extensions["code"] = review.Code;
         if (exception is WalletException wallet) problemDetails.Extensions["code"] = wallet.Code;
 
         httpContext.Response.StatusCode = statusCode;
@@ -122,6 +123,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
     {
         return exception switch
         {
+            ReviewException review => (review.Status, ReasonPhrases.GetReasonPhrase(review.Status), review.Message, "about:blank"),
             WalletException wallet => (wallet.Status, ReasonPhrases.GetReasonPhrase(wallet.Status), wallet.Message, "about:blank"),
             BadRequestException badRequest => (
                 StatusCodes.Status400BadRequest,
