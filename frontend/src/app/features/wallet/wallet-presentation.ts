@@ -25,7 +25,8 @@ export const walletStatus = (status: WalletStatus | null): string =>
   status === WalletStatus.Frozen ? 'Đang bị khóa' : status === WalletStatus.Active ? 'Đang hoạt động' : 'Chưa mở ví';
 export function transactionLabel(type: WalletTransactionType): string {
   switch (type) {
-    case WalletTransactionType.TopupCredit: return 'Nạp tiền';
+    case WalletTransactionType.TopupCredit:
+    case WalletTransactionType.VnPayCredit: return 'Nạp tiền';
     case WalletTransactionType.PurchaseDebit: return 'Thanh toán';
     default: return 'Giao dịch';
   }

@@ -1,6 +1,6 @@
 export enum WalletStatus { Active = 0, Frozen = 1 }
 export enum WalletTopupStatus { Pending = 0, Approved = 1, Rejected = 2 }
-export enum WalletTransactionType { TopupCredit = 0, PurchaseDebit = 1 }
+export enum WalletTransactionType { TopupCredit = 0, PurchaseDebit = 1, VnPayCredit = 2 }
 export type WalletOperation = 'create-topup' | 'review-topup';
 
 export interface WalletPage<T> {

@@ -11,7 +11,7 @@ public sealed class WalletOperationConfiguration : IEntityTypeConfiguration<Wall
     {
         builder.ToTable("WalletOperations", "dbo", table =>
         {
-            table.HasCheckConstraint("CK_WalletOperations_Type", "[Operation] IN (0, 1, 2)");
+            table.HasCheckConstraint("CK_WalletOperations_Type", "[Operation] IN (0, 1, 2, 3, 4)");
             table.HasCheckConstraint("CK_WalletOperations_Receipt", """
                 [FingerprintVersion] > 0 AND [ReceiptVersion] > 0 AND [HttpStatus] BETWEEN 200 AND 599
                 """);

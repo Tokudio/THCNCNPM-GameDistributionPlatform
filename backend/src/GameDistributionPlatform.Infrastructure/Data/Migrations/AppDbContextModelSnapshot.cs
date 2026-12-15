@@ -459,6 +459,80 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.ToTable("UserWishlists", "dbo");
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.VnPayTopup", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("ClientIp")
+                        .IsRequired()
+                        .HasMaxLength(45)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(45)");
+
+                    b.Property<DateTime?>("CompletedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("CreditOperationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(3)");
+
+                    b.Property<DateTime>("ExpiresAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Merchant")
+                        .IsRequired()
+                        .HasMaxLength(8)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(8)");
+
+                    b.Property<string>("ProviderTransactionNo")
+                        .HasMaxLength(15)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("WalletId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreditOperationId")
+                        .IsUnique()
+                        .HasFilter("[CreditOperationId] IS NOT NULL");
+
+                    b.HasIndex("Merchant", "ProviderTransactionNo")
+                        .IsUnique()
+                        .HasFilter("[ProviderTransactionNo] IS NOT NULL");
+
+                    b.HasIndex("UserId", "CreatedAtUtc");
+
+                    b.ToTable("VnPayTopups", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_VnPayTopups_Money", "[Currency] = 'VND' AND [Amount] > 0 AND [Amount] <= 9999999999 AND [Amount] = FLOOR([Amount])");
+
+                            t.HasCheckConstraint("CK_VnPayTopups_State", "([Status] = 0 AND [CompletedAtUtc] IS NULL AND [ProviderTransactionNo] IS NULL AND [CreditOperationId] IS NULL)\nOR ([Status] = 1 AND [CompletedAtUtc] IS NOT NULL AND [ProviderTransactionNo] IS NOT NULL AND [CreditOperationId] IS NOT NULL)\nOR ([Status] = 2 AND [CompletedAtUtc] IS NOT NULL AND [ProviderTransactionNo] IS NULL AND [CreditOperationId] IS NULL)");
+                        });
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.Wallet", b =>
                 {
                     b.Property<Guid>("Id")
@@ -565,7 +639,7 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_WalletOperations_Receipt", "[FingerprintVersion] > 0 AND [ReceiptVersion] > 0 AND [HttpStatus] BETWEEN 200 AND 599");
 
-                            t.HasCheckConstraint("CK_WalletOperations_Type", "[Operation] IN (0, 1, 2)");
+                            t.HasCheckConstraint("CK_WalletOperations_Type", "[Operation] IN (0, 1, 2, 3, 4)");
                         });
                 });
 
@@ -652,6 +726,9 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.Property<int>("Type")
                         .HasColumnType("int");
 
+                    b.Property<Guid?>("VnPayTopupId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid>("WalletId")
                         .HasColumnType("uniqueidentifier");
 
@@ -668,6 +745,10 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         .IsUnique()
                         .HasFilter("[TopupRequestId] IS NOT NULL");
 
+                    b.HasIndex("VnPayTopupId")
+                        .IsUnique()
+                        .HasFilter("[VnPayTopupId] IS NOT NULL");
+
                     b.HasIndex("WalletOperationId")
                         .IsUnique();
 
@@ -677,6 +758,8 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
 
                     b.HasIndex("WalletId", "TopupRequestId");
 
+                    b.HasIndex("WalletId", "VnPayTopupId");
+
                     b.HasIndex("WalletId", "Type", "PostedAtUtc");
 
                     b.ToTable("WalletTransactions", "dbo", t =>
@@ -685,7 +768,7 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
 
                             t.HasCheckConstraint("CK_WalletTransactions_Sequence", "[Sequence] > 0");
 
-                            t.HasCheckConstraint("CK_WalletTransactions_SourceAndBalance", "([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) - CAST([Amount] AS decimal(18,2)))");
+                            t.HasCheckConstraint("CK_WalletTransactions_SourceAndBalance", "([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL AND [VnPayTopupId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) - CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 2 AND [VnPayTopupId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))");
                         });
                 });
 
@@ -1017,6 +1100,26 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.VnPayTopup", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.WalletOperation", null)
+                        .WithMany()
+                        .HasForeignKey("CreditOperationId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Wallet", null)
+                        .WithMany()
+                        .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.Wallet", b =>
                 {
                     b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
@@ -1071,6 +1174,12 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.HasOne("GameDistributionPlatform.Domain.Entities.WalletTopupRequest", null)
                         .WithMany()
                         .HasForeignKey("WalletId", "TopupRequestId")
+                        .HasPrincipalKey("WalletId", "Id")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.VnPayTopup", null)
+                        .WithMany()
+                        .HasForeignKey("WalletId", "VnPayTopupId")
                         .HasPrincipalKey("WalletId", "Id")
                         .OnDelete(DeleteBehavior.NoAction);
                 });

@@ -48,6 +48,7 @@ public sealed class WalletTransaction
     public long Sequence { get; private set; }
     public Guid? TopupRequestId { get; private set; }
     public Guid? PaymentId { get; private set; }
+    public Guid? VnPayTopupId { get; private set; }
     public DateTime PostedAtUtc { get; private set; }
 
     private static bool FitsMoney(decimal value) =>

@@ -16,12 +16,15 @@ public sealed class WalletTransactionConfiguration : IEntityTypeConfiguration<Wa
                 AND CAST([BalanceAfter] AS decimal(18,2)) >= 0
                 """);
             table.HasCheckConstraint("CK_WalletTransactions_SourceAndBalance", """
-                ([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL
+                ([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL
                     AND CAST([BalanceAfter] AS decimal(18,2)) =
                         CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))
-                OR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL
+                OR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL AND [VnPayTopupId] IS NULL
                     AND CAST([BalanceAfter] AS decimal(18,2)) =
                         CAST([BalanceBefore] AS decimal(18,2)) - CAST([Amount] AS decimal(18,2)))
+                OR ([Type] = 2 AND [VnPayTopupId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL
+                    AND CAST([BalanceAfter] AS decimal(18,2)) =
+                        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))
                 """);
         });
         builder.HasKey(entry => entry.Id);
@@ -40,5 +43,8 @@ public sealed class WalletTransactionConfiguration : IEntityTypeConfiguration<Wa
             .HasForeignKey(entry => new { entry.WalletId, entry.TopupRequestId })
             .HasPrincipalKey(topup => new { topup.WalletId, topup.Id }).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<Payment>().WithMany().HasForeignKey(entry => entry.PaymentId).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(entry => entry.VnPayTopupId).IsUnique().HasFilter("[VnPayTopupId] IS NOT NULL");
+        builder.HasOne<VnPayTopup>().WithMany().HasForeignKey(entry => new { entry.WalletId, entry.VnPayTopupId })
+            .HasPrincipalKey(topup => new { topup.WalletId, topup.Id }).OnDelete(DeleteBehavior.NoAction);
     }
 }
