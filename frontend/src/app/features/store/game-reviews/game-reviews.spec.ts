@@ -28,7 +28,7 @@ describe('Game Reviews', () => {
   const flush = (mine: Review | null, rating = 0, path = root) => {
     byUrl(path).flush({ items: mine ? [mine] : [], totalPages: mine ? 1 : 0 });
     byUrl(path + '/summary').flush({ averageRating: rating, totalReviews: rating ? 1 : 0 });
-    if (session()) byUrl(path + '/my').flush(mine);
+    if (session()) byUrl(path + '/my').flush(mine, mine ? undefined : { status: 204, statusText: 'No Content' });
     TestBed.tick();
   };
 
@@ -48,6 +48,8 @@ describe('Game Reviews', () => {
     expect(view.textContent).toContain('Đang tải đánh giá');
     flush(null);
     expect(view.textContent).toContain('Chưa có đánh giá');
+    expect(view.textContent).toContain('Chưa có đánh giá nào. Hãy là người đầu tiên đánh giá game này!');
+    expect(view.querySelector('[role="alert"]')).toBeNull();
     expect(view.querySelector('a')?.getAttribute('href')).toContain('returnUrl');
     expect(view.querySelector('form')).toBeNull();
   });
@@ -60,8 +62,65 @@ describe('Game Reviews', () => {
     byUrl(root + '/my').flush(null);
     TestBed.tick();
     expect(view.querySelector('[role="alert"]')).not.toBeNull();
+    expect(view.textContent).toContain('Chưa có đánh giá');
     expect(view.textContent).toContain('Bạn cần sở hữu game');
     expect(view.querySelector('form')).toBeNull();
+  });
+
+  it('keeps public reviews and summary visible while a restored session retries its failed own review', () => {
+    const fixture = mount();
+    const view = fixture.nativeElement as HTMLElement;
+    byUrl(root).flush({ items: [{ ...review, isMine: false }], totalPages: 1 });
+    byUrl(root + '/summary').flush({ averageRating: 5, totalReviews: 1 });
+    TestBed.tick();
+    session.set('restored-session');
+    TestBed.tick();
+    http.expectNone(root + '/summary');
+    byUrl(root).flush({ items: [review], totalPages: 1 });
+    byUrl(root + '/my').flush(null, { status: 404, statusText: 'Not Found' });
+    TestBed.tick();
+    expect(view.textContent).toContain('5/5');
+    expect(view.querySelector('article')?.textContent).toContain('Player');
+    expect(view.textContent).toContain('Không tải được đánh giá của bạn.');
+    expect(view.querySelector('form, dialog')).toBeNull();
+
+    view.querySelector<HTMLButtonElement>('button')!.click();
+    TestBed.tick();
+    http.expectNone(request => request.url === root || request.url === root + '/summary');
+    byUrl(root + '/my').flush(review);
+    TestBed.tick();
+    expect(view.textContent).toContain('Đánh giá của bạn');
+    expect(view.textContent).toContain('Chỉnh sửa');
+  });
+
+  it('shows the list during summary failure and retries only the malformed response', () => {
+    const fixture = mount();
+    const view = fixture.nativeElement as HTMLElement;
+    byUrl(root).flush({ items: [{ ...review, isMine: false }], totalPages: 1 });
+    byUrl(root + '/summary').flush({ averageRating: 'invalid', totalReviews: 1 });
+    TestBed.tick();
+    expect(view.querySelector('article')?.textContent).toContain('Player');
+    expect(view.textContent).toContain('Không tải được điểm đánh giá.');
+    view.querySelector<HTMLButtonElement>('button')!.click();
+    TestBed.tick();
+    http.expectNone(request => request.url === root);
+    byUrl(root + '/summary').flush({ averageRating: 5, totalReviews: 1 });
+    TestBed.tick();
+    expect(view.textContent).toContain('5/5');
+    expect(view.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('recovers from missing review routes after the updated backend serves both public endpoints', () => {
+    const fixture = mount();
+    const view = fixture.nativeElement as HTMLElement;
+    for (const path of [root, root + '/summary']) byUrl(path).flush(null, { status: 404, statusText: 'Not Found' });
+    TestBed.tick();
+    expect(view.querySelectorAll('[role="alert"]')).toHaveLength(2);
+    view.querySelectorAll<HTMLButtonElement>('button').forEach(button => button.click());
+    TestBed.tick();
+    flush(null);
+    expect(view.textContent).toContain('Chưa có đánh giá nào. Hãy là người đầu tiên đánh giá game này!');
+    expect(view.querySelector('[role="alert"]')).toBeNull();
   });
 
   it('creates, edits and deletes an owned review after confirmation', async () => {

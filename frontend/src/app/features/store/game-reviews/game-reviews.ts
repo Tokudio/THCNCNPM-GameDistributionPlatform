@@ -1,15 +1,26 @@
 import { DatePipe, DecimalPipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, input, Signal, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { catchError, forkJoin, Observable, map, of, switchMap } from 'rxjs';
+import { catchError, Observable, map, of, switchMap } from 'rxjs';
 import { loginUrl } from '../../../core/auth/auth.guards';
 import { AuthService } from '../../../core/auth/auth.service';
 import { Review, ReviewApiService } from '../../../core/services/review-api.service';
 
 type ReviewScope = { game: string; session: string | null };
+
+function loadReviews<Context, Data>(context: Signal<Context>, request: (current: Context) => Observable<Data>) {
+  const result = toSignal(toObservable(context).pipe(switchMap(current => request(current).pipe(
+    map(data => ({ current, state: { kind: 'ready', data } as const })),
+    catchError(() => of({ current, state: { kind: 'error' } as const })),
+  ))));
+  return computed(() => {
+    const value = result();
+    return value?.current === context() ? value?.state : undefined;
+  });
+}
 
 @Component({
   selector: 'app-game-reviews',
@@ -27,35 +38,26 @@ export class GameReviews {
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
   private readonly scope = computed(() => ({ game: this.gameId(), session: this.auth.getAccessToken() }));
-  private readonly refresh = signal(0);
+  private readonly refreshSummary = signal(0);
+  private readonly refreshMine = signal(0);
+  private readonly refreshList = signal(0);
   private readonly requestedPage = signal<{ scope: ReviewScope; page: number } | null>(null);
   protected readonly page = computed(() => {
     const request = this.requestedPage();
     return request?.scope === this.scope() ? request.page : 1;
   });
-  private readonly reviewContext = computed(() => ({ scope: this.scope(), refresh: this.refresh() }));
-  private readonly listContext = computed(() => ({ reviews: this.reviewContext(), page: this.page() }));
-  private readonly detailsResult = toSignal(toObservable(this.reviewContext).pipe(switchMap(context => forkJoin({
-    summary: this.api.summary(context.scope.game),
-    mine: context.scope.session ? this.api.mine(context.scope.game) : of(null),
-  }).pipe(
-    map(data => ({ context, data, error: false })),
-    catchError(() => of({ context, data: null, error: true })),
-  ))));
-  private readonly listResult = toSignal(toObservable(this.listContext).pipe(switchMap(context =>
-    this.api.list(context.reviews.scope.game, context.page).pipe(
-      map(data => ({ context, data, error: false })),
-      catchError(() => of({ context, data: null, error: true })),
-    ),
-  )));
-  protected readonly details = computed(() => {
-    const result = this.detailsResult();
-    return result?.context === this.reviewContext() ? result : null;
-  });
-  protected readonly list = computed(() => {
-    const result = this.listResult();
-    return result?.context === this.listContext() ? result : null;
-  });
+  protected readonly summary = loadReviews(
+    computed(() => ({ game: this.gameId(), refresh: this.refreshSummary() })),
+    ({ game }) => this.api.summary(game),
+  );
+  protected readonly mine = loadReviews(
+    computed(() => ({ scope: this.scope(), refresh: this.refreshMine() })),
+    ({ scope }) => scope.session ? this.api.mine(scope.game) : of(null),
+  );
+  protected readonly list = loadReviews(
+    computed(() => ({ scope: this.scope(), page: this.page(), refresh: this.refreshList() })),
+    ({ scope, page }) => this.api.list(scope.game, page),
+  );
   protected readonly signedIn = computed(() => !!this.scope().session);
   protected readonly login = computed(() => loginUrl(this.router, '/store/games/' + this.gameId()));
   protected readonly rating = signal(0);
@@ -75,7 +77,16 @@ export class GameReviews {
   }
 
   protected go(page: number): void { this.requestedPage.set({ scope: this.scope(), page }); }
-  protected retry(): void { this.refresh.update(value => value + 1); }
+  protected retry(part: 'summary' | 'mine' | 'list'): void {
+    const refresh = { summary: this.refreshSummary, mine: this.refreshMine, list: this.refreshList };
+    refresh[part].update(value => value + 1);
+  }
+
+  private reload(): void {
+    this.retry('summary');
+    this.retry('mine');
+    this.retry('list');
+  }
 
   protected edit(review: Review): void {
     this.rating.set(review.rating);
@@ -113,7 +124,7 @@ export class GameReviews {
         this.busy.set(false);
         this.reset();
         this.go(1);
-        this.retry();
+        this.reload();
       },
       error: (error: unknown) => {
         if (scope !== this.scope()) return;
@@ -121,7 +132,7 @@ export class GameReviews {
         const status = error instanceof HttpErrorResponse ? error.status : 0;
         if (status === 404 || status === 409) {
           this.reset();
-          this.retry();
+          this.reload();
         }
         const messages: Record<number, string> = {
           401: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại.',

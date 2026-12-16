@@ -1,34 +1,48 @@
 <section class="reviews" aria-labelledby="reviews-title">
   <h2 id="reviews-title">Đánh giá của người chơi</h2>
-  @let info = details();
+  @let ratingSummary = summary();
+  @let myReview = mine();
   @let result = list();
-  @if (info?.data; as data) {
+  @if (!ratingSummary) {
+    <p role="status">Đang tải điểm đánh giá…</p>
+  } @else if (ratingSummary.kind === 'error') {
+    <p role="alert">Không tải được điểm đánh giá.</p>
+    <button class="button button-secondary" type="button" (click)="retry('summary')">Thử lại điểm đánh giá</button>
+  } @else {
     <p class="summary">
-      @if (data.summary.totalReviews) {
+      @if (ratingSummary.data.totalReviews) {
         <span class="stars" aria-hidden="true">★</span>
-        <strong>{{ data.summary.averageRating | number:'1.0-2' }}/5</strong> · {{ data.summary.totalReviews }} đánh giá
+        <strong>{{ ratingSummary.data.averageRating | number:'1.0-2' }}/5</strong> · {{ ratingSummary.data.totalReviews }} đánh giá
       } @else { Chưa có đánh giá }
     </p>
-    @if (!signedIn()) {
-      <p><a [routerLink]="login()">Đăng nhập</a> để đánh giá game bạn sở hữu.</p>
-    } @else if (data.mine && !editing()) {
+  }
+  @if (!signedIn()) {
+    <p><a [routerLink]="login()">Đăng nhập</a> để đánh giá game bạn sở hữu.</p>
+  } @else if (!myReview) {
+    <p role="status">Đang tải đánh giá của bạn…</p>
+  } @else if (myReview.kind === 'error') {
+    <p role="alert">Không tải được đánh giá của bạn.</p>
+    <button class="button button-secondary" type="button" (click)="retry('mine')">Thử lại đánh giá của bạn</button>
+  } @else {
+    @let own = myReview.data;
+    @if (own && !editing()) {
       <div class="card">
-        <strong>Đánh giá của bạn · {{ data.mine.rating }}/5</strong>
-        @if (data.mine.comment) { <p class="comment">{{ data.mine.comment }}</p> }
+        <strong>Đánh giá của bạn · {{ own.rating }}/5</strong>
+        @if (own.comment) { <p class="comment">{{ own.comment }}</p> }
         <div class="actions">
-          <button class="button button-secondary" type="button" [disabled]="busy()" (click)="edit(data.mine)">Chỉnh sửa</button>
+          <button class="button button-secondary" type="button" [disabled]="busy()" (click)="edit(own)">Chỉnh sửa</button>
           <button class="button button-secondary" type="button" [disabled]="busy()" (click)="confirmDelete.showModal()">Xóa đánh giá</button>
         </div>
         <dialog #confirmDelete aria-label="Xác nhận xóa đánh giá">
           <p>Bạn muốn xóa đánh giá của mình?</p>
           <div class="actions">
             <button class="button button-secondary" type="button" (click)="confirmDelete.close()">Hủy</button>
-            <button class="button button-primary" type="button" (click)="remove(data.mine, confirmDelete)">Xác nhận xóa</button>
+            <button class="button button-primary" type="button" (click)="remove(own, confirmDelete)">Xác nhận xóa</button>
           </div>
         </dialog>
       </div>
-    } @else if (ownership() === 'owned' || data.mine) {
-      <form (ngSubmit)="save(data.mine)">
+    } @else if (ownership() === 'owned' || own) {
+      <form (ngSubmit)="save(own)">
         <h3>{{ editing() ? 'Chỉnh sửa đánh giá' : 'Viết đánh giá của bạn' }}</h3>
         <fieldset [disabled]="busy()">
           <legend>Số sao</legend>
@@ -59,12 +73,13 @@
     }
   }
   @if (message()) { <p role="alert">{{ message() }}</p> }
-  @if (!info || !result) { <p role="status">Đang tải đánh giá…</p> }
-  @if (info?.error || result?.error) {
-    <p role="alert">Không tải được đầy đủ đánh giá.</p>
-    <button class="button button-secondary" type="button" (click)="retry()">Thử lại</button>
-  }
-  @if (result?.data; as reviews) {
+  @if (!result) {
+    <p role="status">Đang tải đánh giá…</p>
+  } @else if (result.kind === 'error') {
+    <p role="alert">Không tải được danh sách đánh giá.</p>
+    <button class="button button-secondary" type="button" (click)="retry('list')">Thử lại danh sách</button>
+  } @else {
+    @let reviews = result.data;
     @for (review of reviews.items; track review.id) {
       <article class="card">
         <strong>{{ review.displayName }}</strong>
@@ -76,7 +91,14 @@
           }
         </small>
       </article>
-    } @empty { <p>Chưa có bình luận trên trang này.</p> }
+    } @empty {
+      @if (reviews.totalPages === 0) {
+        <p>Chưa có đánh giá nào. Hãy là người đầu tiên đánh giá game này!</p>
+      } @else {
+        <p>Trang này không còn đánh giá.</p>
+        <button class="button button-secondary" type="button" (click)="go(1)">Về trang đầu</button>
+      }
+    }
     @if (reviews.totalPages > 1) {
       <nav class="actions" aria-label="Trang đánh giá">
         <button class="button button-secondary" type="button" [disabled]="page() === 1" (click)="go(page() - 1)">Trang trước</button>

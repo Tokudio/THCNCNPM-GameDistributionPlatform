@@ -1,6 +1,6 @@
 import { HttpClient, HttpContext } from '@angular/common/http';
 import { inject, Injectable } from '@angular/core';
-import { timeout } from 'rxjs';
+import { map, timeout } from 'rxjs';
 import { API_BASE, REQUIRES_AUTH } from '../auth/auth-api';
 
 export interface Review {
@@ -29,6 +29,16 @@ export interface ReviewRequest {
   comment: string | null;
 }
 
+function isReview(review: Review | null, game: string): review is Review {
+  return !!review && typeof review.id === 'string' && review.gameId === game &&
+    typeof review.displayName === 'string' && typeof review.isMine === 'boolean' &&
+    Number.isInteger(review.rating) && review.rating >= 1 && review.rating <= 5 &&
+    (review.comment === null || typeof review.comment === 'string') &&
+    typeof review.createdAtUtc === 'string' && Number.isFinite(Date.parse(review.createdAtUtc)) &&
+    (review.updatedAtUtc === null ||
+      (typeof review.updatedAtUtc === 'string' && Number.isFinite(Date.parse(review.updatedAtUtc))));
+}
+
 @Injectable({ providedIn: 'root' })
 export class ReviewApiService {
   private readonly http = inject(HttpClient);
@@ -36,15 +46,34 @@ export class ReviewApiService {
   list(game: string, page: number) {
     return this.http.get<ReviewPage>(this.url(game), {
       context: this.context(), params: { pageNumber: page },
-    }).pipe(timeout(10000));
+    }).pipe(timeout(10000), map(page => {
+      if (!Array.isArray(page?.items) || !page.items.every(review => isReview(review, game)) ||
+        !Number.isInteger(page.totalPages) || page.totalPages < 0 || (page.totalPages === 0 && page.items.length > 0)) {
+        throw new Error('Invalid review list response.');
+      }
+      return page;
+    }));
   }
 
   summary(game: string) {
-    return this.http.get<RatingSummary>(this.url(game) + '/summary').pipe(timeout(10000));
+    return this.http.get<RatingSummary>(this.url(game) + '/summary').pipe(timeout(10000), map(summary => {
+      if (!summary || !Number.isInteger(summary.totalReviews) || summary.totalReviews < 0 ||
+        !Number.isFinite(summary.averageRating) ||
+        (summary.totalReviews === 0 ? summary.averageRating !== 0 : summary.averageRating < 1 || summary.averageRating > 5)) {
+        throw new Error('Invalid review summary response.');
+      }
+      return summary;
+    }));
   }
 
   mine(game: string) {
-    return this.http.get<Review | null>(this.url(game) + '/my', { context: this.context() }).pipe(timeout(10000));
+    return this.http.get<Review>(this.url(game) + '/my', {
+      context: this.context(), observe: 'response',
+    }).pipe(timeout(10000), map(response => {
+      if (response.status === 204) return null;
+      if (!isReview(response.body, game) || !response.body.isMine) throw new Error('Invalid own review response.');
+      return response.body;
+    }));
   }
 
   save(game: string, review: string | undefined, request: ReviewRequest) {

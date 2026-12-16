@@ -23,6 +23,41 @@ public sealed class ReviewEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task PublishedGameWithoutReviewsReturnsEmptyJsonAndZeroSummary()
+    {
+        var url = Route(await AddGameAsync());
+        using var guest = factory.CreateClient();
+        using var owner = await AccountAsync();
+        using var response = await guest.GetAsync(url + "?pageNumber=1&pageSize=10");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("application/json", response.Content.Headers.ContentType?.MediaType);
+        var page = (await response.Content.ReadFromJsonAsync<PageResponse<ReviewResponse>>())!;
+        Assert.Empty(page.Items);
+        Assert.Equal(0, page.TotalCount);
+        Assert.Equal(0, page.TotalPages);
+        Assert.Equal(new RatingSummary(0, 0), await guest.GetFromJsonAsync<RatingSummary>(url + "/summary"));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await guest.GetAsync(url + "/my")).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await owner.GetAsync(url + "/my")).StatusCode);
+    }
+
+    [Fact]
+    public async Task MissingGameReturnsProblemDetailsThroughRegisteredReviewRoutes()
+    {
+        using var guest = factory.CreateClient();
+        using var owner = await AccountAsync();
+        var url = Route(Guid.NewGuid());
+        foreach (var (client, suffix) in new[] { (guest, ""), (guest, "/summary"), (owner, "/my") })
+        {
+            using var response = await client.GetAsync(url + suffix);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+            var problem = await response.Content.ReadFromJsonAsync<JsonElement>();
+            Assert.Equal(404, problem.GetProperty("status").GetInt32());
+            Assert.Equal("Published game was not found.", problem.GetProperty("detail").GetString());
+        }
+    }
+
+    [Fact]
     public async Task GuestCanReadButOnlyOwnersCanCreateAndAuthorsCanChangeReviews()
     {
         var game = await AddGameAsync();
