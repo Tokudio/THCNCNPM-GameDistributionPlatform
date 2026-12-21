@@ -6,6 +6,7 @@
   <header class="chat-header">
     <span class="assistant-mark" aria-hidden="true">✦</span>
     <h2 id="chat-title">GameVault AI Assistant</h2>
+    <a class="support-link" routerLink="/support" (click)="panel.close()">Chat với Admin</a>
     <button type="button" class="close" aria-label="Đóng trợ lý" (click)="panel.close()">×</button>
   </header>
   <div class="messages" role="log" aria-label="Nội dung trò chuyện" aria-live="polite">

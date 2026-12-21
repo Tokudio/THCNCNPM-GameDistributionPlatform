@@ -1,0 +1,157 @@
+<section class="admin-support" aria-labelledby="admin-support-title">
+  <header class="page-heading">
+    <div>
+      <h1 id="admin-support-title">Hỗ trợ trực tiếp</h1>
+      <p>Tiếp nhận và phản hồi tin nhắn hỗ trợ từ người dùng theo thời gian thực.</p>
+    </div>
+    <span class="conn-pill" [class.online]="support.connectionState() === 'connected'" role="status">
+      <span class="dot" aria-hidden="true"></span>
+      {{ support.connectionState() === 'connected' ? 'Realtime đang hoạt động' : 'Đang đồng bộ' }}
+    </span>
+  </header>
+
+  <div class="inbox-grid">
+    <aside class="panel inbox-sidebar" aria-label="Danh sách hội thoại hỗ trợ">
+      <form class="search-form" (ngSubmit)="applyFilters()">
+        <label class="sr-only" for="support-search">Tìm người dùng</label>
+        <input
+          id="support-search"
+          type="search"
+          name="search"
+          maxlength="200"
+          placeholder="Tìm theo tên hoặc email…"
+          [ngModel]="search()"
+          (ngModelChange)="search.set($event)" />
+        <button type="submit" class="button button-secondary">Tìm</button>
+      </form>
+
+      <div class="filter-bar" role="group" aria-label="Lọc trạng thái hội thoại">
+        @for (option of filters; track option.label) {
+          <button
+            type="button"
+            class="filter-chip"
+            [class.active]="statusFilter() === option.value"
+            [attr.aria-pressed]="statusFilter() === option.value"
+            (click)="selectFilter(option.value)">
+            {{ option.label }}
+          </button>
+        }
+      </div>
+
+      @if (loadingList()) {
+        <p class="empty-note" role="status">Đang tải danh sách hội thoại…</p>
+      } @else if (listError()) {
+        <div class="empty-note">
+          <p role="alert">{{ listError() }}</p>
+          <button type="button" class="button button-secondary" (click)="applyFilters()">Thử lại</button>
+        </div>
+      } @else if (!conversations().length) {
+        <p class="empty-note">Chưa có hội thoại hỗ trợ nào.</p>
+      } @else {
+        <ul class="conversation-list">
+          @for (conv of conversations(); track conv.id) {
+            <li>
+              <button
+                type="button"
+                class="conv-item"
+                [class.selected]="selectedId() === conv.id"
+                [attr.aria-current]="selectedId() === conv.id ? 'true' : null"
+                (click)="selectConversation(conv)">
+                <div class="conv-top">
+                  <strong>{{ conv.userDisplayName || conv.userEmail }}</strong>
+                  @if (conv.unreadCount > 0) {
+                    <span class="unread-badge" [attr.aria-label]="conv.unreadCount + ' tin chưa đọc'">{{ conv.unreadCount }}</span>
+                  }
+                </div>
+                <span class="conv-email">{{ conv.userEmail }}</span>
+                <p class="conv-preview">{{ conv.lastMessagePreview || 'Chưa có tin nhắn' }}</p>
+                <div class="conv-foot">
+                  <span class="status-tag" [class.resolved]="conv.status === statusEnum.Resolved">
+                    {{ conv.status === statusEnum.Resolved ? 'Đã xử lý' : 'Đang mở' }}
+                  </span>
+                  <time [attr.datetime]="conv.lastMessageAt">{{ conv.lastMessageAt | date:'dd/MM HH:mm' }}</time>
+                </div>
+              </button>
+            </li>
+          }
+        </ul>
+      }
+    </aside>
+
+    <section class="panel thread-panel" aria-label="Chi tiết hội thoại">
+      @if (selectedConversation(); as active) {
+        <header class="thread-header">
+          <div>
+            <h2>{{ active.userDisplayName || 'Người dùng' }}</h2>
+            <p>{{ active.userEmail }}</p>
+          </div>
+          <div class="thread-actions">
+            <span class="status-tag" [class.resolved]="active.status === statusEnum.Resolved">
+              {{ active.status === statusEnum.Resolved ? 'Đã xử lý' : 'Đang mở' }}
+            </span>
+            <button type="button" class="button button-secondary" [disabled]="updatingStatus()" (click)="toggleStatus()">
+              {{ active.status === statusEnum.Open ? 'Đánh dấu đã xử lý' : 'Mở lại hội thoại' }}
+            </button>
+          </div>
+        </header>
+
+        <div #messageFeed class="message-feed" role="log" aria-live="polite" aria-label="Nội dung hội thoại">
+          @if (loadingMessages()) {
+            <p class="empty-note" role="status">Đang tải tin nhắn…</p>
+          } @else {
+            @if (hasMore()) {
+              <div class="load-more">
+                <button type="button" class="button button-secondary" [disabled]="loadingMore()" (click)="loadOlder()">
+                  {{ loadingMore() ? 'Đang tải…' : 'Tải tin nhắn cũ hơn' }}
+                </button>
+              </div>
+            }
+            @if (!messages().length) {
+              <p class="empty-note">Hội thoại này chưa có tin nhắn nào.</p>
+            }
+            @for (msg of messages(); track msg.id) {
+              <article class="bubble-row" [class.admin]="msg.senderRole === roleEnum.Admin" [class.user]="msg.senderRole === roleEnum.User">
+                <div class="bubble">
+                  <div class="bubble-meta">
+                    <span class="sender">{{ msg.senderRole === roleEnum.Admin ? (msg.senderName || 'Admin') : (active.userDisplayName || 'Người dùng') }}</span>
+                    <time [attr.datetime]="msg.createdAt">{{ msg.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+                  </div>
+                  <p class="bubble-content">{{ msg.content }}</p>
+                </div>
+              </article>
+            }
+          }
+        </div>
+
+        @if (threadError()) {
+          <p class="inline-error" role="alert">{{ threadError() }}</p>
+        }
+
+        <form class="composer" (ngSubmit)="send()">
+          <label class="sr-only" for="admin-reply-input">Phản hồi cho người dùng</label>
+          <textarea
+            id="admin-reply-input"
+            name="draft"
+            rows="2"
+            maxlength="2000"
+            placeholder="Nhập phản hồi cho người dùng… (Enter để gửi, Shift+Enter xuống dòng)"
+            [ngModel]="draft()"
+            (ngModelChange)="draft.set($event)"
+            (keydown)="onKeydown($event)"
+            [disabled]="sending()"></textarea>
+          <div class="composer-footer">
+            <span class="hint">{{ draft().trim().length }} / 2000 ký tự</span>
+            <button type="submit" class="button button-primary" [disabled]="!canSend()">
+              {{ sending() ? 'Đang gửi…' : 'Gửi phản hồi' }}
+            </button>
+          </div>
+        </form>
+      } @else {
+        <div class="no-selection">
+          <p>Chọn một hội thoại bên trái để xem chi tiết và phản hồi người dùng.</p>
+        </div>
+      }
+    </section>
+  </div>
+</section>
+

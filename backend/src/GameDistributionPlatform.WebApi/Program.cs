@@ -4,6 +4,7 @@ using System.Security.Claims;
 using System.Security.Cryptography;
 using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Payments;
+using GameDistributionPlatform.Application.Support;
 using GameDistributionPlatform.Application.Wallet;
 using GameDistributionPlatform.Infrastructure.Data;
 using GameDistributionPlatform.Infrastructure.Data.Seeding;
@@ -13,8 +14,10 @@ using GameDistributionPlatform.Infrastructure.Options;
 using GameDistributionPlatform.Infrastructure.Payments;
 using GameDistributionPlatform.Infrastructure.Services;
 using GameDistributionPlatform.Infrastructure.Storage;
+using GameDistributionPlatform.Infrastructure.Support;
 using GameDistributionPlatform.WebApi.Exceptions;
 using GameDistributionPlatform.WebApi.Hosting;
+using GameDistributionPlatform.WebApi.Hubs;
 using GameDistributionPlatform.WebApi.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
@@ -86,6 +89,17 @@ builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddAuthRateLimiting(builder.Configuration);
 builder.Services.AddAiAssistant(builder.Configuration);
+builder.Services.AddSignalR();
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("SupportFrontend", policy =>
+    {
+        policy.WithOrigins("http://localhost:4200")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
 
 // Configure DbContext with SQL Server
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -146,6 +160,8 @@ builder.Services.AddSingleton<IGamePackageStorage>(
     new LocalGamePackageStorage(builder.Environment.ContentRootPath, demoPackages));
 builder.Services.AddScoped<IAdminReportingService, AdminReportingService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
+builder.Services.AddScoped<ISupportChatNotifier, SignalRSupportChatNotifier>();
+builder.Services.AddScoped<ISupportChatService, SupportChatService>();
 builder.Services.AddSingleton(new CheckoutAvailability(isLocalEnvironment && !verifyOnly));
 
 // Configure JWT Authentication
@@ -179,6 +195,17 @@ builder.Services.AddAuthentication(options =>
     };
     options.Events = new JwtBearerEvents
     {
+        OnMessageReceived = context =>
+        {
+            var accessToken = context.Request.Query["access_token"];
+            var path = context.HttpContext.Request.Path;
+            if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments(SupportChatHub.Route))
+            {
+                context.Token = accessToken;
+            }
+
+            return Task.CompletedTask;
+        },
         OnTokenValidated = async context =>
         {
             if (verifyOnly)
@@ -493,6 +520,10 @@ if (localDemo is not null)
     LocalDemoHosting.UseAngularFiles(app);
 
 app.UseRouting();
+if (isLocalEnvironment)
+{
+    app.UseCors("SupportFrontend");
+}
 app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -516,6 +547,7 @@ if (verifyOnly)
 }
 
 app.MapControllers();
+app.MapHub<SupportChatHub>(SupportChatHub.Route);
 app.MapHealthProbes();
 
 app.Run();

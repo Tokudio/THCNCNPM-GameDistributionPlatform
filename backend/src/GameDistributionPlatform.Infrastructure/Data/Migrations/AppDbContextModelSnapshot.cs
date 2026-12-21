@@ -512,6 +512,84 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.SupportConversation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AdminLastReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("LastMessageAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("LastMessagePreview")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("UserLastReadAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LastMessageAt")
+                        .IsDescending();
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.HasIndex("Status", "LastMessageAt")
+                        .IsDescending(false, true);
+
+                    b.ToTable("SupportConversations", "dbo");
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.SupportMessage", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("SenderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("SenderRole")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SenderId");
+
+                    b.HasIndex("ConversationId", "CreatedAt");
+
+                    b.ToTable("SupportMessages", "dbo");
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.UserLibrary", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1188,6 +1266,32 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.SupportConversation", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.SupportMessage", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.SupportConversation", "Conversation")
+                        .WithMany("Messages")
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("SenderId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Conversation");
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.UserLibrary", b =>
                 {
                     b.HasOne("GameDistributionPlatform.Domain.Entities.Game", "Game")
@@ -1389,6 +1493,11 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.OrderItem", b =>
                 {
                     b.Navigation("UserLibrary");
+                });
+
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.SupportConversation", b =>
+                {
+                    b.Navigation("Messages");
                 });
 #pragma warning restore 612, 618
         }

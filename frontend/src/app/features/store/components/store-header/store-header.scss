@@ -131,6 +131,9 @@
 .account-panel .active { color: var(--store-cyan); background: var(--raised); }
 .account-sign-out { margin-block-start: .25rem; padding-block-start: .25rem; border-top: 1px solid var(--border); }
 
+.header-utilities { display: flex; align-items: center; gap: .5rem; }
+.wishlist-shortcut { min-width: 2.75rem; min-height: 2.75rem; padding: 0; font-size: 1.2rem; line-height: 1; }
+.wishlist-shortcut.active { border-color: var(--accent); color: var(--store-cyan); }
 .menu-button { display: none; }
 
 @media (max-width: 66rem) {
@@ -143,7 +146,7 @@
   .menu-button { display: inline-flex; justify-self: end; min-width: 2.75rem; min-height: 2.75rem; padding-inline: .625rem; }
   .header-content.has-notifications { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: .65rem; }
   .has-notifications .menu-button { grid-column: 3; grid-row: 1; }
-  .has-notifications app-notification-bell { grid-column: 2; grid-row: 1; }
+  .has-notifications .header-utilities { grid-column: 2; grid-row: 1; }
   .navigation { display: none; grid-column: 1 / -1; padding-block: .25rem .5rem; }
   .navigation.menu-open {
     display: grid;

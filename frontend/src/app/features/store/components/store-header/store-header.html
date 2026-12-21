@@ -16,6 +16,10 @@
         <a routerLink="/store/games" routerLinkActive="active" [class.checkout-active]="onCheckout()"
           ariaCurrentWhenActive="page" (click)="selectNavigation(menu)">{{ labels.store }}</a>
         <a routerLink="/store" fragment="genres" (click)="selectNavigation(menu)">{{ labels.categories }}</a>
+        @if (auth.currentUser()) {
+          <a routerLink="/library" routerLinkActive="active" ariaCurrentWhenActive="page"
+            (click)="selectNavigation(menu)">{{ labels.libraryShort }}</a>
+        }
       </nav>
       <form class="header-search" (submit)="search($event, headerSearch.value, menu)" role="search" [attr.aria-label]="labels.quickSearch">
         <button type="submit" class="button button-quiet search-submit" [attr.aria-label]="labels.search"><span aria-hidden="true">⌕</span></button>
@@ -41,6 +45,7 @@
               <li><a class="button button-quiet account-item" routerLink="/orders" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.orders }}</a></li>
               <li><a class="button button-quiet account-item" routerLink="/wishlist" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.wishlist }}</a></li>
               <li><a class="button button-quiet account-item" routerLink="/wallet" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.wallet }}</a></li>
+              <li><a class="button button-quiet account-item" routerLink="/support" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.support }}</a></li>
               <li class="account-sign-out"><button type="button" class="button button-quiet account-item" (click)="closeNavigation(brand); signOut.emit()">{{ labels.signOut }}</button></li>
             </ul>
           </div>
@@ -50,6 +55,13 @@
         }
       </nav>
     </div>
-    @if (auth.currentUser()) { <app-notification-bell /> }
+    @if (auth.currentUser()) {
+      <div class="header-utilities">
+        <a class="button button-secondary wishlist-shortcut" routerLink="/wishlist" routerLinkActive="active"
+          ariaCurrentWhenActive="page" [attr.aria-label]="labels.wishlist" [attr.title]="labels.wishlist"
+          (click)="closeNavigation()"><span aria-hidden="true">♡</span></a>
+        <app-notification-bell />
+      </div>
+    }
   </div>
 </header>

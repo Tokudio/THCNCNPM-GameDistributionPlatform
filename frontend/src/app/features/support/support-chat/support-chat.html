@@ -1,0 +1,91 @@
+<header class="heading">
+  <nav class="crumb" aria-label="Điều hướng">
+    <a routerLink="/store/games">Cửa hàng</a> /
+    <span aria-current="page">Hỗ trợ trực tiếp</span>
+  </nav>
+  <div class="title-row">
+    <div>
+      <h1 id="support-title">Hỗ trợ trực tiếp</h1>
+      <p>Trao đổi trực tiếp với đội ngũ quản trị viên GameVault về đơn hàng, thanh toán hoặc tài khoản.</p>
+    </div>
+    <div class="status-pills">
+      @if (conversation(); as conv) {
+        <span class="pill" [class.resolved]="conv.status === statusEnum.Resolved">
+          {{ conv.status === statusEnum.Resolved ? 'Đã xử lý' : 'Đang mở' }}
+        </span>
+      }
+      <span class="conn-pill" [class.online]="support.connectionState() === 'connected'" role="status">
+        <span class="dot" aria-hidden="true"></span>{{ connectionLabel() }}
+      </span>
+    </div>
+  </div>
+</header>
+
+@if (loading()) {
+  <p class="state" role="status">Đang tải hội thoại hỗ trợ…</p>
+} @else if (error() && !conversation()) {
+  <section class="state">
+    <p role="alert">{{ error() }}</p>
+    <button type="button" class="button button-secondary" (click)="reload()">Thử lại</button>
+  </section>
+} @else {
+  <section class="chat-shell" aria-labelledby="support-title">
+    <div #messageFeed class="message-feed" role="log" aria-live="polite" aria-label="Tin nhắn hỗ trợ">
+      @if (hasMore()) {
+        <div class="load-more">
+          <button type="button" class="button button-secondary" [disabled]="loadingMore()" (click)="loadOlder()">
+            {{ loadingMore() ? 'Đang tải…' : 'Tải tin nhắn cũ hơn' }}
+          </button>
+        </div>
+      }
+
+      @if (!messages().length) {
+        <div class="empty-chat">
+          <p>Chưa có tin nhắn nào. Hãy gửi câu hỏi của bạn, quản trị viên GameVault sẽ phản hồi sớm nhất!</p>
+        </div>
+      }
+
+      @for (msg of messages(); track msg.id) {
+        <article class="bubble-row" [class.mine]="msg.senderRole === roleEnum.User" [class.admin]="msg.senderRole === roleEnum.Admin">
+          <div class="bubble">
+            <div class="bubble-meta">
+              @if (msg.senderRole === roleEnum.Admin) {
+                <span class="admin-badge">Admin</span>
+                <span class="sender-name">{{ msg.senderName || 'Quản trị viên' }}</span>
+              } @else {
+                <span class="sender-name">Bạn</span>
+              }
+              <time [attr.datetime]="msg.createdAt">{{ msg.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+            </div>
+            <p class="bubble-content">{{ msg.content }}</p>
+          </div>
+        </article>
+      }
+    </div>
+
+    @if (error()) {
+      <p class="inline-error" role="alert">{{ error() }}</p>
+    }
+
+    <form class="composer" (ngSubmit)="send()">
+      <label class="sr-only" for="support-message-input">Nội dung tin nhắn hỗ trợ</label>
+      <textarea
+        id="support-message-input"
+        name="draft"
+        rows="2"
+        maxlength="2000"
+        placeholder="Nhập tin nhắn hỗ trợ… (Enter để gửi, Shift+Enter để xuống dòng)"
+        [ngModel]="draft()"
+        (ngModelChange)="draft.set($event)"
+        (keydown)="onKeydown($event)"
+        [disabled]="sending()"></textarea>
+      <div class="composer-footer">
+        <span class="hint">{{ draft().trim().length }} / 2000 ký tự</span>
+        <button type="submit" class="button button-primary" [disabled]="!canSend()">
+          {{ sending() ? 'Đang gửi…' : 'Gửi tin nhắn' }}
+        </button>
+      </div>
+    </form>
+  </section>
+}
+

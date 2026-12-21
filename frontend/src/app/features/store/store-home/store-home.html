@@ -1,17 +1,56 @@
 @let results = games();
+@let slides = heroSlides();
+@let hero = activeHero();
 <section class="hero" aria-labelledby="home-title">
   <div class="hero-copy">
     <p class="eyebrow">Sẵn sàng phiêu lưu</p>
     <h1 id="home-title">Khám phá<br class="desktop-break" /> thế giới trò chơi</h1>
     <p class="intro">Tìm trò chơi yêu thích, khám phá những tựa game mới và xây dựng thư viện của riêng bạn.</p>
   </div>
-  <div class="hero-media">
-    @if ('data' in results && results.data.hero; as game) {
+  <div class="hero-media"
+    (mouseenter)="setHeroPaused(true)"
+    (mouseleave)="setHeroPaused(false)"
+    (focusin)="setHeroPaused(true)"
+    (focusout)="setHeroPaused(false)">
+    @if (hero; as game) {
+      @let heroPrice = activeHeroPrice();
       <a class="hero-link" [routerLink]="['/store/games', game.id]" [attr.aria-label]="'Xem trò chơi nổi bật ' + game.title">
         <app-game-artwork [source]="game.bannerImageUrl" [alternate]="game.coverImageUrl" [alt]="'Ảnh minh họa của ' + game.title" [eager]="true" />
-        <span class="featured-label">Nổi bật</span>
-        <strong>{{ game.title }}</strong>
+        <div class="hero-badges">
+          <span class="featured-label">Nổi bật</span>
+          @if (heroPrice?.discount) {
+            <span class="hero-discount">-{{ heroPrice!.discount }}%</span>
+          }
+        </div>
+        <div class="hero-overlay">
+          <strong>{{ game.title }}</strong>
+          <div class="hero-meta">
+            @if (activeHeroGenres(); as genreText) {
+              <span class="hero-genres">{{ genreText }}</span>
+            }
+            @if (heroPrice; as priceInfo) {
+              <span class="hero-price" [class.free]="priceInfo.free">
+                @if (priceInfo.original; as original) { <del>{{ original }}</del> }
+                {{ priceInfo.free ? 'MIỄN PHÍ' : priceInfo.final }}
+              </span>
+            }
+          </div>
+          <span class="hero-cta">Xem chi tiết <span aria-hidden="true">→</span></span>
+        </div>
       </a>
+      @if (slides.length > 1) {
+        <button type="button" class="hero-nav prev" aria-label="Slide trước" (click)="prevHero()">‹</button>
+        <button type="button" class="hero-nav next" aria-label="Slide tiếp theo" (click)="nextHero()">›</button>
+        <div class="hero-dots" role="group" aria-label="Chọn game nổi bật">
+          @for (slide of slides; track slide.id) {
+            <button type="button" class="hero-dot"
+              [class.active]="slide.id === game.id"
+              [attr.aria-label]="'Xem game nổi bật ' + ($index + 1) + ': ' + slide.title"
+              [attr.aria-pressed]="slide.id === game.id"
+              (click)="goToHero($index)"></button>
+          }
+        </div>
+      }
     } @else {
       <app-game-artwork alt="" [eager]="true" />
     }
@@ -52,7 +91,13 @@
   } @else if (genres.data.length) {
     <ul class="genre-grid">
       @for (category of genres.data; track category.id) {
-        <li><a routerLink="/store/games" [queryParams]="{ category: category.id }"><span class="genre-dot" aria-hidden="true"></span>{{ categoryName(category) }}<span class="genre-arrow" aria-hidden="true">↗</span></a></li>
+        <li>
+          <a routerLink="/store/games" [queryParams]="{ category: category.id }">
+            <span class="genre-dot" aria-hidden="true">{{ categoryIcon(category) }}</span>
+            <span class="genre-name">{{ categoryName(category) }}</span>
+            <span class="genre-arrow" aria-hidden="true">↗</span>
+          </a>
+        </li>
       }
     </ul>
   } @else {
@@ -64,7 +109,7 @@
   <section class="store-section recent" aria-labelledby="recent-title">
     <header class="section-heading"><h2 id="recent-title">Trò chơi mới đáng chú ý</h2></header>
     <div class="recent-grid">
-      @for (game of results.data.recent; track game.id) { <app-game-card [game]="game" [index]="$index + 2" [compact]="true" [vietnamese]="true" /> }
+      @for (game of results.data.recent; track game.id) { <app-game-card [game]="game" [index]="$index + 2" [vietnamese]="true" /> }
     </div>
   </section>
 }

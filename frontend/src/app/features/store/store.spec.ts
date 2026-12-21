@@ -147,12 +147,18 @@ describe('Public Store', () => {
     detail().flush(game);
     detail(second).flush(second);
     render();
+    const ownedBatch = await vi.waitFor(() => http.expectOne(req => req.url === '/api/v1/library/my' && req.params.get('pageSize') === '50'));
+    ownedBatch.flush({ items: [{ gameId: second.id }], pageNumber: 1, pageSize: 50, totalCount: 1, totalPages: 1 });
     const status = await vi.waitFor(() => http.expectOne(req => req.url === `${wishlist}/status`));
     expect(status.request.params.getAll('gameIds')).toEqual([game.id, second.id]);
     expect(status.request.headers.get('Authorization')).toContain('Bearer ');
     status.flush({ savedGameIds: [game.id] });
     render();
-    const firstCard = view().querySelector('app-game-card')!;
+    const cards = view().querySelectorAll('app-game-card');
+    const firstCard = cards[0]!;
+    const secondCard = cards[1]!;
+    expect(firstCard.querySelector('.owned-badge')).toBeNull();
+    expect(secondCard.querySelector('.owned-badge')?.textContent?.trim()).toBe('Đã sở hữu');
     expect(firstCard.querySelector('a button')).toBeNull();
     const link = firstCard.querySelector('a')!;
     expect(link.getAttribute('href')).toBe(`/store/games/${game.id}`);
@@ -181,6 +187,8 @@ describe('Public Store', () => {
     list().flush(page([game], 2, 13));
     detail().flush(game);
     render();
+    (await vi.waitFor(() => http.expectOne(req => req.url === '/api/v1/library/my' && req.params.get('pageSize') === '50')))
+      .flush({ items: [], pageNumber: 1, pageSize: 50, totalCount: 0, totalPages: 0 });
     const batch = await vi.waitFor(() => http.expectOne(req => req.url === `${wishlist}/status`));
     expect(batch.request.params.getAll('gameIds')).toEqual([game.id]);
     await harness.navigateByUrl(`/store/games?search=signal&category=${category.id}&page=2`);
@@ -549,8 +557,10 @@ describe('Public Store', () => {
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(panel.hidden).toBe(false);
     expect(link('/profile')).toBeTruthy();
-    expect(link('/library')?.textContent?.trim()).toBe('Thư viện của tôi');
-    expect(link('/wishlist')?.textContent?.trim()).toBe('Danh sách yêu thích');
+    expect(header.querySelector('.store-nav a[href="/library"]')?.textContent?.trim()).toBe('Thư viện');
+    expect(header.querySelector('.wishlist-shortcut')?.getAttribute('href')).toBe('/wishlist');
+    expect(panel.querySelector('a[href="/library"]')?.textContent?.trim()).toBe('Thư viện của tôi');
+    expect(panel.querySelector('a[href="/wishlist"]')?.textContent?.trim()).toBe('Danh sách yêu thích');
     expect(link('/admin')).toBeNull();
     await signIn(['Admin']);
     fixture.detectChanges();

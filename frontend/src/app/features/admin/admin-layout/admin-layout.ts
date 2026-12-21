@@ -22,6 +22,7 @@ export class AdminLayout {
     { path: '/admin/orders', label: 'Đơn hàng', icon: '☰' },
     { path: '/admin/wallet/topups', label: 'Quản lý nạp tiền', icon: '₫', adminOnly: true },
     { path: '/admin/users', label: 'Người dùng', icon: '◎' },
+    { path: '/admin/support', label: 'Hỗ trợ', icon: '✉' },
   ];
 
   protected closeMenu(button: HTMLButtonElement): void {

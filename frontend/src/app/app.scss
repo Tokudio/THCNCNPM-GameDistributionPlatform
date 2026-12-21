@@ -87,10 +87,13 @@
   --danger: #fa7586;
   background: #0c1220;
   min-height: 100svh;
+  display: flex;
+  flex-direction: column;
   color: var(--text);
 }
 
 .store-page {
+  flex: 1 0 auto;
   width: min(100%, 90rem);
   padding: clamp(1.25rem, 2.5vw, 2.25rem) clamp(1.125rem, 5.2vw, 4.75rem) 4rem;
 }

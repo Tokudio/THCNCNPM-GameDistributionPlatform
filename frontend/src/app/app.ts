@@ -4,11 +4,12 @@ import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { loginUrl } from './core/auth/auth.guards';
 import { AuthService } from './core/auth/auth.service';
 import { AiChatbox } from './features/ai/ai-chatbox';
+import { StoreFooter } from './features/store/components/store-footer/store-footer';
 import { StoreHeader } from './features/store/components/store-header/store-header';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet, StoreHeader, AiChatbox],
+  imports: [RouterLink, RouterOutlet, StoreHeader, StoreFooter, AiChatbox],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: {

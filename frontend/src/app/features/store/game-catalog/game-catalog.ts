@@ -4,8 +4,10 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, ParamMap, Router, RouterLink } from '@angular/router';
 import { catchError, combineLatest, distinctUntilChanged, fromEvent, map, of, startWith, Subject, switchMap, tap } from 'rxjs';
+import { AuthService } from '../../../core/auth/auth.service';
 import { Category, GameSort, Page, StoreCardGame, StoreQuery } from '../../../core/models/game-store.models';
 import { GameStoreService } from '../../../core/services/game-store.service';
+import { OwnedGamesStore } from '../../../core/services/owned-games-store';
 import { WishlistStore } from '../../../core/services/wishlist-store';
 import { GameCard } from '../components/game-card/game-card';
 import { minorUnits, storeError, toCards, vietnameseCategoryName } from '../store-presentation';
@@ -43,6 +45,8 @@ export class GameCatalog {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly api = inject(GameStoreService);
+  private readonly auth = inject(AuthService);
+  private readonly ownedStore = inject(OwnedGamesStore);
   private readonly refresh = new Subject<void>();
   private readonly reloadCategories = new Subject<void>();
   private readonly filterDialog = viewChild<ElementRef<HTMLDialogElement>>('filterDialog');
@@ -93,6 +97,11 @@ export class GameCatalog {
       const result = this.result();
       return 'page' in result ? result.page.items.map(game => game.id) : [];
     }));
+    effect(() => {
+      if (this.auth.verifiedSessionScope()) {
+        this.ownedStore.ensureLoaded();
+      }
+    });
     effect(() => {
       if (this.compact()) return;
       const dialog = this.filterDialog()?.nativeElement;

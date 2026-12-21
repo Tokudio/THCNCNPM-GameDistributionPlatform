@@ -13,8 +13,8 @@ export class UserLibraryService {
   private readonly http = inject(HttpClient);
   private readonly url = `${API_BASE}/library/my`;
 
-  list(search: string, page: number) {
-    let params = new HttpParams().set('pageNumber', page).set('pageSize', 12);
+  list(search: string, page: number, pageSize = 12) {
+    let params = new HttpParams().set('pageNumber', page).set('pageSize', pageSize);
     if (search) params = params.set('search', search);
     return this.http.get<Page<LibraryGame>>(this.url, { ...this.options(), params });
   }
