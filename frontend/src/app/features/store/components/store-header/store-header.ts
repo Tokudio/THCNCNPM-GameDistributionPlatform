@@ -17,6 +17,7 @@ const headerText = {
   account: 'Tài khoản',
   admin: 'Quản trị',
   library: 'Thư viện của tôi',
+  orders: 'Lịch sử đơn hàng',
   wishlist: 'Danh sách yêu thích',
   wallet: 'Ví của tôi',
   profile: 'Hồ sơ của tôi',

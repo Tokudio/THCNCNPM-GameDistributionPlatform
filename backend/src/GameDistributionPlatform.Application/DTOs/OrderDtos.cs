@@ -23,6 +23,9 @@ public sealed class OrderQuery
 
     [Range(1, 50)]
     public int PageSize { get; init; } = 12;
+
+    [EnumDataType(typeof(OrderStatus))]
+    public OrderStatus? Status { get; init; }
 }
 
 public sealed record OrderItemResponse(
@@ -42,9 +45,23 @@ public sealed record OrderResponse(
     bool OwnershipGranted, bool MockPaymentAvailable, PaymentMethod? PaymentMethod = null);
 
 public sealed record OrderSummaryResponse(
-    Guid Id, string OrderCode, OrderStatus Status, string Currency, DateTime CreatedAt,
+    Guid Id,
+    string OrderCode,
+    OrderStatus Status,
+    string Currency,
+    DateTime CreatedAt,
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
-    decimal TotalAmount, PaymentStatus? PaymentStatus);
+    decimal TotalAmount,
+    PaymentStatus? PaymentStatus,
+    DateTime? PaidAt = null,
+    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
+    decimal OriginalAmount = 0m,
+    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)]
+    decimal DiscountAmount = 0m,
+    PaymentMethod? PaymentMethod = null,
+    Guid? GameId = null,
+    string? GameTitle = null,
+    string? CoverImageUrl = null);
 
 public sealed record CreateOrderResult(OrderResponse Order, bool Created);
 

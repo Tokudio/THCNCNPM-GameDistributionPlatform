@@ -1,10 +1,13 @@
-import { HttpClient, HttpContext } from '@angular/common/http';
+import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { inject, Injectable, InjectionToken } from '@angular/core';
 import { API_BASE, REQUIRES_AUTH } from '../auth/auth-api';
+import { Page } from '../models/game-store.models';
 import {
   MockPaymentOutcome,
   MockPaymentResult,
   Order,
+  OrderStatus,
+  OrderSummary,
   VnPayConfirmResult,
   VnPayCreateResult,
 } from '../models/order.models';
@@ -25,6 +28,16 @@ export class OrderService {
 
   get(orderId: string) {
     return this.http.get<Order>(`${this.url}/${encodeURIComponent(orderId)}`, this.options());
+  }
+
+  listMine(pageNumber = 1, pageSize = 10, status: OrderStatus | null = null) {
+    let params = new HttpParams()
+      .set('pageNumber', String(pageNumber))
+      .set('pageSize', String(pageSize));
+    if (status !== null) {
+      params = params.set('status', String(status));
+    }
+    return this.http.get<Page<OrderSummary>>(`${this.url}/my`, { ...this.options(), params });
   }
 
   confirm(orderId: string, outcome: MockPaymentOutcome) {

@@ -29,6 +29,23 @@ export interface Order {
   paymentMethod?: PaymentMethod | null;
 }
 
+export interface OrderSummary {
+  id: string;
+  orderCode: string;
+  status: OrderStatus;
+  currency: string;
+  createdAt: string;
+  paidAt: string | null;
+  originalAmount: string;
+  discountAmount: string;
+  totalAmount: string;
+  paymentStatus: PaymentStatus | null;
+  paymentMethod: PaymentMethod | null;
+  gameId: string | null;
+  gameTitle: string | null;
+  coverImageUrl: string | null;
+}
+
 export interface MockPaymentResult {
   orderId: string;
   orderStatus: OrderStatus;

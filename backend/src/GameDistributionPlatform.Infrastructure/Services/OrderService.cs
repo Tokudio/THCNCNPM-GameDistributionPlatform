@@ -69,15 +69,50 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
     {
         CatalogInput.Validate(query);
         var orders = db.Orders.AsNoTracking().Where(order => order.UserId == userId);
+        if (query.Status.HasValue)
+        {
+            var status = query.Status.Value;
+            orders = orders.Where(order => order.Status == status);
+        }
+
         var count = await orders.CountAsync(cancellationToken);
-        var items = await orders.OrderByDescending(order => order.CreatedAt).ThenBy(order => order.Id)
-            .Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize)
-            .Select(order => new OrderSummaryResponse(order.Id, order.OrderCode, order.Status, order.Currency,
-                order.CreatedAt, order.TotalAmount, order.Payments
-                    .OrderByDescending(payment => payment.Status == PaymentStatus.Succeeded)
-                    .ThenByDescending(payment => payment.AttemptNumber)
-                    .Select(payment => (PaymentStatus?)payment.Status).FirstOrDefault()))
+        var rows = await orders
+            .OrderByDescending(order => order.CreatedAt)
+            .ThenByDescending(order => order.Id)
+            .Skip((query.PageNumber - 1) * query.PageSize)
+            .Take(query.PageSize)
+            .Include(order => order.Items).ThenInclude(item => item.Game)
+            .Include(order => order.Payments)
+            .AsSplitQuery()
             .ToListAsync(cancellationToken);
+
+        var items = rows.Select(order =>
+        {
+            var original = order.Items.Sum(item => item.UnitPrice);
+            var discount = original - order.TotalAmount;
+            var primaryItem = order.Items.OrderBy(item => item.Id).FirstOrDefault();
+            var payment = order.Payments
+                .OrderByDescending(p => p.Status == PaymentStatus.Succeeded)
+                .ThenByDescending(p => p.AttemptNumber)
+                .FirstOrDefault();
+
+            return new OrderSummaryResponse(
+                order.Id,
+                order.OrderCode,
+                order.Status,
+                order.Currency,
+                order.CreatedAt,
+                order.TotalAmount,
+                payment?.Status,
+                order.PaidAt,
+                original,
+                discount,
+                payment?.Method,
+                primaryItem?.GameId,
+                primaryItem?.GameTitle,
+                primaryItem?.Game?.CoverImageUrl);
+        }).ToList();
+
         return new PageResponse<OrderSummaryResponse>(query.PageNumber, query.PageSize, count,
             (int)Math.Ceiling((decimal)count / query.PageSize), items);
     }

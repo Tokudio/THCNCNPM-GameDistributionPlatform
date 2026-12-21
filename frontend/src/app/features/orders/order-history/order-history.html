@@ -1,0 +1,125 @@
+@let current = state();
+<header class="heading">
+  <nav class="crumb" aria-label="Điều hướng">
+    <a routerLink="/store/games">Cửa hàng</a> /
+    <span aria-current="page">Lịch sử đơn hàng</span>
+  </nav>
+  <h1 id="orders-heading">Lịch sử đơn hàng</h1>
+  <p>Theo dõi các đơn hàng, phương thức thanh toán và trạng thái giao dịch của bạn trên GameVault.</p>
+</header>
+
+<div class="status-filters" role="group" aria-label="Lọc đơn hàng theo trạng thái">
+  @for (option of filters; track option.label) {
+    <button
+      type="button"
+      class="filter-chip"
+      [class.active]="current.query.status === option.value"
+      [attr.aria-pressed]="current.query.status === option.value"
+      (click)="selectStatus(option.value)">
+      {{ option.label }}
+    </button>
+  }
+</div>
+
+@switch (current.kind) {
+  @case ('loading') {
+    <p class="state" role="status">Đang tải lịch sử đơn hàng…</p>
+  }
+  @case ('error') {
+    <section class="state">
+      <p role="alert">{{ current.message }}</p>
+      <div class="actions">
+        <button type="button" class="button button-secondary" (click)="retry()">Thử lại</button>
+        <a class="button button-secondary" routerLink="/store/games">Quay lại cửa hàng</a>
+      </div>
+    </section>
+  }
+  @case ('ready') {
+    @let page = current.data;
+    @if (page.items.length) {
+      <p class="summary">Hiển thị {{ page.items.length }} / {{ page.totalCount }} đơn hàng</p>
+      <ul class="order-list" aria-labelledby="orders-heading">
+        @for (order of page.items; track order.id) {
+          <li class="order-card">
+            <div class="order-game">
+              @if (order.gameId) {
+                <a class="art-link" [routerLink]="['/store/games', order.gameId]" [attr.aria-label]="'Xem trò chơi ' + (order.gameTitle || 'Game')">
+                  <app-game-artwork [source]="order.coverImageUrl" [alt]="'Ảnh bìa ' + (order.gameTitle || 'Game')" />
+                </a>
+              } @else {
+                <div class="art-link">
+                  <app-game-artwork [source]="order.coverImageUrl" alt="Ảnh bìa trò chơi" />
+                </div>
+              }
+              <div class="order-meta">
+                @if (order.gameId) {
+                  <a class="game-title" [routerLink]="['/store/games', order.gameId]">{{ order.gameTitle || 'Trò chơi' }}</a>
+                } @else {
+                  <strong class="game-title">{{ order.gameTitle || 'Trò chơi' }}</strong>
+                }
+                <div class="meta-line">
+                  <span class="order-code">{{ order.orderCode }}</span>
+                  <span class="dot" aria-hidden="true">·</span>
+                  <span class="payment-method">{{ paymentMethodLabel(order) }}</span>
+                </div>
+                <div class="meta-line time-line">
+                  <span>Tạo lúc <time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  @if (order.paidAt) {
+                    <span class="dot" aria-hidden="true">·</span>
+                    <span>Hoàn tất <time [attr.datetime]="order.paidAt">{{ order.paidAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  }
+                </div>
+              </div>
+            </div>
+
+            <div class="order-side">
+              <div class="price-box">
+                @if (hasDiscount(order)) {
+                  <span class="original-price">{{ money(order.originalAmount, order.currency) }}</span>
+                }
+                <strong class="total-price">{{ money(order.totalAmount, order.currency) }}</strong>
+              </div>
+              <span class="status-badge" [class]="statusTone(order.status)">{{ statusLabel(order.status) }}</span>
+              <div class="card-actions">
+                @if (order.status === status.Pending) {
+                  <a class="button button-primary" [routerLink]="['/checkout', order.id]">Tiếp tục thanh toán</a>
+                } @else {
+                  <a class="button button-secondary" [routerLink]="['/checkout', order.id, 'result']">Xem chi tiết</a>
+                }
+              </div>
+            </div>
+          </li>
+        }
+      </ul>
+
+      @if (page.totalPages > 1) {
+        <nav class="paging" aria-label="Phân trang lịch sử đơn hàng">
+          <button type="button" class="button button-secondary"
+            [disabled]="page.pageNumber <= 1"
+            (click)="changePage(page.pageNumber - 1, current.query.status)">Trang trước</button>
+          <span class="page-info">Trang {{ page.pageNumber }} / {{ page.totalPages }}</span>
+          <button type="button" class="button button-secondary"
+            [disabled]="page.pageNumber >= page.totalPages"
+            (click)="changePage(page.pageNumber + 1, current.query.status)">Trang sau</button>
+        </nav>
+      }
+    } @else {
+      <section class="empty">
+        <div class="empty-icon" aria-hidden="true">🧾</div>
+        @if (page.totalCount > 0) {
+          <h2>Trang này không có đơn hàng</h2>
+          <p>Bạn có thể quay về trang đầu để xem các đơn hàng của mình.</p>
+          <button type="button" class="button button-primary" (click)="changePage(1, current.query.status)">Về trang đầu</button>
+        } @else if (current.query.status !== null) {
+          <h2>Không có đơn hàng phù hợp</h2>
+          <p>Không tìm thấy đơn hàng nào thuộc trạng thái bạn đang lọc.</p>
+          <button type="button" class="button button-secondary" (click)="selectStatus(null)">Xem tất cả đơn hàng</button>
+        } @else {
+          <h2>Bạn chưa có đơn hàng nào</h2>
+          <p>Khám phá cửa hàng GameVault và sở hữu những tựa game đầu tiên của bạn.</p>
+          <a class="button button-primary" routerLink="/store/games">Khám phá cửa hàng</a>
+        }
+      </section>
+    }
+  }
+}

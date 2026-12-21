@@ -103,6 +103,13 @@ data: { store: true, lang: 'vi' },
     loadComponent: () => import('./features/wallet/topup-detail/topup-detail').then(m => m.TopupDetail),
   },
   {
+    path: 'orders',
+    title: 'Lịch sử đơn hàng | Game Distribution',
+    canActivate: [authGuard],
+    data: { store: true, protected: true, lang: 'vi' },
+    loadComponent: () => import('./features/orders/order-history/order-history').then(m => m.OrderHistory),
+  },
+  {
     path: 'library',
     title: 'My Library | Game Distribution',
     canActivate: [authGuard],
