@@ -68,3 +68,4 @@ public interface IVnPayService
         IReadOnlyDictionary<string, string> queryParameters,
         CancellationToken cancellationToken);
 }
+

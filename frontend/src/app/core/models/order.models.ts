@@ -37,3 +37,24 @@ export interface MockPaymentResult {
   amount: string;
   message: string;
 }
+
+export interface VnPayCreateResult {
+  orderId: string;
+  paymentId: string;
+  paymentUrl: string;
+  expiresAtUtc: string;
+}
+
+export interface VnPayConfirmResult {
+  orderId: string;
+  orderCode: string;
+  orderStatus: OrderStatus;
+  paymentStatus: PaymentStatus;
+  currency: string;
+  amount: string;
+  ownershipGranted: boolean;
+  alreadyProcessed: boolean;
+  responseCode: string;
+  transactionNo: string | null;
+  message: string;
+}

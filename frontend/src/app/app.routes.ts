@@ -22,6 +22,13 @@ data: { store: true, lang: 'vi' },
     loadComponent: () => import('./features/store/game-detail/game-detail').then(m => m.GameDetail),
   },
   {
+    path: 'checkout/vnpay-return',
+    title: 'Kết quả thanh toán VNPay | Game Distribution',
+    canActivate: [authGuard],
+    data: { store: true, protected: true, lang: 'vi' },
+    loadComponent: () => import('./features/checkout/vnpay-return/vnpay-return').then(m => m.VnPayReturn),
+  },
+  {
     path: 'checkout/:id/payment',
     title: 'Confirm payment | Game Distribution',
     canActivate: [authGuard],

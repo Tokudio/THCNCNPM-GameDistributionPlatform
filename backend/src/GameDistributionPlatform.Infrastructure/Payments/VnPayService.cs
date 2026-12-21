@@ -465,3 +465,4 @@ public sealed class VnPayService(
         return trimmed.Length <= maxLength ? trimmed : trimmed[..maxLength];
     }
 }
+

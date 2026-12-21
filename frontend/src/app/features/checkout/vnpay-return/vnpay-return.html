@@ -1,0 +1,60 @@
+@let current = state();
+<header class="heading">
+  <nav class="crumb" aria-label="Điều hướng">
+    <a routerLink="/store/games">Cửa hàng</a> /
+    <span aria-current="page">Kết quả thanh toán VNPay</span>
+  </nav>
+  @if (current.kind === 'done') {
+    <h1>{{ current.result.paymentStatus === paymentStatus.Succeeded && current.result.orderStatus === orderStatus.Paid
+      ? 'Thanh toán VNPay thành công' : 'Thanh toán VNPay thất bại' }}</h1>
+  } @else {
+    <h1>Kết quả thanh toán VNPay</h1>
+  }
+</header>
+
+@if (current.kind === 'loading') {
+  <p class="state" role="status">Đang xác thực kết quả thanh toán VNPay…</p>
+} @else if (current.kind === 'error') {
+  <section class="panel result-panel failed">
+    <div class="result-mark" aria-hidden="true">×</div>
+    <h2>Không thể xác thực giao dịch</h2>
+    <p role="alert">{{ current.message }}</p>
+    <div class="actions">
+      <button class="button button-secondary" type="button" (click)="retry()">Thử xác thực lại</button>
+      <a class="button button-primary" routerLink="/store/games">Quay lại cửa hàng</a>
+    </div>
+  </section>
+} @else {
+  @let res = current.result;
+  @let succeeded = res.paymentStatus === paymentStatus.Succeeded && res.orderStatus === orderStatus.Paid;
+  <section class="panel result-panel" [class.success]="succeeded" [class.failed]="!succeeded">
+    <div class="result-mark" aria-hidden="true">{{ succeeded ? '✓' : '×' }}</div>
+    @if (succeeded) {
+      <h2>Trò chơi đã được thêm vào thư viện</h2>
+      <p>{{ res.message }}</p>
+    } @else {
+      <h2>Giao dịch chưa hoàn tất</h2>
+      <p>{{ res.message }}</p>
+    }
+    <dl>
+      <div><dt>Mã đơn hàng</dt><dd>{{ res.orderCode }}</dd></div>
+      <div><dt>Số tiền</dt><dd>{{ money(res.amount, res.currency) }}</dd></div>
+      @if (res.transactionNo) {
+        <div><dt>Mã giao dịch VNPay</dt><dd>{{ res.transactionNo }}</dd></div>
+      }
+      @if (res.responseCode) {
+        <div><dt>Mã phản hồi</dt><dd>{{ res.responseCode }}</dd></div>
+      }
+    </dl>
+    <div class="actions">
+      @if (succeeded) {
+        <a class="button button-primary" routerLink="/library">Mở thư viện</a>
+        <a class="button button-secondary" [routerLink]="['/checkout', res.orderId, 'result']">Xem biên nhận</a>
+      } @else {
+        <a class="button button-primary" [routerLink]="['/checkout', res.orderId, 'payment']">Thử thanh toán lại</a>
+      }
+      <a class="button button-secondary" routerLink="/store/games">Quay lại cửa hàng</a>
+    </div>
+  </section>
+}
+
