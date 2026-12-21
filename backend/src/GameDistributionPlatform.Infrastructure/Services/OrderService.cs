@@ -73,7 +73,9 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
         var items = await orders.OrderByDescending(order => order.CreatedAt).ThenBy(order => order.Id)
             .Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize)
             .Select(order => new OrderSummaryResponse(order.Id, order.OrderCode, order.Status, order.Currency,
-                order.CreatedAt, order.TotalAmount, order.Payments.OrderByDescending(payment => payment.AttemptNumber)
+                order.CreatedAt, order.TotalAmount, order.Payments
+                    .OrderByDescending(payment => payment.Status == PaymentStatus.Succeeded)
+                    .ThenByDescending(payment => payment.AttemptNumber)
                     .Select(payment => (PaymentStatus?)payment.Status).FirstOrDefault()))
             .ToListAsync(cancellationToken);
         return new PageResponse<OrderSummaryResponse>(query.PageNumber, query.PageSize, count,
@@ -246,7 +248,10 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
     private OrderResponse ToResponse(Order order, Game? newGame = null)
     {
         var original = order.Items.Sum(item => item.UnitPrice);
-        var payment = order.Payments.OrderByDescending(payment => payment.AttemptNumber).FirstOrDefault();
+        var payment = order.Payments
+            .OrderByDescending(payment => payment.Status == PaymentStatus.Succeeded)
+            .ThenByDescending(payment => payment.AttemptNumber)
+            .FirstOrDefault();
         var items = order.Items.OrderBy(item => item.Id).Select(item =>
         {
             var game = newGame ?? item.Game;

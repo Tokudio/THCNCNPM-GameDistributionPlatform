@@ -3,11 +3,12 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { loginUrl } from './core/auth/auth.guards';
 import { AuthService } from './core/auth/auth.service';
+import { AiChatbox } from './features/ai/ai-chatbox';
 import { StoreHeader } from './features/store/components/store-header/store-header';
 
 @Component({
   selector: 'app-root',
-  imports: [RouterLink, RouterOutlet, StoreHeader],
+  imports: [RouterLink, RouterOutlet, StoreHeader, AiChatbox],
   templateUrl: './app.html',
   styleUrl: './app.scss',
   host: {
@@ -24,6 +25,10 @@ export class App {
   protected readonly storePage = computed(() => {
     this.router.lastSuccessfulNavigation();
     return this.router.routerState.snapshot.root.firstChild?.data['store'] === true;
+  });
+  protected readonly showChat = computed(() => {
+    const route = this.router.lastSuccessfulNavigation()?.finalUrl?.root.children['primary'];
+    return route?.segments[0]?.path === 'store';
   });
 protected readonly vietnamesePage = computed(() => {
     this.router.lastSuccessfulNavigation();

@@ -1,0 +1,40 @@
+namespace GameDistributionPlatform.Application.Ai;
+
+public sealed class AiOptions
+{
+    public string Provider { get; set; } = "OpenAI";
+    public string? ApiKey { get; set; }
+    public bool FreeTierConfirmed { get; set; }
+    public string EmbeddingModel { get; set; } = "text-embedding-3-small";
+    public string ChatModel { get; set; } = "gpt-5.4-mini";
+    public int Dimensions { get; set; } = 512;
+    public int TopK { get; set; } = 4;
+    public double MinimumSimilarity { get; set; } = 0.35;
+    public int ChatPerHour { get; set; } = 30;
+    public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
+    public string EmbeddingIdentity => $"{Provider}:{EmbeddingModel}";
+
+    public void Validate()
+    {
+        if (Provider is not ("OpenAI" or "Gemini") ||
+            !ValidModel(EmbeddingModel) || EmbeddingIdentity.Length > 100 ||
+            !ValidModel(ChatModel) ||
+            Dimensions is < 8 or > 1536 || TopK is < 1 or > 5 ||
+            MinimumSimilarity is < 0.1 or > 0.95 || !double.IsFinite(MinimumSimilarity) ||
+            ChatPerHour is < 1 or > 120)
+            throw new InvalidOperationException("Invalid AI settings.");
+    }
+
+    private static bool ValidModel(string model) => !string.IsNullOrWhiteSpace(model) && model.Length <= 100 &&
+        model.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_' or '.');
+
+    public void RequireProvider()
+    {
+        if (!IsConfigured)
+            throw new AiException(503, "ai_not_configured", "AI chưa được cấu hình.");
+        if (Provider == "Gemini" && ApiKey!.Trim().Any(character => !char.IsAscii(character) || char.IsWhiteSpace(character) || char.IsControl(character)))
+            throw new AiException(503, "ai_provider_credentials", "Cấu hình nhà cung cấp AI không được chấp nhận.");
+        if (Provider == "Gemini" && !FreeTierConfirmed)
+            throw new AiException(503, "ai_provider_access", "Quyền truy cập Gemini chưa được xác nhận.");
+    }
+}

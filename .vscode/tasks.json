@@ -23,8 +23,7 @@
       "command": "dotnet",
       "args": [
         "build", "backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj",
-        "--configuration", "Debug",
-        "--output", "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi/bin/Debug/local-main"
+        "--configuration", "Debug"
       ],
       "options": { "cwd": "${workspaceFolder}" },
       "problemMatcher": "$msCompile"
@@ -32,8 +31,8 @@
     {
       "label": "Main: Angular",
       "type": "process",
-      "command": "node",
-      "args": ["node_modules/@angular/cli/bin/ng.js", "serve"],
+      "command": "powershell.exe",
+      "args": ["-NoProfile", "-File", "${workspaceFolder}/.vscode/main-angular.ps1"],
       "options": { "cwd": "${workspaceFolder}/frontend", "env": { "NO_COLOR": "1", "NG_FORCE_TTY": "0" } },
       "isBackground": true,
       "runOptions": { "instanceLimit": 1 },

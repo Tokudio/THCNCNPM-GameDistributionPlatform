@@ -22,6 +22,80 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.AiKnowledgeChunk", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasMaxLength(1100)
+                        .HasColumnType("nvarchar(1100)");
+
+                    b.Property<string>("ContentHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<byte[]>("EmbeddingData")
+                        .IsRequired()
+                        .HasMaxLength(6144)
+                        .HasColumnType("varbinary(6144)");
+
+                    b.Property<int>("EmbeddingDimensions")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EmbeddingModel")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<int>("Ordinal")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SourceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("SourceType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(false)
+                        .HasColumnType("varchar(10)");
+
+                    b.Property<string>("SourceUrl")
+                        .IsRequired()
+                        .HasMaxLength(250)
+                        .HasColumnType("nvarchar(250)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("EmbeddingModel", "EmbeddingDimensions");
+
+                    b.HasIndex("SourceType", "SourceId", "Ordinal")
+                        .IsUnique();
+
+                    b.ToTable("AiKnowledgeChunks", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_AiKnowledgeChunks_Dimensions", "[EmbeddingDimensions] BETWEEN 8 AND 1536");
+
+                            t.HasCheckConstraint("CK_AiKnowledgeChunks_Source", "[SourceType] IN ('Game', 'Guide') AND [Ordinal] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.Category", b =>
                 {
                     b.Property<Guid>("Id")

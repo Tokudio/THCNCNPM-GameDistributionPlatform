@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using GameDistributionPlatform.Application.Exceptions;
+using GameDistributionPlatform.Application.Ai;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.WebUtilities;
@@ -65,6 +66,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         if (exception is CheckoutUnavailableException) problemDetails.Extensions["code"] = "checkout_unavailable";
         if (exception is NotFoundException { Code: { } code }) problemDetails.Extensions["code"] = code;
         if (exception is ReviewException review) problemDetails.Extensions["code"] = review.Code;
+        if (exception is AiException ai) problemDetails.Extensions["code"] = ai.Code;
         if (exception is WalletException wallet) problemDetails.Extensions["code"] = wallet.Code;
 
         httpContext.Response.StatusCode = statusCode;
@@ -124,6 +126,7 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         return exception switch
         {
             ReviewException review => (review.Status, ReasonPhrases.GetReasonPhrase(review.Status), review.Message, "about:blank"),
+            AiException ai => (ai.Status, ReasonPhrases.GetReasonPhrase(ai.Status), ai.Message, "about:blank"),
             WalletException wallet => (wallet.Status, ReasonPhrases.GetReasonPhrase(wallet.Status), wallet.Message, "about:blank"),
             BadRequestException badRequest => (
                 StatusCodes.Status400BadRequest,

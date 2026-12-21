@@ -6,7 +6,7 @@
       "type": "coreclr",
       "request": "launch",
       "preLaunchTask": "Main: prepare",
-      "program": "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi/bin/Debug/local-main/GameDistributionPlatform.WebApi.dll",
+      "program": "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi/bin/Debug/net10.0/GameDistributionPlatform.WebApi.dll",
       "cwd": "${workspaceFolder}/backend/src/GameDistributionPlatform.WebApi",
       "launchSettingsProfile": "GameDistributionPlatform (Main)",
       "console": "internalConsole",

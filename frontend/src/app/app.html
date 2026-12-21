@@ -30,4 +30,7 @@
 <main class="page" [class.store-page]="storePage()" [class.admin-page-shell]="adminPage()" id="main-content" #content tabindex="-1">
   <router-outlet />
 </main>
+@if (showChat()) {
+  <app-ai-chatbox />
+}
 </div>

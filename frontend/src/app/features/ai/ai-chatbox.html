@@ -1,0 +1,53 @@
+<button class="launcher" type="button" aria-haspopup="dialog" aria-controls="gamevault-chat" (click)="open(panel)">
+  <span aria-hidden="true">✦</span> Trợ lý AI
+</button>
+
+<dialog #panel id="gamevault-chat" class="chat" lang="vi" aria-labelledby="chat-title">
+  <header class="chat-header">
+    <span class="assistant-mark" aria-hidden="true">✦</span>
+    <h2 id="chat-title">GameVault AI Assistant</h2>
+    <button type="button" class="close" aria-label="Đóng trợ lý" (click)="panel.close()">×</button>
+  </header>
+  <div class="messages" role="log" aria-label="Nội dung trò chuyện" aria-live="polite">
+    @if (!turns().length) {
+      <div class="empty">
+        <p>Bạn muốn tìm game hay cần hướng dẫn sử dụng GameVault?</p>
+        <ul class="suggestions">
+          @for (suggestion of suggestions; track suggestion) {
+            <li><button type="button" (click)="question.set(suggestion); composer.focus()">{{ suggestion }}</button></li>
+          }
+        </ul>
+      </div>
+    }
+    @for (turn of turns(); track $index) {
+      <p class="question">{{ turn.question }}</p>
+      @if (turn.reply; as reply) {
+        <div class="reply">
+          <p>{{ reply.answer }}</p>
+          @if (reply.sources.length) {
+            <ul class="sources" aria-label="Nguồn tham khảo">
+              @for (source of reply.sources; track source.title + source.url) {
+                <li><a [routerLink]="source.url" (click)="panel.close()">{{ source.title }}</a></li>
+              }
+            </ul>
+          }
+        </div>
+      }
+    }
+    @if (busy()) { <p class="status" role="status">Đang tìm thông tin…</p> }
+    @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
+  </div>
+  <form class="composer" (ngSubmit)="send()">
+    <label for="gamevault-question">Câu hỏi của bạn</label>
+    <textarea #composer id="gamevault-question" name="question" rows="2" maxlength="500" autofocus
+      [ngModel]="question()" (ngModelChange)="question.set($event)"
+      (keydown)="keydown($event)" [disabled]="full()"></textarea>
+    <div class="actions">
+      @if (turns().length) {
+        <button type="button" class="quiet" [disabled]="busy()" (click)="reset()">Xóa hội thoại</button>
+      }
+      <button class="send" type="submit" [disabled]="!canSend()">Gửi</button>
+    </div>
+    @if (full()) { <p class="status">Đã hết lượt trong hội thoại này.</p> }
+  </form>
+</dialog>
