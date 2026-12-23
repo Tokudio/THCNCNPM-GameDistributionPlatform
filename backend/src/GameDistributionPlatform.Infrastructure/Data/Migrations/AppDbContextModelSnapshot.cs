@@ -553,6 +553,74 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.RefundRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AdminNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("GameId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime?>("ReviewedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ReviewedByAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GameId");
+
+                    b.HasIndex("OrderId")
+                        .IsUnique()
+                        .HasDatabaseName("IX_RefundRequests_OrderId_ActiveOrApproved")
+                        .HasFilter("[Status] IN (0, 1)");
+
+                    b.HasIndex("ReviewedByAdminId");
+
+                    b.HasIndex("Status", "CreatedAt")
+                        .IsDescending(false, true);
+
+                    b.HasIndex("UserId", "CreatedAt")
+                        .IsDescending(false, true);
+
+                    b.ToTable("RefundRequests", "dbo", t =>
+                        {
+                            t.HasCheckConstraint("CK_RefundRequests_Amount", "CAST([Amount] AS decimal(18,2)) > 0");
+
+                            t.HasCheckConstraint("CK_RefundRequests_Status", "[Status] IN (0, 1, 2)");
+                        });
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.SupportConversation", b =>
                 {
                     b.Property<Guid>("Id")
@@ -871,7 +939,7 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                         {
                             t.HasCheckConstraint("CK_WalletOperations_Receipt", "[FingerprintVersion] > 0 AND [ReceiptVersion] > 0 AND [HttpStatus] BETWEEN 200 AND 599");
 
-                            t.HasCheckConstraint("CK_WalletOperations_Type", "[Operation] IN (0, 1, 2, 3, 4)");
+                            t.HasCheckConstraint("CK_WalletOperations_Type", "[Operation] IN (0, 1, 2, 3, 4, 5)");
                         });
                 });
 
@@ -949,6 +1017,9 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.Property<DateTime>("PostedAtUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("RefundRequestId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<long>("Sequence")
                         .HasColumnType("bigint");
 
@@ -972,6 +1043,10 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.HasIndex("PaymentId")
                         .IsUnique()
                         .HasFilter("[PaymentId] IS NOT NULL");
+
+                    b.HasIndex("RefundRequestId")
+                        .IsUnique()
+                        .HasFilter("[RefundRequestId] IS NOT NULL");
 
                     b.HasIndex("TopupRequestId")
                         .IsUnique()
@@ -1000,7 +1075,7 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
 
                             t.HasCheckConstraint("CK_WalletTransactions_Sequence", "[Sequence] > 0");
 
-                            t.HasCheckConstraint("CK_WalletTransactions_SourceAndBalance", "([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL AND [VnPayTopupId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) - CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 2 AND [VnPayTopupId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))");
+                            t.HasCheckConstraint("CK_WalletTransactions_SourceAndBalance", "([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL AND [RefundRequestId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL AND [VnPayTopupId] IS NULL AND [RefundRequestId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) - CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 2 AND [VnPayTopupId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL AND [RefundRequestId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))\nOR ([Type] = 3 AND [RefundRequestId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL\n    AND CAST([BalanceAfter] AS decimal(18,2)) =\n        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))");
                         });
                 });
 
@@ -1316,6 +1391,36 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.RefundRequest", b =>
+                {
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Game", "Game")
+                        .WithMany()
+                        .HasForeignKey("GameId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Game");
+
+                    b.Navigation("Order");
+                });
+
             modelBuilder.Entity("GameDistributionPlatform.Domain.Entities.SupportConversation", b =>
                 {
                     b.HasOne("GameDistributionPlatform.Infrastructure.Identity.ApplicationUser", null)
@@ -1439,6 +1544,11 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.HasOne("GameDistributionPlatform.Domain.Entities.Payment", null)
                         .WithMany()
                         .HasForeignKey("PaymentId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
+                    b.HasOne("GameDistributionPlatform.Domain.Entities.RefundRequest", null)
+                        .WithMany()
+                        .HasForeignKey("RefundRequestId")
                         .OnDelete(DeleteBehavior.NoAction);
 
                     b.HasOne("GameDistributionPlatform.Domain.Entities.Wallet", null)

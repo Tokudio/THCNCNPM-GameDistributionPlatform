@@ -1,0 +1,147 @@
+@let current = state();
+<header class="head">
+  <div>
+    <h1>Quản lý hoàn tiền</h1>
+    <p>Xem xét các yêu cầu hoàn tiền trò chơi trong vòng 2 ngày kể từ lúc mua. Khi duyệt, tiền sẽ hoàn tự động về Ví và game bị gỡ khỏi Thư viện.</p>
+  </div>
+  <button type="button" class="btn btn-secondary" (click)="refresh()">Làm mới</button>
+</header>
+
+@if (feedback(); as notice) {
+  <div class="notice" [class.success]="notice.kind === 'success'" [class.error]="notice.kind === 'error'"
+       [attr.role]="notice.kind === 'error' ? 'alert' : 'status'">
+    <span>{{ notice.text }}</span>
+    <button type="button" class="close-btn" aria-label="Đóng" (click)="feedback.set(null)">×</button>
+  </div>
+}
+
+<section class="toolbar">
+  <div class="filters" role="group" aria-label="Lọc trạng thái yêu cầu hoàn tiền">
+    @for (option of filters; track option.label) {
+      <button
+        type="button"
+        class="chip"
+        [class.active]="statusFilter() === option.value"
+        [attr.aria-pressed]="statusFilter() === option.value"
+        (click)="selectStatus(option.value)">
+        {{ option.label }}
+      </button>
+    }
+  </div>
+
+  <form class="search-form" (submit)="applySearch($event)">
+    <input
+      type="search"
+      placeholder="Tìm mã đơn, tên game, email..."
+      aria-label="Tìm yêu cầu hoàn tiền"
+      [value]="searchInput()"
+      (input)="searchInput.set($any($event.target).value)" />
+    <button type="submit" class="btn btn-primary">Tìm</button>
+    @if (activeSearch()) {
+      <button type="button" class="btn btn-secondary" (click)="clearSearch()">Xóa lọc</button>
+    }
+  </form>
+</section>
+
+@switch (current.kind) {
+  @case ('loading') {
+    <p class="state" role="status">Đang tải danh sách yêu cầu hoàn tiền…</p>
+  }
+  @case ('error') {
+    <section class="state">
+      <p role="alert">{{ current.message }}</p>
+      <button type="button" class="btn btn-secondary" (click)="refresh()">Thử lại</button>
+    </section>
+  }
+  @case ('ready') {
+    @let page = current.data;
+    @if (page.items.length) {
+      <p class="summary">Hiển thị {{ page.items.length }} / {{ page.totalCount }} yêu cầu hoàn tiền</p>
+      <ul class="refund-list">
+        @for (item of page.items; track item.id) {
+          <li class="refund-card">
+            <div class="card-top">
+              <div class="main-info">
+                <div class="title-row">
+                  <strong class="game-title">{{ item.gameTitle }}</strong>
+                  <span class="badge" [class]="statusTone(item.status)">{{ statusLabel(item.status) }}</span>
+                </div>
+                <div class="meta-row">
+                  <span class="mono">{{ item.orderCode }}</span>
+                  <span>·</span>
+                  <span>{{ item.userDisplayName }} ({{ item.userEmail }})</span>
+                </div>
+                <div class="meta-row times">
+                  <span>Mua lúc <time [attr.datetime]="item.purchasedAt">{{ item.purchasedAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  <span>·</span>
+                  <span>Yêu cầu lúc <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  @if (item.reviewedAt) {
+                    <span>·</span>
+                    <span>Xử lý lúc <time [attr.datetime]="item.reviewedAt">{{ item.reviewedAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  }
+                </div>
+              </div>
+
+              <div class="amount-box">
+                <span class="amount-label">Số tiền hoàn</span>
+                <strong class="amount-value">{{ money(item.amount, item.currency) }}</strong>
+              </div>
+            </div>
+
+            <div class="reason-box">
+              <span class="box-label">Lý do người chơi:</span>
+              <p>{{ item.reason }}</p>
+            </div>
+
+            @if (item.status === statusEnum.Pending) {
+              <div class="review-box">
+                <input
+                  type="text"
+                  maxlength="500"
+                  placeholder="Ghi chú quản trị viên (bắt buộc tối thiểu 5 ký tự nếu từ chối)..."
+                  [attr.aria-label]="'Ghi chú xử lý cho đơn ' + item.orderCode"
+                  [value]="noteFor(item.id)"
+                  (input)="setNote(item.id, $any($event.target).value)" />
+                <div class="review-actions">
+                  <button
+                    type="button"
+                    class="btn btn-approve"
+                    [disabled]="busyId() !== null"
+                    (click)="approve(item)">
+                    {{ busyId() === item.id ? 'Đang xử lý…' : 'Duyệt hoàn tiền' }}
+                  </button>
+                  <button
+                    type="button"
+                    class="btn btn-reject"
+                    [disabled]="busyId() !== null"
+                    (click)="reject(item)">
+                    Từ chối
+                  </button>
+                </div>
+              </div>
+            } @else if (item.adminNote) {
+              <div class="admin-note">
+                <span class="box-label">Ghi chú quản trị viên:</span>
+                <span>{{ item.adminNote }}</span>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+
+      @if (page.totalPages > 1) {
+        <nav class="paging" aria-label="Phân trang quản lý hoàn tiền">
+          <button type="button" class="btn btn-secondary" [disabled]="page.pageNumber <= 1" (click)="changePage(page.pageNumber - 1)">Trang trước</button>
+          <span>Trang {{ page.pageNumber }} / {{ page.totalPages }}</span>
+          <button type="button" class="btn btn-secondary" [disabled]="page.pageNumber >= page.totalPages" (click)="changePage(page.pageNumber + 1)">Trang sau</button>
+        </nav>
+      }
+    } @else {
+      <section class="empty">
+        <h2>Không có yêu cầu hoàn tiền nào</h2>
+        <p>Hiện chưa có yêu cầu nào khớp với bộ lọc đang chọn.</p>
+      </section>
+    }
+  }
+}
+

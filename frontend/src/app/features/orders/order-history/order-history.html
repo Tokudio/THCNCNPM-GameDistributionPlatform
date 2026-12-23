@@ -5,8 +5,15 @@
     <span aria-current="page">Lịch sử đơn hàng</span>
   </nav>
   <h1 id="orders-heading">Lịch sử đơn hàng</h1>
-  <p>Theo dõi các đơn hàng, phương thức thanh toán và trạng thái giao dịch của bạn trên GameVault.</p>
+  <p>Theo dõi các đơn hàng, phương thức thanh toán và gửi yêu cầu hoàn tiền trong vòng 2 ngày kể từ lúc mua.</p>
 </header>
+
+@if (banner(); as message) {
+  <div class="refund-banner" role="status">
+    <span>{{ message }}</span>
+    <button type="button" class="banner-close" aria-label="Đóng thông báo" (click)="banner.set(null)">×</button>
+  </div>
+}
 
 <div class="status-filters" role="group" aria-label="Lọc đơn hàng theo trạng thái">
   @for (option of filters; track option.label) {
@@ -69,6 +76,30 @@
                     <span>Hoàn tất <time [attr.datetime]="order.paidAt">{{ order.paidAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
                   }
                 </div>
+
+                @if (order.refundStatus === 'Pending') {
+                  <div class="refund-info">
+                    <span class="refund-pill pending">Chờ duyệt hoàn tiền</span>
+                  </div>
+                } @else if (order.status === status.Refunded || order.refundStatus === 'Approved') {
+                  <div class="refund-info">
+                    <span class="refund-pill approved">Đã hoàn tiền về Ví</span>
+                    @if (order.refundAdminNote) {
+                      <span class="refund-note">Ghi chú: {{ order.refundAdminNote }}</span>
+                    }
+                  </div>
+                } @else if (order.refundStatus === 'Rejected') {
+                  <div class="refund-info">
+                    <span class="refund-pill rejected">Từ chối hoàn tiền</span>
+                    @if (order.refundAdminNote) {
+                      <span class="refund-note">Lý do: {{ order.refundAdminNote }}</span>
+                    }
+                  </div>
+                } @else if (order.status === status.Paid && order.refundIneligibleReason) {
+                  <div class="refund-info">
+                    <span class="refund-pill muted">{{ order.refundIneligibleReason }}</span>
+                  </div>
+                }
               </div>
             </div>
 
@@ -81,6 +112,14 @@
               </div>
               <span class="status-badge" [class]="statusTone(order.status)">{{ statusLabel(order.status) }}</span>
               <div class="card-actions">
+                @if (order.canRequestRefund) {
+                  <button
+                    type="button"
+                    class="button button-refund"
+                    (click)="openRefundModal(order)">
+                    Yêu cầu hoàn tiền
+                  </button>
+                }
                 @if (order.status === status.Pending) {
                   <a class="button button-primary" [routerLink]="['/checkout', order.id]">Tiếp tục thanh toán</a>
                 } @else {
@@ -122,4 +161,62 @@
       </section>
     }
   }
+}
+
+@if (refundTarget(); as target) {
+  <div class="modal-backdrop" (click)="closeRefundModal()">
+    <section
+      class="refund-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="refund-modal-title"
+      (click)="$event.stopPropagation()">
+      <header class="modal-head">
+        <h2 id="refund-modal-title">Yêu cầu hoàn tiền &amp; trả lại game</h2>
+        <button type="button" class="modal-close" aria-label="Đóng hộp thoại" (click)="closeRefundModal()">×</button>
+      </header>
+
+      <div class="modal-summary">
+        <div>
+          <span class="label">Trò chơi</span>
+          <strong>{{ target.gameTitle || 'Trò chơi' }}</strong>
+        </div>
+        <div>
+          <span class="label">Mã đơn hàng</span>
+          <span class="order-code">{{ target.orderCode }}</span>
+        </div>
+        <div>
+          <span class="label">Số tiền hoàn về Ví</span>
+          <strong class="refund-amount">{{ money(target.totalAmount, target.currency) }}</strong>
+        </div>
+      </div>
+
+      <p class="modal-policy">
+        Tiền sẽ được hoàn về <strong>Ví GameVault</strong> của bạn và trò chơi sẽ được gỡ khỏi <strong>Thư viện</strong> ngay sau khi quản trị viên phê duyệt yêu cầu.
+      </p>
+
+      <label class="field" for="refund-reason-input">
+        <span>Lý do hoàn tiền (tối thiểu 10 ký tự)</span>
+        <textarea
+          id="refund-reason-input"
+          rows="4"
+          maxlength="500"
+          placeholder="Ví dụ: Trò chơi không tương thích với thiết bị hoặc mua nhầm phiên bản..."
+          [value]="refundReason()"
+          (input)="updateRefundReason($any($event.target).value)"></textarea>
+        <small class="char-count">{{ refundReason().trim().length }} / 500 ký tự</small>
+      </label>
+
+      @if (refundError(); as error) {
+        <p class="modal-error" role="alert">{{ error }}</p>
+      }
+
+      <div class="modal-actions">
+        <button type="button" class="button button-secondary" [disabled]="refundSubmitting()" (click)="closeRefundModal()">Hủy</button>
+        <button type="button" class="button button-primary" [disabled]="refundSubmitting()" (click)="submitRefund()">
+          {{ refundSubmitting() ? 'Đang gửi…' : 'Gửi yêu cầu hoàn tiền' }}
+        </button>
+      </div>
+    </section>
+  </div>
 }

@@ -1,4 +1,4 @@
-export enum OrderStatus { Pending, Paid, Cancelled }
+export enum OrderStatus { Pending, Paid, Cancelled, Refunded }
 export enum PaymentStatus { Pending, Succeeded, Failed }
 export enum PaymentMethod { Mock = 0, VnPay = 1, Wallet = 2 }
 export enum MockPaymentOutcome { Success, Failure }
@@ -44,6 +44,10 @@ export interface OrderSummary {
   gameId: string | null;
   gameTitle: string | null;
   coverImageUrl: string | null;
+  canRequestRefund?: boolean;
+  refundIneligibleReason?: string | null;
+  refundStatus?: string | null;
+  refundAdminNote?: string | null;
 }
 
 export interface MockPaymentResult {

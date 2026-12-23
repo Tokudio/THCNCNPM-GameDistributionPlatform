@@ -20,6 +20,7 @@ export class AdminLayout {
     { path: '/admin/games', label: 'Quản lý game', icon: '▤' },
     { path: '/admin/categories', label: 'Danh mục', icon: '◇' },
     { path: '/admin/orders', label: 'Đơn hàng', icon: '☰' },
+    { path: '/admin/refunds', label: 'Hoàn tiền', icon: '↺', adminOnly: true },
     { path: '/admin/wallet/topups', label: 'Quản lý nạp tiền', icon: '₫', adminOnly: true },
     { path: '/admin/users', label: 'Người dùng', icon: '◎' },
     { path: '/admin/support', label: 'Hỗ trợ', icon: '✉' },

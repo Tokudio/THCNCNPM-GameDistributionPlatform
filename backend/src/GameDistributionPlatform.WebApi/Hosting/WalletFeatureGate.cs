@@ -72,7 +72,7 @@ internal sealed class SqlServerWalletDatabaseGuard(WalletOptions options, Wallet
             SELECT 1 FROM (VALUES
                 ('dbo.Wallets',                    'SELECT', 9),
                 ('dbo.WalletTopupRequests',        'SELECT', 8),
-                ('dbo.WalletTransactions',        'SELECT', 12),
+                ('dbo.WalletTransactions',        'SELECT', 13),
                 ('dbo.WalletOperations',          'SELECT', 11),
                 ('dbo.Wallets',                    'INSERT', 0),
                 ('dbo.Wallets',                    'UPDATE', 0),

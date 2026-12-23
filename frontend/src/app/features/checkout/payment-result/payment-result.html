@@ -7,6 +7,7 @@
       @case ('free') { <h1>Game claimed</h1> }
       @case ('failed') { <h1>Payment failed</h1> }
       @case ('pending') { <h1>Payment pending</h1> }
+      @case ('refunded') { <h1>Đơn hàng đã được hoàn tiền</h1> }
       @default { <h1>Payment result</h1> }
     }
   } @else { <h1>Payment result</h1> }
@@ -38,6 +39,7 @@
       @case ('free') { <h2>Added to your library</h2><p>{{ order.items[0]?.gameTitle }} is yours. No payment was needed.</p> }
       @case ('failed') { <h2>Something went wrong</h2><p>{{ order.paymentMessage || 'The simulated payment failed. No money was charged.' }}</p> }
       @case ('pending') { <h2>Awaiting payment</h2><p>This order has no completed payment.</p> }
+      @case ('refunded') { <h2>Đã hoàn tiền về Ví</h2><p>Số tiền của đơn hàng này đã được hoàn về Ví GameVault của bạn và trò chơi đã được gỡ khỏi thư viện.</p> }
       @default { <h2>Check your order</h2><p>The server has not confirmed ownership for this order.</p> }
     }
     <dl><div><dt>Order</dt><dd>{{ order.orderCode }}</dd></div>

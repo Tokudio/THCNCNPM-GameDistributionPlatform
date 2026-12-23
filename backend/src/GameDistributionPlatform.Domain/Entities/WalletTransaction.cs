@@ -49,7 +49,40 @@ public sealed class WalletTransaction
     public Guid? TopupRequestId { get; private set; }
     public Guid? PaymentId { get; private set; }
     public Guid? VnPayTopupId { get; private set; }
+    public Guid? RefundRequestId { get; private set; }
     public DateTime PostedAtUtc { get; private set; }
+
+    public static WalletTransaction CreateRefundCredit(
+        Guid walletId,
+        Guid operationId,
+        decimal amount,
+        decimal before,
+        decimal after,
+        long sequence,
+        Guid refundRequestId,
+        DateTime postedAtUtc)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(walletId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfEqual(refundRequestId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sequence);
+        if (amount <= 0 || !FitsMoney(amount) || !FitsMoney(before) || !FitsMoney(after) || after != before + amount)
+            throw new ArgumentException("Refund ledger amounts do not match.");
+
+        return new WalletTransaction
+        {
+            Id = Guid.NewGuid(),
+            WalletId = walletId,
+            WalletOperationId = operationId,
+            Type = WalletTransactionType.RefundCredit,
+            Amount = amount,
+            BalanceBefore = before,
+            BalanceAfter = after,
+            Sequence = sequence,
+            RefundRequestId = refundRequestId,
+            PostedAtUtc = postedAtUtc,
+        };
+    }
 
     private static bool FitsMoney(decimal value) =>
         value >= 0 && value <= Wallet.MaximumAmount && decimal.Round(value, 2) == value;

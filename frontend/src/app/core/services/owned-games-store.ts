@@ -42,6 +42,24 @@ export class OwnedGamesStore {
     });
   }
 
+  refreshIfLoaded(): void {
+    const scope = this.auth.verifiedSessionScope();
+    if (!scope || this.loadedScope !== scope) return;
+
+    this.activeRequest?.unsubscribe();
+    this.activeRequest = this.library.list('', 1, 50).subscribe({
+      next: page => {
+        if (this.auth.verifiedSessionScope() !== scope) return;
+        this.ownedIds.set(new Set(page.items.map(item => item.gameId)));
+      },
+      error: () => {
+        if (this.auth.verifiedSessionScope() === scope) {
+          this.ownedIds.set(new Set());
+        }
+      },
+    });
+  }
+
   isOwned(gameId: string): boolean {
     return this.ownedIds().has(gameId);
   }

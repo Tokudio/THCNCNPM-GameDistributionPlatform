@@ -1,7 +1,10 @@
 import { OrderStatus, PaymentMethod, PaymentStatus } from '../../core/models/order.models';
 
 export const orderStatusLabel = (status: OrderStatus): string => ({
-  [OrderStatus.Pending]: 'Chờ thanh toán', [OrderStatus.Paid]: 'Đã thanh toán', [OrderStatus.Cancelled]: 'Đã hủy',
+  [OrderStatus.Pending]: 'Chờ thanh toán',
+  [OrderStatus.Paid]: 'Đã thanh toán',
+  [OrderStatus.Cancelled]: 'Đã hủy',
+  [OrderStatus.Refunded]: 'Đã hoàn tiền',
 })[status] ?? 'Chưa xác định';
 
 export const paymentStatusLabel = (status: PaymentStatus | null): string => status === null ? 'Chưa có giao dịch' : ({

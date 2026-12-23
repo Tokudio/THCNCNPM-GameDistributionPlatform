@@ -8,12 +8,17 @@ using GameDistributionPlatform.Domain.Entities;
 using GameDistributionPlatform.Domain.Enums;
 using GameDistributionPlatform.Infrastructure.Data;
 using GameDistributionPlatform.Infrastructure.Data.Wallets;
+using GameDistributionPlatform.Infrastructure.Refunds;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 
 namespace GameDistributionPlatform.Infrastructure.Services;
 
-public sealed class OrderService(AppDbContext db, CheckoutAvailability availability, NotificationService? notifications = null) : IOrderService
+public sealed class OrderService(
+    AppDbContext db,
+    CheckoutAvailability availability,
+    NotificationService? notifications = null,
+    TimeProvider? clock = null) : IOrderService
 {
     private const string FailureMessage = "The simulated payment failed. No money was charged.";
     private const string SuccessMessage = "The simulated payment succeeded. No money was charged.";
@@ -86,6 +91,38 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
             .AsSplitQuery()
             .ToListAsync(cancellationToken);
 
+        var orderIds = rows.Select(order => order.Id).ToArray();
+        var gameIds = rows
+            .Select(order => order.Items.OrderBy(item => item.Id).FirstOrDefault()?.GameId)
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToArray();
+
+        var latestRefundByOrderId = orderIds.Length == 0
+            ? new Dictionary<Guid, RefundRequest>()
+            : (await db.RefundRequests.AsNoTracking()
+                .Where(row => orderIds.Contains(row.OrderId))
+                .ToListAsync(cancellationToken))
+                .GroupBy(row => row.OrderId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => group
+                        .OrderByDescending(row => row.Status == RefundRequestStatus.Approved)
+                        .ThenByDescending(row => row.Status == RefundRequestStatus.Pending)
+                        .ThenByDescending(row => row.CreatedAt)
+                        .First());
+
+        var ownedGameIds = gameIds.Length == 0
+            ? new HashSet<Guid>()
+            : (await db.UserLibraries.AsNoTracking()
+                .Where(item => item.UserId == userId && gameIds.Contains(item.GameId))
+                .Select(item => item.GameId)
+                .ToListAsync(cancellationToken))
+                .ToHashSet();
+
+        var nowUtc = (clock ?? TimeProvider.System).GetUtcNow().UtcDateTime;
+
         var items = rows.Select(order =>
         {
             var original = order.Items.Sum(item => item.UnitPrice);
@@ -95,6 +132,39 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
                 .OrderByDescending(p => p.Status == PaymentStatus.Succeeded)
                 .ThenByDescending(p => p.AttemptNumber)
                 .FirstOrDefault();
+
+            latestRefundByOrderId.TryGetValue(order.Id, out var latestRefund);
+            var refundStatus = latestRefund?.Status.ToString();
+            var refundAdminNote = latestRefund?.AdminNote;
+            var canRequestRefund = false;
+            string? refundIneligibleReason = null;
+
+            if (order.Status == OrderStatus.Paid)
+            {
+                if (latestRefund?.Status is RefundRequestStatus.Pending or RefundRequestStatus.Approved)
+                {
+                    canRequestRefund = false;
+                }
+                else if (order.TotalAmount <= 0)
+                {
+                    refundIneligibleReason = "Không hỗ trợ hoàn tiền cho trò chơi miễn phí.";
+                }
+                else if (primaryItem is null || !ownedGameIds.Contains(primaryItem.GameId))
+                {
+                    refundIneligibleReason = "Trò chơi không còn trong thư viện của bạn.";
+                }
+                else
+                {
+                    var purchaseTime = order.PaidAt ?? order.CreatedAt;
+                    if (purchaseTime.Kind != DateTimeKind.Utc)
+                        purchaseTime = DateTime.SpecifyKind(purchaseTime, DateTimeKind.Utc);
+
+                    if (nowUtc - purchaseTime > RefundService.RefundWindow)
+                        refundIneligibleReason = RefundService.ExpiredBadgeText;
+                    else
+                        canRequestRefund = true;
+                }
+            }
 
             return new OrderSummaryResponse(
                 order.Id,
@@ -110,7 +180,11 @@ public sealed class OrderService(AppDbContext db, CheckoutAvailability availabil
                 payment?.Method,
                 primaryItem?.GameId,
                 primaryItem?.GameTitle,
-                primaryItem?.Game?.CoverImageUrl);
+                primaryItem?.Game?.CoverImageUrl,
+                canRequestRefund,
+                refundIneligibleReason,
+                refundStatus,
+                refundAdminNote);
         }).ToList();
 
         return new PageResponse<OrderSummaryResponse>(query.PageNumber, query.PageSize, count,

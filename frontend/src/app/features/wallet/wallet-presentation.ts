@@ -28,6 +28,7 @@ export function transactionLabel(type: WalletTransactionType): string {
     case WalletTransactionType.TopupCredit:
     case WalletTransactionType.VnPayCredit: return 'Nạp tiền';
     case WalletTransactionType.PurchaseDebit: return 'Thanh toán';
+    case WalletTransactionType.RefundCredit: return 'Hoàn tiền trò chơi';
     default: return 'Giao dịch';
   }
 }

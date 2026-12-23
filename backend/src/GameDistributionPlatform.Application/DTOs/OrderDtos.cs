@@ -61,7 +61,11 @@ public sealed record OrderSummaryResponse(
     PaymentMethod? PaymentMethod = null,
     Guid? GameId = null,
     string? GameTitle = null,
-    string? CoverImageUrl = null);
+    string? CoverImageUrl = null,
+    bool CanRequestRefund = false,
+    string? RefundIneligibleReason = null,
+    string? RefundStatus = null,
+    string? RefundAdminNote = null);
 
 public sealed record CreateOrderResult(OrderResponse Order, bool Created);
 

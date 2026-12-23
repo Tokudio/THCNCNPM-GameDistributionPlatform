@@ -6,6 +6,7 @@ using GameDistributionPlatform.Application.Auth;
 using GameDistributionPlatform.Application.Email;
 using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Payments;
+using GameDistributionPlatform.Application.Refunds;
 using GameDistributionPlatform.Application.Support;
 using GameDistributionPlatform.Application.Wallet;
 using GameDistributionPlatform.Infrastructure.Data;
@@ -15,6 +16,7 @@ using GameDistributionPlatform.Infrastructure.Email;
 using GameDistributionPlatform.Infrastructure.Identity;
 using GameDistributionPlatform.Infrastructure.Options;
 using GameDistributionPlatform.Infrastructure.Payments;
+using GameDistributionPlatform.Infrastructure.Refunds;
 using GameDistributionPlatform.Infrastructure.Services;
 using GameDistributionPlatform.Infrastructure.Storage;
 using GameDistributionPlatform.Infrastructure.Support;
@@ -168,6 +170,7 @@ builder.Services.AddScoped<IAdminReportingService, AdminReportingService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<ISupportChatNotifier, SignalRSupportChatNotifier>();
 builder.Services.AddScoped<ISupportChatService, SupportChatService>();
+builder.Services.AddScoped<IRefundService, RefundService>();
 builder.Services.AddSingleton(new CheckoutAvailability(isLocalEnvironment && !verifyOnly));
 
 // Configure JWT Authentication

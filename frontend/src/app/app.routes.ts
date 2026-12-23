@@ -179,6 +179,10 @@ data: { store: true, lang: 'vi' },
         loadComponent: () => import('./features/admin/orders/order-detail/order-detail').then(m => m.OrderDetail),
       },
       {
+        path: 'refunds', title: 'Quản lý hoàn tiền | GameVault',
+        loadComponent: () => import('./features/admin/refunds/admin-refunds').then(m => m.AdminRefundsPage),
+      },
+      {
         path: 'wallet/topups', title: 'Quản lý nạp tiền | GameVault',
         loadComponent: () => import('./features/admin/wallet/admin-wallet-topups').then(m => m.AdminWalletTopups),
       },

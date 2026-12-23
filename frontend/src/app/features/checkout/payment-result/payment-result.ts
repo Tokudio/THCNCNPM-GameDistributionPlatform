@@ -15,7 +15,8 @@ export class PaymentResult {
   protected readonly money = formatMoney;
   protected readonly method = PaymentMethod;
 
-  protected outcome(order: Order): 'paid' | 'free' | 'failed' | 'pending' | 'unknown' {
+  protected outcome(order: Order): 'paid' | 'free' | 'failed' | 'pending' | 'refunded' | 'unknown' {
+    if (order.status === OrderStatus.Refunded) return 'refunded';
     if (order.status === OrderStatus.Paid && order.ownershipGranted) {
       if (order.paymentStatus === PaymentStatus.Succeeded) return 'paid';
       if (order.paymentStatus === null && minorUnits(order.totalAmount) === 0n) return 'free';

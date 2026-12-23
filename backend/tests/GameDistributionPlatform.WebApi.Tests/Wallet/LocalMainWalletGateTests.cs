@@ -99,7 +99,7 @@ public sealed class LocalMainWalletGateTests
     {
         var guardType = WebApi.GetType("GameDistributionPlatform.WebApi.Hosting.SqlServerWalletDatabaseGuard", true)!;
         var schemaCheck = (string)guardType.GetField("SchemaCheck", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
-        Assert.Contains("('dbo.WalletTransactions',        'SELECT', 12)", schemaCheck);
+        Assert.Contains("('dbo.WalletTransactions',        'SELECT', 13)", schemaCheck);
     }
 
     private sealed class ConnectionProbe : DbConnectionInterceptor

@@ -16,13 +16,16 @@ public sealed class WalletTransactionConfiguration : IEntityTypeConfiguration<Wa
                 AND CAST([BalanceAfter] AS decimal(18,2)) >= 0
                 """);
             table.HasCheckConstraint("CK_WalletTransactions_SourceAndBalance", """
-                ([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL
+                ([Type] = 0 AND [TopupRequestId] IS NOT NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL AND [RefundRequestId] IS NULL
                     AND CAST([BalanceAfter] AS decimal(18,2)) =
                         CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))
-                OR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL AND [VnPayTopupId] IS NULL
+                OR ([Type] = 1 AND [PaymentId] IS NOT NULL AND [TopupRequestId] IS NULL AND [VnPayTopupId] IS NULL AND [RefundRequestId] IS NULL
                     AND CAST([BalanceAfter] AS decimal(18,2)) =
                         CAST([BalanceBefore] AS decimal(18,2)) - CAST([Amount] AS decimal(18,2)))
-                OR ([Type] = 2 AND [VnPayTopupId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL
+                OR ([Type] = 2 AND [VnPayTopupId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL AND [RefundRequestId] IS NULL
+                    AND CAST([BalanceAfter] AS decimal(18,2)) =
+                        CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))
+                OR ([Type] = 3 AND [RefundRequestId] IS NOT NULL AND [TopupRequestId] IS NULL AND [PaymentId] IS NULL AND [VnPayTopupId] IS NULL
                     AND CAST([BalanceAfter] AS decimal(18,2)) =
                         CAST([BalanceBefore] AS decimal(18,2)) + CAST([Amount] AS decimal(18,2)))
                 """);
@@ -46,5 +49,8 @@ public sealed class WalletTransactionConfiguration : IEntityTypeConfiguration<Wa
         builder.HasIndex(entry => entry.VnPayTopupId).IsUnique().HasFilter("[VnPayTopupId] IS NOT NULL");
         builder.HasOne<VnPayTopup>().WithMany().HasForeignKey(entry => new { entry.WalletId, entry.VnPayTopupId })
             .HasPrincipalKey(topup => new { topup.WalletId, topup.Id }).OnDelete(DeleteBehavior.NoAction);
+        builder.HasIndex(entry => entry.RefundRequestId).IsUnique().HasFilter("[RefundRequestId] IS NOT NULL");
+        builder.HasOne<RefundRequest>().WithMany().HasForeignKey(entry => entry.RefundRequestId)
+            .OnDelete(DeleteBehavior.NoAction);
     }
 }
