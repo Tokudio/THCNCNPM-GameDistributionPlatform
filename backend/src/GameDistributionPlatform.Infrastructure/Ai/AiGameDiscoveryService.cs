@@ -17,6 +17,7 @@ public sealed partial class AiGameDiscoveryService(
     private const int MaxListedGames = 12;
     private const int MaxAmbiguousSuggestions = 4;
     private const int MaxDirectDescriptionChars = 260;
+    private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
 
     private static readonly ChatResponse NoContextVi = new(
         "Xin lỗi, mình chưa tìm thấy thông tin phù hợp trong dữ liệu GameVault.", []);
@@ -138,8 +139,8 @@ public sealed partial class AiGameDiscoveryService(
 
             var note = game.DiscountPercent == 100 && game.Price > 0
                 ? (isEnglish
-                    ? $"100% off from {FormatMoney(game.Price, game.Currency)}"
-                    : $"giảm 100% từ {FormatMoney(game.Price, game.Currency)}")
+                    ? $"100% off from {FormatMoney(game.Price, game.Currency, isEnglish)}"
+                    : $"giảm 100% từ {FormatMoney(game.Price, game.Currency, isEnglish)}")
                 : (isEnglish ? "Free" : "Miễn phí");
             var catPart = game.Categories.Length > 0 ? $", {string.Join(", ", game.Categories)}" : string.Empty;
             descriptions.Add($"{source.Title} ({note}{catPart})");
@@ -191,8 +192,8 @@ public sealed partial class AiGameDiscoveryService(
             if (source is null) continue;
 
             var priceDetail = isEnglish
-                ? $"list price {FormatMoney(game.Price, game.Currency)}, {game.DiscountPercent}% off, now {FormatMoney(finalPrice, game.Currency)}"
-                : $"giá gốc {FormatMoney(game.Price, game.Currency)}, giảm {game.DiscountPercent}%, còn {FormatMoney(finalPrice, game.Currency)}";
+                ? $"list price {FormatMoney(game.Price, game.Currency, isEnglish)}, {game.DiscountPercent}% off, now {FormatMoney(finalPrice, game.Currency, isEnglish)}"
+                : $"giá gốc {FormatMoney(game.Price, game.Currency, isEnglish)}, giảm {game.DiscountPercent}%, còn {FormatMoney(finalPrice, game.Currency, isEnglish)}";
             descriptions.Add($"{source.Title} ({priceDetail})");
             sources.Add(source);
         }
@@ -241,7 +242,7 @@ public sealed partial class AiGameDiscoveryService(
             var finalPrice = OrderPricing.Total(game.Price, game.DiscountPercent);
             var priceText = finalPrice == 0
                 ? (isEnglish ? "Free" : "Miễn phí")
-                : FormatMoney(finalPrice, game.Currency);
+                : FormatMoney(finalPrice, game.Currency, isEnglish);
             var catPart = game.Categories.Length > 0 ? $"{string.Join(", ", game.Categories)}, " : string.Empty;
             descriptions.Add($"{source.Title} ({catPart}{priceText})");
             sources.Add(source);
@@ -401,7 +402,7 @@ public sealed partial class AiGameDiscoveryService(
         if (normalizedQuery.Length < 2)
             return new(TitleMatchStatus.NotFound);
 
-        // 1. Exact normalized title match
+        // 1. Exact normalized title match (case-insensitive)
         var exactMatches = published
             .Where(game => AiIntentClassifier.Normalize(game.Title) == normalizedQuery)
             .ToArray();
@@ -411,9 +412,23 @@ public sealed partial class AiGameDiscoveryService(
         if (exactMatches.Length > 1)
             return new(TitleMatchStatus.Ambiguous, Candidates: exactMatches.Select(g => g.Title).Distinct().Take(MaxAmbiguousSuggestions).ToArray());
 
-        // 2. Strict whole-phrase containment (no uncontrolled fuzzy matching)
-        if (normalizedQuery.Length >= 4)
+        if (normalizedQuery.Length >= 3)
         {
+            // 2. Whole-word prefix match (e.g., "tiny" -> "Tiny Tactics", "midnight" -> "Midnight Signal")
+            var prefixMatches = published
+                .Where(game =>
+                {
+                    var normalizedTitle = AiIntentClassifier.Normalize(game.Title);
+                    return normalizedTitle.StartsWith(normalizedQuery + " ", StringComparison.Ordinal);
+                })
+                .ToArray();
+
+            if (prefixMatches.Length == 1)
+                return new(TitleMatchStatus.Unique, prefixMatches[0]);
+            if (prefixMatches.Length > 1)
+                return new(TitleMatchStatus.Ambiguous, Candidates: prefixMatches.Select(g => g.Title).Distinct().Take(MaxAmbiguousSuggestions).ToArray());
+
+            // 3. Whole-phrase containment (strict word boundaries; reports Ambiguous if >1 game matches)
             var phraseMatches = published
                 .Where(game => AiContextResolver.ContainsWholePhrase(AiIntentClassifier.Normalize(game.Title), normalizedQuery))
                 .ToArray();
@@ -422,6 +437,24 @@ public sealed partial class AiGameDiscoveryService(
                 return new(TitleMatchStatus.Unique, phraseMatches[0]);
             if (phraseMatches.Length > 1)
                 return new(TitleMatchStatus.Ambiguous, Candidates: phraseMatches.Select(g => g.Title).Distinct().Take(MaxAmbiguousSuggestions).ToArray());
+
+            // 4. All query tokens match as whole words in the published title (multi-word shorthand)
+            var tokens = normalizedQuery.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (tokens.Length >= 2 && tokens.All(token => token.Length >= 2))
+            {
+                var tokenMatches = published
+                    .Where(game =>
+                    {
+                        var normalizedTitle = AiIntentClassifier.Normalize(game.Title);
+                        return tokens.All(token => AiContextResolver.ContainsWholePhrase(normalizedTitle, token));
+                    })
+                    .ToArray();
+
+                if (tokenMatches.Length == 1)
+                    return new(TitleMatchStatus.Unique, tokenMatches[0]);
+                if (tokenMatches.Length > 1)
+                    return new(TitleMatchStatus.Ambiguous, Candidates: tokenMatches.Select(g => g.Title).Distinct().Take(MaxAmbiguousSuggestions).ToArray());
+            }
         }
 
         return new(TitleMatchStatus.NotFound);
@@ -513,7 +546,7 @@ public sealed partial class AiGameDiscoveryService(
             var price = OrderPricing.Total(candidate.Price, candidate.DiscountPercent);
             var priceText = price == 0
                 ? (isEnglish ? "Free" : "Miễn phí")
-                : FormatMoney(price, candidate.Currency);
+                : FormatMoney(price, candidate.Currency, isEnglish);
             var sharedText = string.Join(", ", shared);
 
             descriptions.Add(isEnglish
@@ -561,17 +594,20 @@ public sealed partial class AiGameDiscoveryService(
         if (game.DiscountPercent > 0 && game.Price > 0)
         {
             return isEnglish
-                ? $"{title} ({cats}list price {FormatMoney(game.Price, game.Currency)}, {game.DiscountPercent}% off, final price {FormatMoney(finalPrice, game.Currency)})"
-                : $"{title} ({cats}giá gốc {FormatMoney(game.Price, game.Currency)}, giảm {game.DiscountPercent}%, giá hiện tại {FormatMoney(finalPrice, game.Currency)})";
+                ? $"{title} ({cats}list price {FormatMoney(game.Price, game.Currency, isEnglish)}, {game.DiscountPercent}% off, final price {(finalPrice == 0 ? "Free" : FormatMoney(finalPrice, game.Currency, isEnglish))})"
+                : $"{title} ({cats}giá gốc {FormatMoney(game.Price, game.Currency, isEnglish)}, giảm {game.DiscountPercent}%, giá hiện tại {(finalPrice == 0 ? "Miễn phí" : FormatMoney(finalPrice, game.Currency, isEnglish))})";
         }
 
-        var priceLabel = finalPrice == 0
-            ? (isEnglish ? $"{FormatMoney(0m, game.Currency)} - free" : $"{FormatMoney(0m, game.Currency)} - miễn phí")
-            : FormatMoney(finalPrice, game.Currency);
+        if (finalPrice == 0)
+        {
+            return isEnglish
+                ? $"{title} ({cats}Free)"
+                : $"{title} ({cats}Miễn phí)";
+        }
 
         return isEnglish
-            ? $"{title} ({cats}list price {FormatMoney(game.Price, game.Currency)}, 0% discount, final price {priceLabel})"
-            : $"{title} ({cats}giá gốc {FormatMoney(game.Price, game.Currency)}, giảm 0%, giá hiện tại {priceLabel})";
+            ? $"{title} ({cats}list price {FormatMoney(game.Price, game.Currency, isEnglish)}, 0% discount, final price {FormatMoney(finalPrice, game.Currency, isEnglish)})"
+            : $"{title} ({cats}giá gốc {FormatMoney(game.Price, game.Currency, isEnglish)}, giảm 0%, giá hiện tại {FormatMoney(finalPrice, game.Currency, isEnglish)})";
     }
 
     private static string FormatPriceComparison(
@@ -588,9 +624,12 @@ public sealed partial class AiGameDiscoveryService(
 
         if (priceA == priceB)
         {
+            var samePrice = priceA == 0
+                ? (isEnglish ? "Free" : "Miễn phí")
+                : FormatMoney(priceA, currencyA, isEnglish);
             return isEnglish
-                ? $"Both games currently have the same final price ({FormatMoney(priceA, currencyA)})."
-                : $"Cả hai game hiện có cùng mức giá cuối cùng ({FormatMoney(priceA, currencyA)}).";
+                ? $"Both games currently have the same final price ({samePrice})."
+                : $"Cả hai game hiện có cùng mức giá cuối cùng ({samePrice}).";
         }
 
         var diff = Math.Abs(priceA - priceB);
@@ -598,8 +637,8 @@ public sealed partial class AiGameDiscoveryService(
         var pricier = priceA < priceB ? titleB : titleA;
 
         return isEnglish
-            ? $"{cheaper} has a lower current price than {pricier} by {FormatMoney(diff, currencyA)}."
-            : $"{cheaper} có giá hiện tại thấp hơn {pricier} là {FormatMoney(diff, currencyA)}.";
+            ? $"{cheaper} has a lower current price than {pricier} by {FormatMoney(diff, currencyA, isEnglish)}."
+            : $"{cheaper} có giá hiện tại thấp hơn {pricier} là {FormatMoney(diff, currencyA, isEnglish)}.";
     }
 
     private static string FormatPriceAnswer(string title, PublicGame game, decimal finalPrice, bool isEnglish)
@@ -609,25 +648,25 @@ public sealed partial class AiGameDiscoveryService(
             if (finalPrice == 0)
             {
                 return isEnglish
-                    ? $"{title} has a list price of {FormatMoney(game.Price, game.Currency)} with a {game.DiscountPercent}% discount, so its current price is {FormatMoney(0m, game.Currency)} (free)."
-                    : $"{title} có giá niêm yết {FormatMoney(game.Price, game.Currency)}, đang giảm {game.DiscountPercent}%, nên giá hiện tại là {FormatMoney(0m, game.Currency)} (miễn phí).";
+                    ? $"{title} has a list price of {FormatMoney(game.Price, game.Currency, isEnglish)} with a {game.DiscountPercent}% discount, so its current price is Free ({FormatMoney(0m, game.Currency, isEnglish)})."
+                    : $"{title} có giá niêm yết {FormatMoney(game.Price, game.Currency, isEnglish)}, đang giảm {game.DiscountPercent}%, nên giá hiện tại là Miễn phí ({FormatMoney(0m, game.Currency, isEnglish)}).";
             }
 
             return isEnglish
-                ? $"{title} has a list price of {FormatMoney(game.Price, game.Currency)}, a {game.DiscountPercent}% discount, and a current price of {FormatMoney(finalPrice, game.Currency)}."
-                : $"{title} có giá niêm yết {FormatMoney(game.Price, game.Currency)}, mức giảm {game.DiscountPercent}% và giá hiện tại là {FormatMoney(finalPrice, game.Currency)}.";
+                ? $"{title} has a list price of {FormatMoney(game.Price, game.Currency, isEnglish)}, a {game.DiscountPercent}% discount, and a current price of {FormatMoney(finalPrice, game.Currency, isEnglish)}."
+                : $"{title} có giá niêm yết {FormatMoney(game.Price, game.Currency, isEnglish)}, mức giảm {game.DiscountPercent}% và giá hiện tại là {FormatMoney(finalPrice, game.Currency, isEnglish)}.";
         }
 
         if (finalPrice == 0)
         {
             return isEnglish
-                ? $"{title} is currently free ({FormatMoney(0m, game.Currency)}, 0% discount)."
-                : $"{title} hiện đang miễn phí ({FormatMoney(0m, game.Currency)}, giảm 0%).";
+                ? $"{title} is currently Free ({FormatMoney(0m, game.Currency, isEnglish)}, 0% discount)."
+                : $"{title} hiện đang Miễn phí ({FormatMoney(0m, game.Currency, isEnglish)}, giảm 0%).";
         }
 
         return isEnglish
-            ? $"{title} currently has a list price of {FormatMoney(game.Price, game.Currency)} with 0% discount (current price: {FormatMoney(finalPrice, game.Currency)})."
-            : $"{title} hiện có giá niêm yết {FormatMoney(game.Price, game.Currency)}, giảm 0% (giá hiện tại: {FormatMoney(finalPrice, game.Currency)}).";
+            ? $"{title} currently has a list price of {FormatMoney(game.Price, game.Currency, isEnglish)} with 0% discount (current price: {FormatMoney(finalPrice, game.Currency, isEnglish)})."
+            : $"{title} hiện có giá niêm yết {FormatMoney(game.Price, game.Currency, isEnglish)}, giảm 0% (giá hiện tại: {FormatMoney(finalPrice, game.Currency, isEnglish)}).";
     }
 
     private static string FormatIsFreeAnswer(string title, PublicGame game, decimal finalPrice, bool isEnglish)
@@ -637,24 +676,24 @@ public sealed partial class AiGameDiscoveryService(
             if (game.DiscountPercent == 100 && game.Price > 0)
             {
                 return isEnglish
-                    ? $"Yes, {title} is currently free because it has a 100% discount off its {FormatMoney(game.Price, game.Currency)} list price. You can sign in and claim it from its game detail page."
-                    : $"Có, {title} hiện đang miễn phí nhờ mức giảm 100% từ giá niêm yết {FormatMoney(game.Price, game.Currency)}. Bạn có thể đăng nhập và chọn Claim game tại trang chi tiết game.";
+                    ? $"Yes, {title} is currently free because it has a 100% discount off its {FormatMoney(game.Price, game.Currency, isEnglish)} list price. You can sign in and claim it from its game detail page."
+                    : $"Có, {title} hiện đang miễn phí nhờ mức giảm 100% từ giá niêm yết {FormatMoney(game.Price, game.Currency, isEnglish)}. Bạn có thể đăng nhập và chọn Claim game tại trang chi tiết game.";
             }
 
             return isEnglish
-                ? $"Yes, {title} is free ({FormatMoney(0m, game.Currency)}). You can sign in and claim it on its game detail page."
-                : $"Có, {title} là game miễn phí ({FormatMoney(0m, game.Currency)}). Bạn có thể đăng nhập và chọn Claim game tại trang chi tiết game.";
+                ? $"Yes, {title} is free ({FormatMoney(0m, game.Currency, isEnglish)}). You can sign in and claim it on its game detail page."
+                : $"Có, {title} là game miễn phí ({FormatMoney(0m, game.Currency, isEnglish)}). Bạn có thể đăng nhập và chọn Claim game tại trang chi tiết game.";
         }
 
         var discountNote = game.DiscountPercent > 0
             ? (isEnglish
-                ? $" ({game.DiscountPercent}% off from {FormatMoney(game.Price, game.Currency)})"
-                : $" (đã giảm {game.DiscountPercent}% từ {FormatMoney(game.Price, game.Currency)})")
+                ? $" ({game.DiscountPercent}% off from {FormatMoney(game.Price, game.Currency, isEnglish)})"
+                : $" (đã giảm {game.DiscountPercent}% từ {FormatMoney(game.Price, game.Currency, isEnglish)})")
             : string.Empty;
 
         return isEnglish
-            ? $"No, {title} is not free. Its current price is {FormatMoney(finalPrice, game.Currency)}{discountNote}."
-            : $"Không, {title} không miễn phí. Giá hiện tại của game là {FormatMoney(finalPrice, game.Currency)}{discountNote}.";
+            ? $"No, {title} is not free. Its current price is {FormatMoney(finalPrice, game.Currency, isEnglish)}{discountNote}."
+            : $"Không, {title} không miễn phí. Giá hiện tại của game là {FormatMoney(finalPrice, game.Currency, isEnglish)}{discountNote}.";
     }
 
     private static string FormatCategoriesAnswer(string title, PublicGame game, bool isEnglish)
@@ -677,8 +716,8 @@ public sealed partial class AiGameDiscoveryService(
         var priceNote = finalPrice == 0
             ? (isEnglish ? "and is currently free to claim" : "và hiện đang miễn phí để nhận")
             : (isEnglish
-                ? $"with a current price of {FormatMoney(finalPrice, game.Currency)}"
-                : $"với giá hiện tại là {FormatMoney(finalPrice, game.Currency)}");
+                ? $"with a current price of {FormatMoney(finalPrice, game.Currency, isEnglish)}"
+                : $"với giá hiện tại là {FormatMoney(finalPrice, game.Currency, isEnglish)}");
 
         return isEnglish
             ? $"Yes, {title} is currently published and available on the GameVault Store {priceNote}."
@@ -690,13 +729,13 @@ public sealed partial class AiGameDiscoveryService(
         if (finalPrice == 0)
         {
             return isEnglish
-                ? $"{title} is currently free ({FormatMoney(0m, game.Currency)}). Sign in to GameVault, open the {title} detail page, and select Claim game if available to add it to My Library."
-                : $"{title} hiện đang miễn phí ({FormatMoney(0m, game.Currency)}). Bạn chỉ cần đăng nhập GameVault, mở trang chi tiết của {title} và chọn Claim game nếu nút này khả dụng để thêm vào My Library.";
+                ? $"{title} is currently free ({FormatMoney(0m, game.Currency, isEnglish)}). Sign in to GameVault, open the {title} detail page, and select Claim game if available to add it to My Library."
+                : $"{title} hiện đang miễn phí ({FormatMoney(0m, game.Currency, isEnglish)}). Bạn chỉ cần đăng nhập GameVault, mở trang chi tiết của {title} và chọn Claim game để thêm vào Thư viện.";
         }
 
         return isEnglish
-            ? $"{title} is currently priced at {FormatMoney(finalPrice, game.Currency)}. Sign in to GameVault, open the {title} detail page, start an order, and complete payment on the Checkout screen using an available payment option to receive the game in My Library."
-            : $"{title} hiện có giá {FormatMoney(finalPrice, game.Currency)}. Để mua, bạn đăng nhập GameVault, mở trang chi tiết của {title}, tạo đơn hàng và xác nhận thanh toán tại màn hình Checkout bằng phương thức đang khả dụng. Sau khi hoàn tất, game sẽ xuất hiện trong My Library.";
+            ? $"{title} is currently priced at {FormatMoney(finalPrice, game.Currency, isEnglish)}. Sign in to GameVault, open the {title} detail page, create an order, and pay on Checkout using VNPay, Wallet, or Mock Payment to receive the game in My Library."
+            : $"{title} hiện có giá {FormatMoney(finalPrice, game.Currency, isEnglish)}. Để mua, bạn đăng nhập GameVault, mở trang chi tiết của {title}, tạo đơn hàng và thanh toán tại màn hình Checkout bằng VNPay, Ví của tôi hoặc Thanh toán mô phỏng. Sau khi hoàn tất, game sẽ xuất hiện ngay trong Thư viện.";
     }
 
     private static ChatResponse BuildValidatedResponse(string answer, IReadOnlyList<ChatSource> sources, bool isEnglish)
@@ -736,8 +775,18 @@ public sealed partial class AiGameDiscoveryService(
         source.Title.Length <= 200 &&
         ValidGameUrl().IsMatch(source.Url);
 
-    private static string FormatMoney(decimal amount, string currency) =>
-        string.Create(CultureInfo.InvariantCulture, $"{amount:0.00} {currency}");
+    public static string FormatMoney(decimal amount, string currency, bool isEnglish = false)
+    {
+        var format = amount % 1m == 0m ? "#,##0" : "#,##0.##";
+        if (string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase))
+        {
+            return isEnglish
+                ? $"{amount.ToString(format, CultureInfo.InvariantCulture)} VND"
+                : $"{amount.ToString(format, ViCulture)} ₫";
+        }
+
+        return $"{amount.ToString(format, isEnglish ? CultureInfo.InvariantCulture : ViCulture)} {currency}";
+    }
 
     [GeneratedRegex(@"^/store/games/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOptions.CultureInvariant)]
     private static partial Regex ValidGameUrl();

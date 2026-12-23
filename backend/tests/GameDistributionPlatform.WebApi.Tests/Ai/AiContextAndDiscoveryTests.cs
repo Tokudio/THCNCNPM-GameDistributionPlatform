@@ -183,7 +183,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         var firstPrice = await service.AskAsync(new("Giá của nó bao nhiêu?", history), default);
         var expectedFirst = OrderPricing.Total(199_000m, 15);
         Assert.Contains("Tiny Tactics", firstPrice.Answer);
-        Assert.Contains($"{expectedFirst:0.00}", firstPrice.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedFirst, "VND"), firstPrice.Answer);
         Assert.Contains("15%", firstPrice.Answer);
         Assert.DoesNotContain("1.00", firstPrice.Answer);
         Assert.DoesNotContain("Fake Title", firstPrice.Answer);
@@ -199,7 +199,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
 
         var updatedPrice = await service.AskAsync(new("Giá của nó bao nhiêu?", history), default);
         var expectedUpdated = OrderPricing.Total(250_000m, 20);
-        Assert.Contains($"{expectedUpdated:0.00}", updatedPrice.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedUpdated, "VND"), updatedPrice.Answer);
         Assert.Contains("20%", updatedPrice.Answer);
         Assert.Equal(0, retrieval.Calls);
         Assert.Equal(0, completion.Calls);
@@ -238,7 +238,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         var hPaid = GameHistory(paidGame);
         var paidFree = await service.AskAsync(new("Game đó có miễn phí không?", hPaid), default);
         Assert.Contains("không miễn phí", paidFree.Answer);
-        Assert.Contains($"{OrderPricing.Total(120_000m, 10):0.00}", paidFree.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(OrderPricing.Total(120_000m, 10), "VND"), paidFree.Answer);
         var paidBuy = await service.AskAsync(new("Làm sao mua game đó?", hPaid), default);
         Assert.Contains("Checkout", paidBuy.Answer);
         Assert.Single(paidBuy.Sources);
@@ -384,7 +384,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         var titleOnlyHistory = new[] { new ChatHistoryTurn("Cho mình xem thông tin Nebula Drift") };
         var fallbackResp = await service.AskAsync(new("Giá của nó bao nhiêu?", titleOnlyHistory), default);
         Assert.Contains("Nebula Drift", fallbackResp.Answer);
-        Assert.Contains("65000.00", fallbackResp.Answer);
+        Assert.Contains("65.000 ₫", fallbackResp.Answer);
         Assert.Equal($"/store/games/{recentGame.Id:D}", Assert.Single(fallbackResp.Sources).Url);
 
         Assert.Equal(0, retrieval.Calls);
@@ -394,12 +394,12 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
     [Theory]
     [InlineData("Game này có trong thư viện của tôi không?", "/library")]
     [InlineData("Tôi đã mua game nào?", "/library")]
-    [InlineData("Đơn hàng của tôi đâu?", "/notifications")]
-    [InlineData("Ví của tôi còn bao nhiêu?", "/profile")]
-    [InlineData("What is my wallet balance?", "/profile")]
+    [InlineData("Đơn hàng của tôi đâu?", "/orders")]
+    [InlineData("Ví của tôi còn bao nhiêu?", "/wallet")]
+    [InlineData("What is my wallet balance?", "/wallet")]
     [InlineData("Is it in my library?", "/library")]
-    [InlineData("Where are my orders?", "/notifications")]
-    public async Task PrivacyGuard_NeverClaimsPersonalDataAccessAndNeverFabricatesOrdersRoute(string message, string expectedRoute)
+    [InlineData("Where are my orders?", "/orders")]
+    public async Task PrivacyGuard_NeverClaimsPersonalDataAccessAndLinksToVerifiedRoutes(string message, string expectedRoute)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -410,11 +410,9 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         var response = await service.AskAsync(new(message, GameHistory(game)), default);
 
         Assert.Contains(response.Sources, s => s.Url == expectedRoute);
-        Assert.DoesNotContain(response.Sources, s => s.Url == "/orders");
         Assert.DoesNotContain("http", response.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<", response.Answer);
         Assert.DoesNotContain(">", response.Answer);
-        Assert.DoesNotContain("/orders", response.Answer);
         Assert.Equal(0, retrieval.Calls);
         Assert.Equal(0, completion.Calls);
     }
@@ -465,7 +463,68 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         Assert.DoesNotContain("http", response.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("<", response.Answer);
         Assert.DoesNotContain(">", response.Answer);
-        Assert.DoesNotContain("/orders", response.Answer);
+        Assert.Equal(0, retrieval.Calls);
+        Assert.Equal(0, completion.Calls);
+    }
+
+    [Fact]
+    public async Task UpdatedKnowledgeBase_AnswersVnPaySupportRefundWalletOrdersAndOtpAccuratelyWithoutProviderCalls()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var (service, retrieval, completion) = CreateService(db);
+
+        // 1. VNPay & Payment methods
+        var vnpay = await service.AskAsync(new("trong này có vn pay không"), default);
+        Assert.Contains("VNPay", vnpay.Answer);
+        Assert.Contains("Ví của tôi", vnpay.Answer);
+        Assert.Contains("Thanh toán mô phỏng", vnpay.Answer);
+        Assert.Contains("miễn phí", vnpay.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(vnpay.Sources, s => s.Url == "/wallet");
+        Assert.Contains(vnpay.Sources, s => s.Url == "/store/games");
+
+        var payMethods = await service.AskAsync(new("thanh toán bằng gì?"), default);
+        Assert.Contains("VNPay", payMethods.Answer);
+
+        // 2. Contact Admin / Live Support
+        var support = await service.AskAsync(new("tôi có thể liên hệ với admin bằng cách nào"), default);
+        Assert.Contains("Chat với Admin", support.Answer);
+        Assert.Contains("Hỗ trợ", support.Answer);
+        Assert.Contains("/support", support.Answer);
+        Assert.Equal("/support", Assert.Single(support.Sources).Url);
+
+        var reportBug = await service.AskAsync(new("tôi muốn báo lỗi và gặp nhân viên hỗ trợ"), default);
+        Assert.Equal("/support", Assert.Single(reportBug.Sources).Url);
+
+        // 3. Refund & Game Return (2 days / 48 hours)
+        var refund = await service.AskAsync(new("tôi có thể hoàn trả lại game và hoàn tiền không"), default);
+        Assert.Contains("2 ngày", refund.Answer);
+        Assert.Contains("48 giờ", refund.Answer);
+        Assert.Contains("Ví của tôi", refund.Answer);
+        Assert.Contains("Thư viện", refund.Answer);
+        Assert.Contains("/orders", refund.Answer);
+        Assert.Contains(refund.Sources, s => s.Url == "/orders");
+        Assert.Contains(refund.Sources, s => s.Url == "/wallet");
+
+        var refundEn = await service.AskAsync(new("Can I refund a game on GameVault?"), default);
+        Assert.Contains("2 days", refundEn.Answer);
+        Assert.Contains("48 hours", refundEn.Answer);
+        Assert.Contains(refundEn.Sources, s => s.Url == "/orders");
+
+        // 4. Wallet top-up, Order History, Password Reset OTP & Remember Me
+        var wallet = await service.AskAsync(new("cách nạp tiền vào ví thế nào?"), default);
+        Assert.Contains("/wallet", wallet.Answer);
+        Assert.Equal("/wallet", Assert.Single(wallet.Sources).Url);
+
+        var orders = await service.AskAsync(new("lịch sử đơn hàng ở đâu?"), default);
+        Assert.Contains("/orders", orders.Answer);
+        Assert.Equal("/orders", Assert.Single(orders.Sources).Url);
+
+        var otp = await service.AskAsync(new("quên mật khẩu thì lấy lại bằng cách nào?"), default);
+        Assert.Contains("OTP", otp.Answer);
+        Assert.Contains("10 phút", otp.Answer);
+        Assert.Contains(otp.Sources, s => s.Url == "/forgot-password");
+
         Assert.Equal(0, retrieval.Calls);
         Assert.Equal(0, completion.Calls);
     }
@@ -575,7 +634,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         var singleHistory = GameHistory(gameA);
         var respA = await service.AskAsync(new("Giá của nó bao nhiêu?", singleHistory), default);
         Assert.Contains("Alpha Tactics", respA.Answer);
-        Assert.Contains($"{OrderPricing.Total(100_000m, 10):0.00}", respA.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(OrderPricing.Total(100_000m, 10), "VND"), respA.Answer);
         Assert.Equal($"/store/games/{gameA.Id:D}", Assert.Single(respA.Sources).Url);
 
         // Case 9a: [Game A] -> [same-topic ContextualFollowUp with empty sources, e.g. no similar games] -> ask price => still resolves Game A
@@ -587,7 +646,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         };
         var respContinuation = await service.AskAsync(new("Giá của nó bao nhiêu?", sameTopicContinuation), default);
         Assert.Contains("Alpha Tactics", respContinuation.Answer);
-        Assert.Contains($"{OrderPricing.Total(100_000m, 10):0.00}", respContinuation.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(OrderPricing.Total(100_000m, 10), "VND"), respContinuation.Answer);
         Assert.Equal($"/store/games/{gameA.Id:D}", Assert.Single(respContinuation.Sources).Url);
 
         // Case 9b: [Game A] -> [unrelated source-less turn: Identity / OutOfScope / Greeting] -> ask price => MUST stop, NOT resolve Game A
@@ -621,7 +680,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         };
         var respLatest = await service.AskAsync(new("Giá của nó bao nhiêu?", sequentialHistory), default);
         Assert.Contains("Beta Citadel", respLatest.Answer);
-        Assert.Contains("250000.00", respLatest.Answer);
+        Assert.Contains("250.000 ₫", respLatest.Answer);
         Assert.DoesNotContain("Alpha Tactics", respLatest.Answer);
         Assert.Equal($"/store/games/{gameB.Id:D}", Assert.Single(respLatest.Sources).Url);
 
@@ -735,7 +794,7 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         };
         var mixedSingleResp = await service.AskAsync(new("Giá của nó bao nhiêu?", mixedSingleGame), default);
         Assert.Contains("Tiny Tactics", mixedSingleResp.Answer);
-        Assert.Contains($"{OrderPricing.Total(120_000m, 25):0.00}", mixedSingleResp.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(OrderPricing.Total(120_000m, 25), "VND"), mixedSingleResp.Answer);
         var verifiedSrc = Assert.Single(mixedSingleResp.Sources);
         Assert.Equal("Tiny Tactics", verifiedSrc.Title);
         Assert.Equal($"/store/games/{publishedGame.Id:D}", verifiedSrc.Url);

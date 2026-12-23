@@ -15,10 +15,14 @@ const guideRoutes = new Set([
   '/store/games',
   '/register',
   '/login',
+  '/forgot-password',
   '/library',
   '/profile',
   '/wishlist',
   '/notifications',
+  '/wallet',
+  '/orders',
+  '/support',
 ]);
 const gameRoute = /^\/store\/games\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 

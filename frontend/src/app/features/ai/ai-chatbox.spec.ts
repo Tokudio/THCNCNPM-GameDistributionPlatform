@@ -331,7 +331,7 @@ describe('GameVault AI Assistant', () => {
       req.flush({ answer: 'Free games', sources: [] });
     });
 
-    it('accepts all 7 verified guide routes and rejects /orders, query strings, trailing slashes, and external URLs', async () => {
+    it('accepts all 11 verified guide routes and rejects admin, nonexistent, query strings, trailing slashes, and external URLs', async () => {
       const { fixture, root, enter, input, http } = mount();
       await fixture.whenStable();
 
@@ -343,13 +343,17 @@ describe('GameVault AI Assistant', () => {
           { title: 'Store', url: '/store/games', sourceType: 'Guide' },
           { title: 'Register', url: '/register', sourceType: 'Guide' },
           { title: 'Login', url: '/login', sourceType: 'Guide' },
+          { title: 'Forgot Password', url: '/forgot-password', sourceType: 'Guide' },
           { title: 'Library', url: '/library', sourceType: 'Guide' },
           { title: 'Profile', url: '/profile', sourceType: 'Guide' },
           { title: 'Wishlist', url: '/wishlist', sourceType: 'Guide' },
           { title: 'Notifications', url: '/notifications', sourceType: 'Guide' },
+          { title: 'Wallet', url: '/wallet', sourceType: 'Guide' },
+          { title: 'Orders', url: '/orders', sourceType: 'Guide' },
+          { title: 'Support', url: '/support', sourceType: 'Guide' },
           { title: 'Game Valid', url: `/store/games/${gameIdA}`, sourceType: 'Game' },
           // Must all be rejected:
-          { title: 'Nonexistent Orders', url: '/orders', sourceType: 'Guide' },
+          { title: 'Nonexistent Page', url: '/nonexistent', sourceType: 'Guide' },
           { title: 'Admin Orders', url: '/admin/orders', sourceType: 'Guide' },
           { title: 'Trailing Slash', url: '/profile/', sourceType: 'Guide' },
           { title: 'Query String', url: '/profile?tab=security', sourceType: 'Guide' },
@@ -370,10 +374,14 @@ describe('GameVault AI Assistant', () => {
         '/store/games',
         '/register',
         '/login',
+        '/forgot-password',
         '/library',
         '/profile',
         '/wishlist',
         '/notifications',
+        '/wallet',
+        '/orders',
+        '/support',
         `/store/games/${gameIdA}`,
       ]);
     });

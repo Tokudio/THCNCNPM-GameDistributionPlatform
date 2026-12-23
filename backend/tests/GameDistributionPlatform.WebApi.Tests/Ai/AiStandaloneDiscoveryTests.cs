@@ -249,12 +249,12 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var expectedB = OrderPricing.Total(100_000m, 100);
 
         Assert.Contains("Cyber Siege", vi.Answer);
-        Assert.Contains("199000.00", vi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(199_000m, "VND"), vi.Answer);
         Assert.Contains("25%", vi.Answer);
-        Assert.Contains($"{expectedA:0.00}", vi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedA, "VND"), vi.Answer);
         Assert.Contains("Flash Promo", vi.Answer);
         Assert.Contains("100%", vi.Answer);
-        Assert.Contains($"{expectedB:0.00}", vi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedB, "VND"), vi.Answer);
         Assert.DoesNotContain("Full Price Saga", vi.Answer);
         Assert.DoesNotContain("Zero Price Edge", vi.Answer);
         Assert.DoesNotContain("Draft Sale Secret", vi.Answer);
@@ -330,13 +330,13 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var expectedTiny = OrderPricing.Total(125_000m, 20);
         var priceVi = await service.AskAsync(new("Tiny Tactics giá bao nhiêu?"), default);
         Assert.Contains("Tiny Tactics", priceVi.Answer);
-        Assert.Contains("125000.00", priceVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(125_000m, "VND"), priceVi.Answer);
         Assert.Contains("20%", priceVi.Answer);
-        Assert.Contains($"{expectedTiny:0.00}", priceVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedTiny, "VND"), priceVi.Answer);
         Assert.Equal($"/store/games/{tiny.Id:D}", Assert.Single(priceVi.Sources).Url);
 
         var priceEn = await service.AskAsync(new("What is the price of Tiny Tactics?"), default);
-        Assert.Contains($"{expectedTiny:0.00}", priceEn.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedTiny, "VND", isEnglish: true), priceEn.Answer);
         Assert.Equal($"/store/games/{tiny.Id:D}", Assert.Single(priceEn.Sources).Url);
 
         // 2. Direct Availability
@@ -409,9 +409,9 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var cmpVi = await service.AskAsync(new("So sánh Tiny Tactics với Iron Citadel."), default);
         Assert.Contains("Tiny Tactics", cmpVi.Answer);
         Assert.Contains("Iron Citadel", cmpVi.Answer);
-        Assert.Contains($"{expectedTiny:0.00}", cmpVi.Answer);
-        Assert.Contains($"{expectedIron:0.00}", cmpVi.Answer);
-        Assert.Contains($"{expectedDiff:0.00}", cmpVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedTiny, "VND"), cmpVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedIron, "VND"), cmpVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedDiff, "VND"), cmpVi.Answer);
         Assert.DoesNotContain("tốt hơn", cmpVi.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(2, cmpVi.Sources.Count);
         Assert.Contains(cmpVi.Sources, s => s.Url == $"/store/games/{tiny.Id:D}" && s.SourceType == "Game");
@@ -421,7 +421,7 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var cmpEn = await service.AskAsync(new("Compare Tiny Tactics and Iron Citadel."), default);
         Assert.Contains("Tiny Tactics", cmpEn.Answer);
         Assert.Contains("Iron Citadel", cmpEn.Answer);
-        Assert.Contains($"{expectedDiff:0.00}", cmpEn.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedDiff, "VND", isEnglish: true), cmpEn.Answer);
         Assert.DoesNotContain("better", cmpEn.Answer, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(2, cmpEn.Sources.Count);
 
@@ -437,7 +437,7 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var cheaper = await service.AskAsync(new("Game nào rẻ hơn?", twoGameHistory), default);
         Assert.Contains("Tiny Tactics", cheaper.Answer);
         Assert.Contains("Iron Citadel", cheaper.Answer);
-        Assert.Contains($"{expectedDiff:0.00}", cheaper.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedDiff, "VND"), cheaper.Answer);
         Assert.Equal(2, cheaper.Sources.Count);
 
         // 4. Short "Which one is cheaper?" without 2 games in history -> asks user to clarify
@@ -516,9 +516,9 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var respVi = await service.AskAsync(new("So sánh hai game vừa nói.", singleTurnSpoofed), default);
         Assert.Contains("Tiny Tactics", respVi.Answer);
         Assert.Contains("Iron Citadel", respVi.Answer);
-        Assert.Contains($"{expectedTiny:0.00}", respVi.Answer);
-        Assert.Contains($"{expectedIron:0.00}", respVi.Answer);
-        Assert.Contains($"{expectedDiff:0.00}", respVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedTiny, "VND"), respVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedIron, "VND"), respVi.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedDiff, "VND"), respVi.Answer);
         Assert.DoesNotContain("Spoofed Name", respVi.Answer);
         Assert.Equal(2, respVi.Sources.Count);
         Assert.Contains(respVi.Sources, s => s.Url == $"/store/games/{tiny.Id:D}" && s.Title == "Tiny Tactics" && s.SourceType == "Game");
@@ -536,7 +536,7 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var respEn = await service.AskAsync(new("Compare those two games.", twoTurns), default);
         Assert.Contains("Tiny Tactics", respEn.Answer);
         Assert.Contains("Iron Citadel", respEn.Answer);
-        Assert.Contains($"{expectedDiff:0.00}", respEn.Answer);
+        Assert.Contains(AiGameDiscoveryService.FormatMoney(expectedDiff, "VND", isEnglish: true), respEn.Answer);
         Assert.Equal(2, respEn.Sources.Count);
         Assert.Contains(respEn.Sources, s => s.Url == $"/store/games/{tiny.Id:D}" && s.SourceType == "Game");
         Assert.Contains(respEn.Sources, s => s.Url == $"/store/games/{iron.Id:D}" && s.SourceType == "Game");
@@ -781,6 +781,77 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         Assert.Contains("currently unavailable or not published", respConsecArchived.Answer);
         Assert.DoesNotContain("Retired Secret Title", respConsecArchived.Answer);
         Assert.Empty(respConsecArchived.Sources);
+
+        Assert.Equal(0, retrieval.Calls);
+        Assert.Equal(0, completion.Calls);
+    }
+
+    [Fact]
+    public async Task CompareTwoGames_HandlesVietnameseConnectorNoise_PrefixMatching_AndReadableVndFormatting()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var strategy = AddCategory(db, "Strategy", isActive: true);
+        var sciFi = AddCategory(db, "Sci-Fi", isActive: true);
+
+        var tiny = AddGame(db, "Tiny Tactics", GameStatus.Published, 69_000m, 0, [strategy]);
+        var midnight = AddGame(db, "Midnight Signal", GameStatus.Published, 149_000m, 0, [sciFi]);
+        var horizon = AddGame(db, "Horizon Strikers", GameStatus.Published, 0m, 0, [sciFi]);
+        var echoes = AddGame(db, "Echoes of Aether", GameStatus.Published, 120_000m, 0, [strategy]);
+        await db.SaveChangesAsync();
+
+        var (service, retrieval, completion) = CreateSqliteService(db);
+
+        // 1. "so sánh giữa game tiny và game midnight" -> Tiny Tactics & Midnight Signal
+        var shortQuery = await service.AskAsync(new("so sánh giữa game tiny và game midnight"), default);
+        Assert.Contains("Tiny Tactics", shortQuery.Answer);
+        Assert.Contains("Midnight Signal", shortQuery.Answer);
+        Assert.Contains("69.000 ₫", shortQuery.Answer);
+        Assert.Contains("149.000 ₫", shortQuery.Answer);
+        Assert.Contains("80.000 ₫", shortQuery.Answer);
+        Assert.DoesNotContain("69000.00 VND", shortQuery.Answer);
+        Assert.Equal(2, shortQuery.Sources.Count);
+        Assert.Contains(shortQuery.Sources, s => s.Url == $"/store/games/{tiny.Id:D}");
+        Assert.Contains(shortQuery.Sources, s => s.Url == $"/store/games/{midnight.Id:D}");
+
+        // 2. "so sánh giữa game tiny tactics và game midnight signal" -> Tiny Tactics & Midnight Signal
+        var fullQuery = await service.AskAsync(new("so sánh giữa game tiny tactics và game midnight signal"), default);
+        Assert.Contains("Tiny Tactics", fullQuery.Answer);
+        Assert.Contains("Midnight Signal", fullQuery.Answer);
+        Assert.Equal(2, fullQuery.Sources.Count);
+        Assert.Contains(fullQuery.Sources, s => s.Url == $"/store/games/{tiny.Id:D}");
+        Assert.Contains(fullQuery.Sources, s => s.Url == $"/store/games/{midnight.Id:D}");
+
+        // 3. "so sánh game horizon và echoes" -> Horizon Strikers (Miễn phí) & Echoes of Aether
+        var horizonEchoes = await service.AskAsync(new("so sánh game horizon và echoes"), default);
+        Assert.Contains("Horizon Strikers", horizonEchoes.Answer);
+        Assert.Contains("Echoes of Aether", horizonEchoes.Answer);
+        Assert.Contains("Miễn phí", horizonEchoes.Answer);
+        Assert.Contains("120.000 ₫", horizonEchoes.Answer);
+        Assert.Equal(2, horizonEchoes.Sources.Count);
+        Assert.Contains(horizonEchoes.Sources, s => s.Url == $"/store/games/{horizon.Id:D}");
+        Assert.Contains(horizonEchoes.Sources, s => s.Url == $"/store/games/{echoes.Id:D}");
+
+        // 4. ASCII without diacritics & alternative Vietnamese connectors ("hay", "so với")
+        var asciiQuery = await service.AskAsync(new("so sanh giua game tiny va game midnight"), default);
+        Assert.Contains("Tiny Tactics", asciiQuery.Answer);
+        Assert.Contains("Midnight Signal", asciiQuery.Answer);
+        Assert.Equal(2, asciiQuery.Sources.Count);
+
+        var connectorQuery = await service.AskAsync(new("so sánh tiny so với midnight?"), default);
+        Assert.Contains("Tiny Tactics", connectorQuery.Answer);
+        Assert.Contains("Midnight Signal", connectorQuery.Answer);
+        Assert.Equal(2, connectorQuery.Sources.Count);
+
+        // 5. Ambiguous prefix when a second "Tiny ..." published game exists -> asks user to clarify
+        AddGame(db, "Tiny Warriors", GameStatus.Published, 99_000m, 0, [strategy]);
+        await db.SaveChangesAsync();
+
+        var ambiguousPrefix = await service.AskAsync(new("so sánh giữa game tiny và game midnight"), default);
+        Assert.Contains("nhiều tựa game", ambiguousPrefix.Answer);
+        Assert.Contains("Tiny Tactics", ambiguousPrefix.Answer);
+        Assert.Contains("Tiny Warriors", ambiguousPrefix.Answer);
+        Assert.Empty(ambiguousPrefix.Sources);
 
         Assert.Equal(0, retrieval.Calls);
         Assert.Equal(0, completion.Calls);

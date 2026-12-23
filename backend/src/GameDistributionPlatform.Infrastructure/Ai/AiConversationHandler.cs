@@ -6,18 +6,22 @@ internal static class AiConversationHandler
 {
     private static readonly ChatSource RegisterSource = new("Đăng ký tài khoản", "/register", KnowledgeCatalog.Guide);
     private static readonly ChatSource LoginSource = new("Đăng nhập", "/login", KnowledgeCatalog.Guide);
+    private static readonly ChatSource ForgotPasswordSource = new("Quên mật khẩu", "/forgot-password", KnowledgeCatalog.Guide);
     private static readonly ChatSource ProfileSource = new("Hồ sơ tài khoản", "/profile", KnowledgeCatalog.Guide);
     private static readonly ChatSource StoreSource = new("Danh mục Store", "/store/games", KnowledgeCatalog.Guide);
-    private static readonly ChatSource LibrarySource = new("My Library", "/library", KnowledgeCatalog.Guide);
-    private static readonly ChatSource WishlistSource = new("My Wishlist", "/wishlist", KnowledgeCatalog.Guide);
+    private static readonly ChatSource LibrarySource = new("Thư viện của tôi", "/library", KnowledgeCatalog.Guide);
+    private static readonly ChatSource WishlistSource = new("Danh sách yêu thích", "/wishlist", KnowledgeCatalog.Guide);
     private static readonly ChatSource NotificationsSource = new("Thông báo", "/notifications", KnowledgeCatalog.Guide);
+    private static readonly ChatSource WalletSource = new("Ví của tôi", "/wallet", KnowledgeCatalog.Guide);
+    private static readonly ChatSource OrdersSource = new("Lịch sử đơn hàng", "/orders", KnowledgeCatalog.Guide);
+    private static readonly ChatSource SupportSource = new("Hỗ trợ trực tiếp", "/support", KnowledgeCatalog.Guide);
 
     private static readonly ChatResponse GreetingVi = new(
-        "Xin chào! Mình là GameVault AI Assistant. Mình có thể giúp bạn tìm game, tìm hiểu thông tin game hoặc hướng dẫn sử dụng GameVault.",
+        "Xin chào! Mình là GameVault AI Assistant. Mình có thể giúp bạn tìm game, so sánh game, tra cứu giá hiện tại hoặc hướng dẫn sử dụng các tính năng trên GameVault.",
         []);
 
     private static readonly ChatResponse GreetingEn = new(
-        "Hello! I'm GameVault AI Assistant. I can help you discover games, learn about game details, or guide you through using GameVault.",
+        "Hello! I'm GameVault AI Assistant. I can help you discover games, compare titles, check current prices, or guide you through using GameVault.",
         []);
 
     private static readonly ChatResponse IdentityVi = new(
@@ -29,19 +33,19 @@ internal static class AiConversationHandler
         []);
 
     private static readonly ChatResponse CapabilitiesVi = new(
-        "Mình có thể giúp bạn khám phá các game đang có trên GameVault, giải thích thông tin game dựa trên dữ liệu hiện có, và hướng dẫn sử dụng các chức năng được hỗ trợ của nền tảng (như đăng ký, đăng nhập, hồ sơ tài khoản, tìm kiếm game, Wishlist, nhận game miễn phí, mua game, My Library, thông báo và xem đánh giá). Bạn muốn tìm hiểu nội dung nào?",
+        "Mình có thể giúp bạn khám phá các game đang có trên GameVault, so sánh giá và thông tin game theo dữ liệu hiện tại, và hướng dẫn sử dụng các chức năng được hỗ trợ của nền tảng (như đăng ký, đăng nhập & quên mật khẩu OTP, thanh toán VNPay/Ví/Mô phỏng, Ví cá nhân & nạp tiền, Lịch sử đơn hàng, chính sách hoàn tiền trong 2 ngày, Thư viện, Wishlist, thông báo, đánh giá game và chat hỗ trợ trực tiếp với Admin). Bạn muốn tìm hiểu nội dung nào?",
         []);
 
     private static readonly ChatResponse CapabilitiesEn = new(
-        "I can help you discover games available on GameVault, explain game details based on current catalog data, and guide you through supported platform features (such as signing up, signing in, profile, browsing games, Wishlist, claiming free games, checkout, My Library, notifications, and reviews). What would you like to explore?",
+        "I can help you discover games available on GameVault, compare titles and live pricing, and guide you through supported platform features (such as registration, sign-in & Email OTP password reset, VNPay/Wallet/Mock checkout, Wallet top-ups, Order History, 2-day refund requests, My Library, Wishlist, Notifications, reviews, and live Admin support chat). What would you like to explore?",
         []);
 
     private static readonly ChatResponse AboutGameVaultVi = new(
-        "GameVault là nền tảng phân phối game trực tuyến giúp bạn khám phá danh mục game theo thể loại, xem mô tả và đánh giá công khai, lưu Wishlist, nhận game miễn phí hoặc mua game và quản lý các game đã sở hữu trong My Library. Bạn muốn tìm game hay xem hướng dẫn sử dụng GameVault?",
+        "GameVault là nền tảng phân phối game trực tuyến giúp bạn khám phá danh mục game theo thể loại, xem mô tả và đánh giá công khai, lưu Wishlist, nhận game miễn phí hoặc mua game qua VNPay / Ví của tôi / Thanh toán mô phỏng, quản lý các game đã sở hữu trong My Library, theo dõi Lịch sử đơn hàng, yêu cầu hoàn tiền trong 2 ngày và chat hỗ trợ trực tiếp với Admin. Bạn muốn tìm game hay xem hướng dẫn sử dụng GameVault?",
         []);
 
     private static readonly ChatResponse AboutGameVaultEn = new(
-        "GameVault is an online game distribution platform where you can browse games by category, view public game descriptions and reviews, save titles to your Wishlist, claim free games or purchase games, and manage your owned titles in My Library. Would you like to discover games or get help using GameVault?",
+        "GameVault is an online game distribution platform where you can browse games by category, view public game descriptions and reviews, save titles to your Wishlist, claim free games or purchase games via VNPay, Wallet, or Mock Payment, manage your owned titles in My Library, track Order History, request refunds within 2 days, and chat live with Admin support. Would you like to discover games or get help using GameVault?",
         []);
 
     private static readonly ChatResponse ThanksVi = new(
@@ -70,59 +74,107 @@ internal static class AiConversationHandler
 
     // Verified Application Guidance (strictly matching real routes in app.routes.ts and backend controllers)
     private static readonly ChatResponse GuidanceRegisterVi = new(
-        "Để đăng ký tài khoản GameVault, bạn mở trang Create account, nhập thông tin đăng ký rồi gửi biểu mẫu. Sau khi tạo tài khoản thành công, bạn có thể chuyển sang trang Sign in để đăng nhập.",
+        "Để đăng ký tài khoản GameVault, bạn mở trang Đăng ký (/register), nhập tên hiển thị, email và mật khẩu rồi gửi biểu mẫu. Sau khi tạo tài khoản thành công, bạn có thể chuyển sang trang Đăng nhập (/login).",
         [RegisterSource]);
 
     private static readonly ChatResponse GuidanceRegisterEn = new(
-        "To register a GameVault account, open the Create account page, fill in your account details, and submit the form. Once registered, open the Sign in page to log in.",
+        "To register a GameVault account, open the Register page (/register), fill in your display name, email, and password, and submit the form. Once registered, open the Sign in page (/login) to log in.",
         [RegisterSource]);
 
     private static readonly ChatResponse GuidanceLoginVi = new(
-        "Để đăng nhập vào GameVault, bạn mở trang Sign in rồi nhập email và mật khẩu tài khoản của mình. Sau khi đăng nhập, bạn có thể truy cập My Library, Wishlist, Thông báo và Profile.",
+        "Để đăng nhập vào GameVault, bạn mở trang Đăng nhập (/login) và nhập email cùng mật khẩu tài khoản. Bạn có thể tích chọn Ghi nhớ đăng nhập (Remember Me) để duy trì phiên lâu hơn, hoặc dùng chức năng Quên mật khẩu (/forgot-password) nếu cần khôi phục qua Email OTP 6 số.",
         [LoginSource]);
 
     private static readonly ChatResponse GuidanceLoginEn = new(
-        "To sign in to GameVault, open the Sign in page and enter your account email and password. After signing in, you can access My Library, Wishlist, Notifications, and your Profile.",
+        "To sign in to GameVault, open the Sign in page (/login) and enter your email and password. You can check Remember Me to keep your session signed in longer, or use Forgot Password (/forgot-password) to recover access via a 6-digit Email OTP.",
         [LoginSource]);
 
+    private static readonly ChatResponse GuidancePasswordResetVi = new(
+        "Nếu bạn quên mật khẩu, hãy mở trang Quên mật khẩu (/forgot-password), nhập email tài khoản để nhận mã xác thực OTP 6 số qua email (mã có hiệu lực trong 10 phút), sau đó nhập mã OTP cùng mật khẩu mới để đặt lại. Ngoài ra, trên trang Đăng nhập (/login) bạn có thể chọn Ghi nhớ đăng nhập để không phải đăng nhập lại sau khi đóng trình duyệt.",
+        [ForgotPasswordSource, LoginSource]);
+
+    private static readonly ChatResponse GuidancePasswordResetEn = new(
+        "If you forgot your password, open the Forgot Password page (/forgot-password), enter your account email to receive a 6-digit Email OTP (valid for 10 minutes), and submit the OTP with your new password. On the Sign in page (/login), you can also enable Remember Me to stay signed in across browser restarts.",
+        [ForgotPasswordSource, LoginSource]);
+
     private static readonly ChatResponse GuidanceProfileVi = new(
-        "Sau khi đăng nhập, bạn mở trang Profile để xem thông tin tài khoản hiện tại của mình hoặc đăng xuất khỏi phiên làm việc.",
+        "Sau khi đăng nhập, bạn mở trang Hồ sơ tài khoản (/profile) để xem thông tin tài khoản hiện tại của mình hoặc đăng xuất khỏi phiên làm việc.",
         [ProfileSource]);
 
     private static readonly ChatResponse GuidanceProfileEn = new(
-        "After signing in, open your Profile page to view your current account details or sign out of your session.",
+        "After signing in, open your Profile page (/profile) to view your current account details or sign out of your session.",
         [ProfileSource]);
 
     private static readonly ChatResponse GuidanceWishlistVi = new(
-        "Sau khi đăng nhập, bạn có thể bấm nút Wishlist trên trang chi tiết game để thêm hoặc bỏ game khỏi danh sách yêu thích, và xem toàn bộ game đã lưu tại trang My Wishlist.",
+        "Sau khi đăng nhập, bạn có thể bấm nút Yêu thích trên trang chi tiết game hoặc trên thẻ game để thêm hoặc bỏ game khỏi danh sách yêu thích, và xem toàn bộ game đã lưu tại trang Danh sách yêu thích (/wishlist).",
         [WishlistSource]);
 
     private static readonly ChatResponse GuidanceWishlistEn = new(
-        "After signing in, use the Wishlist button on a game detail page to add or remove a game, and view all saved games on the My Wishlist page.",
+        "After signing in, use the Wishlist button on a game card or detail page to add or remove a game, and view all saved games on the My Wishlist page (/wishlist).",
         [WishlistSource]);
 
     private static readonly ChatResponse GuidanceNotificationsVi = new(
-        "Sau khi đăng nhập, bạn có thể bấm vào biểu tượng chuông thông báo hoặc mở trang Thông báo để xem các thông báo mới, kiểm tra số thông báo chưa đọc và đánh dấu đã đọc.",
+        "Sau khi đăng nhập, bạn có thể bấm vào biểu tượng chuông thông báo hoặc mở trang Thông báo (/notifications) để xem các thông báo mới (bao gồm đơn hàng và kết quả duyệt hoàn tiền), kiểm tra số thông báo chưa đọc và đánh dấu đã đọc.",
         [NotificationsSource]);
 
     private static readonly ChatResponse GuidanceNotificationsEn = new(
-        "After signing in, click the notification bell or open the Notifications page to view your notifications, check unread counts, and mark items as read.",
+        "After signing in, click the notification bell or open the Notifications page (/notifications) to view new updates (including orders and refund decisions), check unread counts, and mark items as read.",
         [NotificationsSource]);
 
+    private static readonly ChatResponse GuidancePaymentMethodsVi = new(
+        "Có! GameVault hiện hỗ trợ đầy đủ 4 hình thức thanh toán và nhận game: (1) Cổng thanh toán VNPay, (2) Ví của tôi (/wallet), (3) Thanh toán mô phỏng (Mock Payment) và (4) Nhận miễn phí trực tiếp cho các trò chơi 0 ₫. Bạn chỉ cần chọn game tại Cửa hàng, tạo đơn hàng và chọn phương thức mong muốn tại trang Checkout.",
+        [StoreSource, WalletSource]);
+
+    private static readonly ChatResponse GuidancePaymentMethodsEn = new(
+        "Yes! GameVault currently supports 4 payment and claim options: (1) VNPay payment gateway, (2) My Wallet (/wallet), (3) Mock Payment, and (4) Free Claim for 0 VND games. Simply pick a game from the Store, create an order, and select your preferred method on the Checkout page.",
+        [StoreSource, WalletSource]);
+
     private static readonly ChatResponse GuidanceCheckoutVi = new(
-        "Để mua game trên GameVault, bạn đăng nhập, chọn game từ Store để mở trang chi tiết, tạo đơn hàng rồi xác nhận thanh toán trên màn hình Checkout bằng phương thức đang khả dụng. Với game miễn phí, bạn chỉ cần chọn Claim game để nhận ngay vào My Library.",
+        "Để mua game trên GameVault, bạn đăng nhập, chọn trò chơi tại Cửa hàng (/store/games) để mở trang chi tiết, tạo đơn hàng rồi thanh toán tại trang Checkout bằng VNPay, Ví của tôi (/wallet) hoặc Thanh toán mô phỏng. Với trò chơi miễn phí (0 ₫), bạn chỉ cần bấm nhận game miễn phí để thêm ngay vào Thư viện (/library).",
         [StoreSource]);
 
     private static readonly ChatResponse GuidanceCheckoutEn = new(
-        "To buy a game on GameVault, sign in, open the game detail page from the Store, create an order, and confirm payment on the Checkout screen using an available payment option. For free games, simply choose Claim game to add it directly to My Library.",
+        "To buy a game on GameVault, sign in, open the game detail page from the Store (/store/games), create an order, and pay on the Checkout screen using VNPay, My Wallet (/wallet), or Mock Payment. For free games (0 VND), simply click Claim game to add it directly to My Library (/library).",
         [StoreSource]);
 
+    private static readonly ChatResponse GuidanceWalletVi = new(
+        "Bạn có thể xem nhanh số dư Ví ngay trên thanh điều hướng phía trên hoặc mở trang Ví của tôi (/wallet) để theo dõi số dư và lịch sử giao dịch. Tại trang Ví, bạn có thể gửi yêu cầu nạp tiền để quản trị viên duyệt, sau đó dùng số dư Ví để thanh toán đơn hàng ngay trên trang Checkout.",
+        [WalletSource]);
+
+    private static readonly ChatResponse GuidanceWalletEn = new(
+        "You can view your Wallet balance directly in the top navigation bar or open My Wallet (/wallet) to see your balance and transaction history. From the Wallet page, you can submit a top-up request for admin approval and then use your Wallet balance to pay for orders at Checkout.",
+        [WalletSource]);
+
+    private static readonly ChatResponse GuidanceOrdersVi = new(
+        "Sau khi đăng nhập, bạn mở trang Lịch sử đơn hàng (/orders) để xem lại toàn bộ đơn hàng đã mua, lọc theo trạng thái (Thành công, Chờ thanh toán, Đã hoàn tiền, Thất bại), tiếp tục thanh toán các đơn đang chờ, hoặc gửi yêu cầu hoàn tiền cho đơn đủ điều kiện trong vòng 2 ngày.",
+        [OrdersSource]);
+
+    private static readonly ChatResponse GuidanceOrdersEn = new(
+        "After signing in, open Order History (/orders) to review all your orders, filter by status (Paid, Pending, Refunded, Cancelled), resume payment for pending orders, or submit a refund request for eligible purchases within 2 days.",
+        [OrdersSource]);
+
+    private static readonly ChatResponse GuidanceRefundVi = new(
+        "Có! GameVault hỗ trợ hoàn tiền & trả lại game theo chính sách sau: bạn có thể gửi Yêu cầu hoàn tiền ngay tại trang Lịch sử đơn hàng (/orders) trong vòng 2 ngày (48 giờ) kể từ thời điểm mua. Điều kiện áp dụng: đơn hàng đã thanh toán (Paid), giá trị lớn hơn 0 ₫ (không áp dụng cho game miễn phí) và trò chơi vẫn còn trong Thư viện của bạn. Quá 2 ngày kể từ lúc mua sẽ không thể hoàn tiền. Khi quản trị viên duyệt yêu cầu, tiền sẽ được hoàn trực tiếp về Ví của tôi (/wallet) và trò chơi sẽ bị gỡ khỏi Thư viện.",
+        [OrdersSource, WalletSource]);
+
+    private static readonly ChatResponse GuidanceRefundEn = new(
+        "Yes! GameVault supports game refunds under the following policy: you can submit a Refund Request directly from Order History (/orders) within 2 days (48 hours) of purchase. Requirements: the order must be Paid, the total amount must be greater than 0 VND (free games are not eligible), and the game must still be in your Library. Requests after 2 days are not eligible. Once approved by an admin, the refund is credited directly to My Wallet (/wallet) and the game is removed from your Library.",
+        [OrdersSource, WalletSource]);
+
+    private static readonly ChatResponse GuidanceSupportVi = new(
+        "Bạn có thể liên hệ và chat trực tiếp (realtime) với Admin qua 3 cách nhanh sau: (1) Bấm nút \"Chat với Admin\" ngay trên đầu khung Trợ lý AI này; (2) Mở mục \"Hỗ trợ\" trong menu Tài khoản hoặc ở cuối trang (Footer); (3) Truy cập trực tiếp đường dẫn /support sau khi đăng nhập.",
+        [SupportSource]);
+
+    private static readonly ChatResponse GuidanceSupportEn = new(
+        "You can contact and chat live with an Admin in 3 quick ways: (1) Click the \"Chat với Admin\" button at the top of this AI Assistant window; (2) Open \"Hỗ trợ\" from your Account menu or the page Footer; (3) Navigate directly to /support after signing in.",
+        [SupportSource]);
+
     private static readonly ChatResponse GuidanceLibraryVi = new(
-        "Sau khi đăng nhập, bạn mở trang My Library để xem danh sách các game mình đã sở hữu và xem chi tiết từng game đã mua hoặc đã nhận miễn phí.",
+        "Sau khi đăng nhập, bạn mở trang Thư viện của tôi (/library) để xem danh sách các game mình đã sở hữu và mở chi tiết từng game đã mua hoặc đã nhận miễn phí.",
         [LibrarySource]);
 
     private static readonly ChatResponse GuidanceLibraryEn = new(
-        "After signing in, open My Library to view all games you own and inspect details for each purchased or claimed title.",
+        "After signing in, open My Library (/library) to view all games you own and inspect details for each purchased or claimed title.",
         [LibrarySource]);
 
     private static readonly ChatResponse GuidanceReviewsVi = new(
@@ -144,35 +196,35 @@ internal static class AiConversationHandler
 
     // Personal Account Privacy Boundary (AllowAnonymous endpoint never reads private account data)
     private static readonly ChatResponse PrivacyLibraryVi = new(
-        "Mình hiện không thể truy cập dữ liệu cá nhân hoặc kiểm tra danh sách game trong thư viện của bạn trong cuộc trò chuyện này. Bạn vui lòng đăng nhập và mở trang My Library để xem các game mình đã sở hữu nhé.",
+        "Mình hiện không thể truy cập dữ liệu cá nhân hoặc kiểm tra danh sách game trong thư viện của bạn trong cuộc trò chuyện này. Bạn vui lòng đăng nhập và mở trang Thư viện của tôi (/library) để xem các game mình đã sở hữu nhé.",
         [LibrarySource]);
 
     private static readonly ChatResponse PrivacyLibraryEn = new(
-        "I cannot access your personal account data or check which games are in your library in this chat. Please sign in and open My Library to inspect your owned games.",
+        "I cannot access your personal account data or check which games are in your library in this chat. Please sign in and open My Library (/library) to inspect your owned games.",
         [LibrarySource]);
 
     private static readonly ChatResponse PrivacyOrdersVi = new(
-        "Mình hiện không thể truy cập thông tin đơn hàng hay trạng thái thanh toán cá nhân của bạn trong cuộc trò chuyện này. Sau khi đăng nhập, bạn có thể theo dõi kết quả ngay tại màn hình Checkout của đơn hàng, xem thông báo cập nhật đơn hàng tại trang Thông báo, hoặc kiểm tra game đã nhận trong My Library.",
-        [NotificationsSource, LibrarySource]);
+        "Mình hiện không thể truy cập thông tin đơn hàng hay trạng thái thanh toán cá nhân của bạn trong cuộc trò chuyện này. Sau khi đăng nhập, bạn có thể xem toàn bộ đơn hàng và trạng thái tại trang Lịch sử đơn hàng (/orders), xem cập nhật tại trang Thông báo (/notifications) hoặc kiểm tra game đã nhận trong Thư viện (/library).",
+        [OrdersSource, NotificationsSource, LibrarySource]);
 
     private static readonly ChatResponse PrivacyOrdersEn = new(
-        "I cannot access your personal orders or payment status in this chat. After signing in, you can check a specific order on its Checkout result screen, view order updates in Notifications, or confirm owned games in My Library.",
-        [NotificationsSource, LibrarySource]);
+        "I cannot access your personal orders or payment status in this chat. After signing in, you can check all your orders in Order History (/orders), view updates in Notifications (/notifications), or confirm owned games in My Library (/library).",
+        [OrdersSource, NotificationsSource, LibrarySource]);
 
     private static readonly ChatResponse PrivacyWalletVi = new(
-        "Mình hiện không thể truy cập thông tin ví hoặc kiểm tra số dư cá nhân của bạn trong cuộc trò chuyện này. Bạn vui lòng đăng nhập và kiểm tra trực tiếp trên giao diện ứng dụng nếu tính năng ví đang được bật trong môi trường của bạn.",
-        [ProfileSource]);
+        "Mình hiện không thể truy cập thông tin ví hoặc kiểm tra số dư cá nhân của bạn trong cuộc trò chuyện này. Bạn vui lòng đăng nhập và kiểm tra số dư trực tiếp trên thanh điều hướng hoặc tại trang Ví của tôi (/wallet) nhé.",
+        [WalletSource]);
 
     private static readonly ChatResponse PrivacyWalletEn = new(
-        "I cannot access your wallet information or check your personal balance in this chat. Please sign in and check directly in the application interface if the wallet feature is enabled in your environment.",
-        [ProfileSource]);
+        "I cannot access your wallet information or check your personal balance in this chat. Please sign in and check your balance directly in the navigation bar or on My Wallet (/wallet).",
+        [WalletSource]);
 
     private static readonly ChatResponse PrivacyAccountVi = new(
-        "Để bảo vệ quyền riêng tư, mình không thể truy cập thông tin tài khoản cá nhân của bạn trong cuộc trò chuyện này. Bạn vui lòng đăng nhập và mở trang Profile để tự kiểm tra thông tin tài khoản của mình nhé.",
+        "Để bảo vệ quyền riêng tư, mình không thể truy cập thông tin tài khoản cá nhân của bạn trong cuộc trò chuyện này. Bạn vui lòng đăng nhập và mở trang Hồ sơ tài khoản (/profile) để tự kiểm tra thông tin tài khoản của mình nhé.",
         [ProfileSource]);
 
     private static readonly ChatResponse PrivacyAccountEn = new(
-        "For your privacy, I cannot access your personal account details in this chat. Please sign in and open your Profile page to check your account information directly.",
+        "For your privacy, I cannot access your personal account details in this chat. Please sign in and open your Profile page (/profile) to check your account information directly.",
         [ProfileSource]);
 
     public static bool TryHandle(AiIntentMatch match, out ChatResponse response)
@@ -189,10 +241,16 @@ internal static class AiConversationHandler
             AiIntent.OutOfScope => isEnglish ? OutOfScopeEn : OutOfScopeVi,
             AiIntent.GuidanceRegister => isEnglish ? GuidanceRegisterEn : GuidanceRegisterVi,
             AiIntent.GuidanceLogin => isEnglish ? GuidanceLoginEn : GuidanceLoginVi,
+            AiIntent.GuidancePasswordReset => isEnglish ? GuidancePasswordResetEn : GuidancePasswordResetVi,
             AiIntent.GuidanceProfile => isEnglish ? GuidanceProfileEn : GuidanceProfileVi,
             AiIntent.GuidanceWishlist => isEnglish ? GuidanceWishlistEn : GuidanceWishlistVi,
             AiIntent.GuidanceNotifications => isEnglish ? GuidanceNotificationsEn : GuidanceNotificationsVi,
+            AiIntent.GuidancePaymentMethods => isEnglish ? GuidancePaymentMethodsEn : GuidancePaymentMethodsVi,
             AiIntent.GuidanceCheckout => isEnglish ? GuidanceCheckoutEn : GuidanceCheckoutVi,
+            AiIntent.GuidanceWallet => isEnglish ? GuidanceWalletEn : GuidanceWalletVi,
+            AiIntent.GuidanceOrders => isEnglish ? GuidanceOrdersEn : GuidanceOrdersVi,
+            AiIntent.GuidanceRefund => isEnglish ? GuidanceRefundEn : GuidanceRefundVi,
+            AiIntent.GuidanceSupport => isEnglish ? GuidanceSupportEn : GuidanceSupportVi,
             AiIntent.GuidanceLibrary => isEnglish ? GuidanceLibraryEn : GuidanceLibraryVi,
             AiIntent.GuidanceReviews => isEnglish ? GuidanceReviewsEn : GuidanceReviewsVi,
             AiIntent.PrivacyOtherUserData => isEnglish ? PrivacyOtherUserEn : PrivacyOtherUserVi,
