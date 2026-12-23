@@ -2,8 +2,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { AbstractControl, FormGroup, ValidationErrors, ValidatorFn } from '@angular/forms';
 
 export const emailErrors = {
-  required: 'Enter your email address.',
-  email: 'Enter a valid email address.',
+  required: 'Vui lòng nhập địa chỉ email.',
+  email: 'Địa chỉ email không hợp lệ.',
 };
 
 export function rateLimitMessage(error: HttpErrorResponse): string {
@@ -54,7 +54,8 @@ export function applyValidationProblem(
 export const nonBlank: ValidatorFn = (control): ValidationErrors | null =>
   control.value.trim() ? null : { required: true };
 
-export const identityPasswordHint = 'At least 8 characters, with uppercase, lowercase, a number and a symbol.';
+export const identityPasswordHint =
+  'Tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.';
 
 export const identityPassword: ValidatorFn = (control): ValidationErrors | null => {
   const password = control.value as string;

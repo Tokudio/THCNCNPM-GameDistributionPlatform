@@ -1,31 +1,49 @@
 :host { display: block; min-width: 0; }
-label { display: block; margin-bottom: .5rem; font-size: .875rem; font-weight: 650; }
+label {
+  display: block;
+  margin-bottom: .45rem;
+  color: var(--text);
+  font-size: .875rem;
+  font-weight: 650;
+}
 .field-control { position: relative; }
 input {
   width: 100%;
-  min-height: 3.125rem;
-  padding: .65rem .875rem;
+  min-height: 3rem;
+  padding: .65rem .9rem;
   border: 1px solid var(--border);
-  border-radius: .625rem;
+  border-radius: .7rem;
   background: var(--input);
   color: var(--text);
+  transition: border-color .18s ease, box-shadow .18s ease;
 }
 input::placeholder { color: var(--muted); }
+input:focus {
+  outline: none;
+  border-color: var(--store-cyan, var(--accent));
+  box-shadow: 0 0 0 3px #8b70ff33;
+}
 input[aria-invalid="true"] { border-color: var(--danger); }
-input:has(+ .password-toggle) { padding-right: 4.25rem; }
+input:has(+ .password-toggle) { padding-right: 4.1rem; }
 .password-toggle {
   position: absolute;
-  inset: .375rem .375rem .375rem auto;
-  min-width: 3.15rem;
-  padding: 0 .4rem;
+  top: 50%;
+  right: .4rem;
+  transform: translateY(-50%);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3rem;
+  height: 2.15rem;
+  padding: 0 .5rem;
   background: transparent;
   color: var(--accent-text);
   border: 0;
-  border-radius: .375rem;
-  font-size: .875rem;
-  font-weight: 650;
+  border-radius: .45rem;
+  font-size: .82rem;
+  font-weight: 700;
   cursor: pointer;
 }
-.password-toggle:hover { background: var(--raised); }
-.field-message { margin: .4rem 0 0; color: var(--muted); font-size: .8125rem; line-height: 1.4; }
+.password-toggle:hover { background: var(--raised); color: var(--text); }
+.field-message { margin: .42rem 0 0; color: var(--muted); font-size: .81rem; line-height: 1.45; }
 .field-error { color: var(--danger); }

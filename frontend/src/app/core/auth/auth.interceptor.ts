@@ -12,7 +12,13 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const path = new URL(request.url, 'https://same-origin.invalid').pathname
     .toLowerCase()
     .replace(/\/+$/, '');
-  if (!path.startsWith(`${API_BASE}/`) || path === AUTH_API.login || path === AUTH_API.register) {
+  if (
+    !path.startsWith(`${API_BASE}/`) ||
+    path === AUTH_API.login ||
+    path === AUTH_API.register ||
+    path === AUTH_API.forgotPassword ||
+    path === AUTH_API.resetPassword
+  ) {
     return next(request);
   }
 

@@ -1,7 +1,8 @@
 <section class="auth-panel" aria-labelledby="page-title">
-  <h1 id="page-title">Sign in</h1>
+  <h1 id="page-title">Đăng nhập</h1>
+  <p class="auth-subtitle">Đăng nhập để tiếp tục trải nghiệm kho game trên GameVault.</p>
   @if (registered) {
-    <p class="notice notice-success" role="status">Your account is ready. Sign in to continue.</p>
+    <p class="notice notice-success" role="status">Tài khoản đã sẵn sàng. Hãy đăng nhập để tiếp tục.</p>
   } @else if (auth.sessionNotice()) {
     <p class="notice notice-info" role="status">{{ auth.sessionNotice() }}</p>
   }
@@ -10,14 +11,25 @@
   }
   <form class="auth-form" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="submitting()" novalidate>
     <fieldset [disabled]="submitting()">
-      <app-auth-field fieldId="email" label="Email address" type="email" autocomplete="username"
-        placeholder="you@example.com" [control]="form.controls.email" [error]="emailError" />
-      <app-auth-field fieldId="password" label="Password" type="password" autocomplete="current-password"
-        placeholder="Enter your password" [control]="form.controls.password" [error]="passwordError" />
+      <app-auth-field fieldId="email" label="Địa chỉ email" type="email" autocomplete="username"
+        placeholder="ban@example.com" [control]="form.controls.email" [error]="emailError" />
+      <app-auth-field fieldId="password" label="Mật khẩu" type="password" autocomplete="current-password"
+        placeholder="Nhập mật khẩu của bạn" [control]="form.controls.password" [error]="passwordError" />
+      <div class="auth-options">
+        <label class="remember-check" for="rememberMe">
+          <input id="rememberMe" type="checkbox" formControlName="rememberMe" />
+          <span>Ghi nhớ đăng nhập</span>
+        </label>
+        <a class="forgot-link" routerLink="/forgot-password">Quên mật khẩu?</a>
+      </div>
       <button type="submit" class="button button-primary" [disabled]="form.invalid || submitting()">
-        @if (submitting()) { <span class="spinner" aria-hidden="true"></span> Signing in… }
-        @else { Sign in }
+        @if (submitting()) { <span class="spinner" aria-hidden="true"></span> Đang đăng nhập… }
+        @else { Đăng nhập }
       </button>
     </fieldset>
   </form>
+  <p class="auth-switch">
+    Chưa có tài khoản?
+    <a routerLink="/register" queryParamsHandling="preserve">Đăng ký ngay</a>
+  </p>
 </section>

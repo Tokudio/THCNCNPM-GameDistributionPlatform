@@ -20,9 +20,16 @@ public sealed class JwtService : IJwtService
         _signingKeyBytes = _jwtOptions.GetSigningKeyBytes();
     }
 
-    public AuthResponse GenerateToken(UserInfoResponse user)
+    public AuthResponse GenerateToken(UserInfoResponse user) =>
+        GenerateToken(user, rememberMe: false);
+
+    public AuthResponse GenerateToken(UserInfoResponse user, bool rememberMe)
     {
-        var expiresAtUtc = DateTime.UtcNow.AddMinutes(_jwtOptions.ExpiryMinutes);
+        var rememberDays = _jwtOptions.RememberMeExpiryDays > 0 ? _jwtOptions.RememberMeExpiryDays : 14;
+        var expiryMinutes = rememberMe
+            ? Math.Max(_jwtOptions.ExpiryMinutes, rememberDays * 24 * 60)
+            : _jwtOptions.ExpiryMinutes;
+        var expiresAtUtc = DateTime.UtcNow.AddMinutes(expiryMinutes);
 
         var claims = new List<Claim>
         {

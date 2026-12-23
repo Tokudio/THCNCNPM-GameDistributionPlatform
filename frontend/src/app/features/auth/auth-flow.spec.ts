@@ -25,6 +25,7 @@ describe('Authentication routes and forms', () => {
 
   beforeEach(async () => {
     sessionStorage.clear();
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
@@ -36,8 +37,10 @@ describe('Authentication routes and forms', () => {
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     http.verify();
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   const page = () => harness.routeNativeElement!;
@@ -90,21 +93,21 @@ describe('Authentication routes and forms', () => {
     submit();
     const request = http.expectOne(AUTH_API.register);
     expect(submitButton().disabled).toBe(true);
-    expect(submitButton().textContent).toContain('Creating account');
+    expect(submitButton().textContent).toContain('Đang tạo tài khoản');
     expect(page().querySelector('input#email')?.matches(':disabled')).toBe(true);
     expect(request.request.body).toEqual(registration);
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush(user, { status: 201, statusText: 'Created' });
 
     await waitForUrl('/login?returnUrl=%2Fprofile%3Ffrom%3Dlogin');
-    expect(page().textContent).toContain('Your account is ready');
+    expect(page().textContent).toContain('Tài khoản đã sẵn sàng');
     http.expectNone(AUTH_API.me);
     expect(sessionStorage.length).toBe(0);
 
     enter(login);
     submit();
     const loginRequest = http.expectOne(AUTH_API.login);
-    expect(submitButton().textContent).toContain('Signing in');
+    expect(submitButton().textContent).toContain('Đang đăng nhập');
     expect(page().querySelector('input#password')?.matches(':disabled')).toBe(true);
     loginRequest.flush(credentials());
     http.expectOne(AUTH_API.me).flush(user);
@@ -134,12 +137,12 @@ describe('Authentication routes and forms', () => {
     await harness.navigateByUrl('/register');
     enter({ email: 'invalid', password: 'weak', confirmPassword: 'different', displayName: ' ' });
     expect(submitButton().disabled).toBe(true);
-    expect(page().textContent).toContain('Enter a display name.');
-    expect(page().textContent).toContain('Enter a valid email address.');
-    expect(page().textContent).toContain('At least 8 characters');
-    expect(page().textContent).toContain('Passwords must match.');
+    expect(page().textContent).toContain('Vui lòng nhập tên hiển thị.');
+    expect(page().textContent).toContain('Địa chỉ email không hợp lệ.');
+    expect(page().textContent).toContain('Tối thiểu 8 ký tự');
+    expect(page().textContent).toContain('Mật khẩu xác nhận không khớp.');
     enter({ displayName: 'a'.repeat(101) });
-    expect(page().textContent).toContain('Use 100 characters or fewer.');
+    expect(page().textContent).toContain('Tên hiển thị tối đa 100 ký tự.');
     submit();
     http.expectNone(AUTH_API.register);
   });
@@ -153,13 +156,13 @@ describe('Authentication routes and forms', () => {
       { status: 400, statusText: 'Bad Request' },
     );
     harness.detectChanges();
-    expect(page().querySelector('#displayName-message')?.textContent).toContain('Check your display name');
+    expect(page().querySelector('#displayName-message')?.textContent).toContain('Kiểm tra lại tên hiển thị');
     expect(page().textContent).not.toContain('Private detail');
     enter({ displayName: 'Another Player' });
     submit();
     http.expectOne(AUTH_API.register).flush(null, { status: 409, statusText: 'Conflict' });
     harness.detectChanges();
-    expect(page().querySelector('#email-message')?.textContent).toContain('already uses this email');
+    expect(page().querySelector('#email-message')?.textContent).toContain('đã được sử dụng');
     expect(submitButton().disabled).toBe(true);
   });
 
@@ -174,7 +177,7 @@ describe('Authentication routes and forms', () => {
         { status: 401, statusText: 'Unauthorized' },
       );
       harness.detectChanges();
-      expect(page().querySelector('[role=alert]')?.textContent).toContain('email address or password is incorrect');
+      expect(page().querySelector('[role=alert]')?.textContent).toContain('Địa chỉ email hoặc mật khẩu không chính xác.');
       expect(page().textContent).not.toContain('Internal account information');
       expect(router.url).toBe('/login');
       http.expectNone(AUTH_API.me);
@@ -190,7 +193,7 @@ describe('Authentication routes and forms', () => {
       { status: 400, statusText: 'Bad Request' },
     );
     harness.detectChanges();
-    expect(page().querySelector('#email-message')?.textContent).toContain('Check your email address');
+    expect(page().querySelector('#email-message')?.textContent).toContain('Kiểm tra lại địa chỉ email');
 
     enter({ email: 'updated@example.com' });
     submit();
@@ -199,20 +202,20 @@ describe('Authentication routes and forms', () => {
       { status: 500, statusText: 'Server Error' },
     );
     harness.detectChanges();
-    expect(page().querySelector('[role=alert]')?.textContent).toContain('couldn’t sign you in');
+    expect(page().querySelector('[role=alert]')?.textContent).toContain('Không thể đăng nhập lúc này');
     expect(page().textContent).not.toContain('Database host information');
 
     submit();
     http.expectOne(AUTH_API.login).error(new ProgressEvent('error'));
     harness.detectChanges();
-    expect(page().querySelector('[role=alert]')?.textContent).toContain('couldn’t sign you in');
+    expect(page().querySelector('[role=alert]')?.textContent).toContain('Không thể đăng nhập lúc này');
   });
 
   it('rejects a whitespace-only login password before sending a request', async () => {
     await harness.navigateByUrl('/login');
     enter({ email: login.email, password: '   ' });
     expect(submitButton().disabled).toBe(true);
-    expect(page().querySelector('#password-message')?.textContent).toContain('Enter your password.');
+    expect(page().querySelector('#password-message')?.textContent).toContain('Vui lòng nhập mật khẩu.');
     submit();
     http.expectNone(AUTH_API.login);
   });
@@ -275,10 +278,96 @@ describe('Authentication routes and forms', () => {
     const toggle = page().querySelector<HTMLButtonElement>('[aria-controls=password]')!;
     expect(page().querySelector<HTMLLabelElement>('label[for=password]')?.control).toBe(input);
     expect(input.type).toBe('password');
+    expect(toggle.textContent?.trim()).toBe('Hiện');
     toggle.click();
     harness.detectChanges();
     expect(input.type).toBe('text');
     expect(input.value).toBe(login.password);
-    expect(toggle.getAttribute('aria-label')).toBe('Hide password');
+    expect(toggle.textContent?.trim()).toBe('Ẩn');
+    expect(toggle.getAttribute('aria-label')).toBe('Ẩn mật khẩu');
+  });
+
+  it('renders pure-CSS Vietnamese brand showcase with no bitmap images on login and register', async () => {
+    await harness.navigateByUrl('/login');
+    expect(page().querySelector('img')).toBeNull();
+    expect(page().querySelector('.auth-showcase h2')?.textContent).toContain('Trung tâm quản lý & khám phá trò chơi');
+    expect(page().querySelectorAll('.feature-list li').length).toBe(3);
+    expect(page().querySelector('.store-back')?.getAttribute('href')).toBe('/store');
+    expect(page().querySelector('.store-back')?.textContent).toContain('Quay lại cửa hàng');
+    expect(page().querySelector('.auth-switch a')?.getAttribute('href')).toBe('/register');
+
+    await harness.navigateByUrl('/register');
+    expect(page().querySelector('img')).toBeNull();
+    expect(page().querySelector('.auth-showcase h2')?.textContent).toContain('Khởi tạo tài khoản người chơi');
+    expect(page().querySelector('.auth-switch a')?.getAttribute('href')).toBe('/login');
+  });
+
+  it('supports Remember Me checkbox and Forgot Password link on login page', async () => {
+    await harness.navigateByUrl('/login');
+    expect(page().querySelector('a[href="/forgot-password"]')?.textContent).toContain('Quên mật khẩu?');
+
+    enter(login);
+    const checkbox = page().querySelector<HTMLInputElement>('#rememberMe')!;
+    checkbox.click();
+    harness.detectChanges();
+    submit();
+
+    const loginReq = http.expectOne(AUTH_API.login);
+    expect(loginReq.request.body).toEqual({ ...login, rememberMe: true });
+    loginReq.flush(credentials());
+    http.expectOne(AUTH_API.me).flush(user);
+    await waitForUrl('/profile');
+    expect(localStorage.getItem('gamevault.auth')).not.toBeNull();
+    expect(sessionStorage.getItem('gamevault.auth')).toBeNull();
+  });
+
+  it('completes the 2-step Forgot Password OTP flow with countdown and password validation', async () => {
+    vi.useFakeTimers();
+    await harness.navigateByUrl('/forgot-password');
+    expect(page().querySelector('img')).toBeNull();
+    expect(page().querySelector('.auth-showcase h2')?.textContent).toContain('Khôi phục quyền truy cập tài khoản');
+
+    enter({ forgotEmail: login.email });
+    submit();
+
+    const forgotReq = http.expectOne({ method: 'POST', url: AUTH_API.forgotPassword });
+    expect(forgotReq.request.body).toEqual({ email: login.email });
+    forgotReq.flush({ message: 'Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi.' });
+    harness.detectChanges();
+
+    expect(page().textContent).toContain(login.email);
+    const resendBtn = [...page().querySelectorAll<HTMLButtonElement>('.link-btn')]
+      .find(b => b.textContent?.includes('Gửi lại'))!;
+    expect(resendBtn.disabled).toBe(true);
+    expect(resendBtn.textContent).toContain('60s');
+
+    vi.advanceTimersByTime(60_000);
+    harness.detectChanges();
+    expect(resendBtn.disabled).toBe(false);
+    expect(resendBtn.textContent).toContain('Gửi lại mã');
+
+    // Non-digits stripped from OTP and password strength validated
+    const otpInput = page().querySelector<HTMLInputElement>('#otp')!;
+    otpInput.value = '12ab3456';
+    otpInput.dispatchEvent(new Event('input', { bubbles: true }));
+    enter({ newPassword: 'weak', confirmNewPassword: 'other' });
+    expect(otpInput.value).toBe('123456');
+    expect(submitButton().disabled).toBe(true);
+
+    enter({ newPassword: 'NewStrong!9', confirmNewPassword: 'NewStrong!9' });
+    expect(submitButton().disabled).toBe(false);
+    submit();
+
+    const resetReq = http.expectOne({ method: 'POST', url: AUTH_API.resetPassword });
+    expect(resetReq.request.body).toEqual({
+      email: login.email,
+      otp: '123456',
+      newPassword: 'NewStrong!9',
+    });
+    resetReq.flush({ message: 'Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.' });
+    harness.detectChanges();
+
+    expect(page().textContent).toContain('Đặt lại mật khẩu thành công');
+    expect(page().querySelector('a[href="/login"]')?.textContent).toContain('Quay lại đăng nhập');
   });
 });

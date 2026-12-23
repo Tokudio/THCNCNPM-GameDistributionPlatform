@@ -2,6 +2,8 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Runtime.ExceptionServices;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using GameDistributionPlatform.Application.Auth;
+using GameDistributionPlatform.Application.Email;
 using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Payments;
 using GameDistributionPlatform.Application.Support;
@@ -9,6 +11,7 @@ using GameDistributionPlatform.Application.Wallet;
 using GameDistributionPlatform.Infrastructure.Data;
 using GameDistributionPlatform.Infrastructure.Data.Seeding;
 using GameDistributionPlatform.Infrastructure.Data.Wallets;
+using GameDistributionPlatform.Infrastructure.Email;
 using GameDistributionPlatform.Infrastructure.Identity;
 using GameDistributionPlatform.Infrastructure.Options;
 using GameDistributionPlatform.Infrastructure.Payments;
@@ -125,6 +128,9 @@ builder.Services.AddOptions<JwtOptions>()
 // Register Application & Infrastructure Services
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
+builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
+builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IGameService, GameService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();

@@ -1,8 +1,79 @@
-<div class="auth-layout">
-  <div class="auth-art" aria-hidden="true">
-    <img src="auth-world.jpg" alt="" fetchpriority="high" />
-  </div>
-  <div class="auth-content">
-    <router-outlet />
+<div class="auth-stage" lang="vi">
+  <div class="auth-layout">
+    <section class="auth-showcase" aria-label="Giới thiệu hệ thống GameVault">
+      <div class="showcase-top">
+        <a class="showcase-brand" routerLink="/store">
+          <span class="showcase-mark" aria-hidden="true">G</span>
+          <span class="showcase-name">GAMEVAULT <small>DISTRIBUTION</small></span>
+        </a>
+        <span class="system-badge">Hệ thống phân phối trò chơi số</span>
+      </div>
+
+      <div class="showcase-body">
+        @if (mode() === 'register') {
+          <h2>Khởi tạo tài khoản người chơi</h2>
+          <p class="showcase-desc">
+            Sở hữu thư viện game cá nhân, thanh toán nhanh qua VNPay hoặc Ví và đồng bộ danh sách yêu thích.
+          </p>
+        } @else if (mode() === 'forgot') {
+          <h2>Khôi phục quyền truy cập tài khoản</h2>
+          <p class="showcase-desc">
+            Xác thực qua mã OTP 6 chữ số gửi về email đã đăng ký để thiết lập mật khẩu mới an toàn.
+          </p>
+        } @else {
+          <h2>Trung tâm quản lý &amp; khám phá trò chơi</h2>
+          <p class="showcase-desc">
+            Truy cập thư viện bản quyền, theo dõi đơn hàng, quản lý ví và nhận hỗ trợ trực tiếp trên một nền tảng duy nhất.
+          </p>
+        }
+
+        <ul class="feature-list">
+          <li>
+            <span class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="4" width="18" height="14" rx="2.5"></rect>
+                <path d="M8 20h8M12 18v2"></path>
+              </svg>
+            </span>
+            <div>
+              <strong>Thư viện bản quyền đồng bộ</strong>
+              <span>Lưu trữ và truy cập game đã sở hữu mọi lúc.</span>
+            </div>
+          </li>
+          <li>
+            <span class="feature-icon cyan" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="2.5" y="5.5" width="19" height="13" rx="2.5"></rect>
+                <path d="M2.5 10h19M15.5 14h2.5"></path>
+              </svg>
+            </span>
+            <div>
+              <strong>Thanh toán VNPay &amp; Ví cá nhân</strong>
+              <span>Giao dịch an toàn, minh bạch lịch sử đơn hàng.</span>
+            </div>
+          </li>
+          <li>
+            <span class="feature-icon green" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 11.5a8.5 8.5 0 0 1-12.5 7.5L3 20.5l1.5-5A8.5 8.5 0 1 1 21 11.5Z"></path>
+              </svg>
+            </span>
+            <div>
+              <strong>Trợ lý AI &amp; Hỗ trợ trực tiếp</strong>
+              <span>Tư vấn game nhanh và kết nối quản trị viên tức thì.</span>
+            </div>
+          </li>
+        </ul>
+      </div>
+
+      <footer class="showcase-footer">
+        <a class="store-back" routerLink="/store">← Quay lại cửa hàng</a>
+        <span class="platform-note">GameVault · Bảo mật JWT</span>
+      </footer>
+    </section>
+
+    <div class="auth-content">
+      <router-outlet />
+    </div>
   </div>
 </div>

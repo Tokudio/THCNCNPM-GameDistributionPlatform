@@ -152,7 +152,9 @@ public sealed class AuthService : IAuthService
             Roles = roles.ToList()
         };
 
-        return _jwtService.GenerateToken(userInfo);
+        return request.RememberMe
+            ? _jwtService.GenerateToken(userInfo, rememberMe: true)
+            : _jwtService.GenerateToken(userInfo);
     }
 
     public async Task<UserInfoResponse?> GetCurrentUserAsync(

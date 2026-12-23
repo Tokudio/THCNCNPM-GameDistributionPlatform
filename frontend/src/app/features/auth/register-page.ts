@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { finalize } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { AuthField } from './auth-field';
@@ -12,7 +12,7 @@ import {
 } from './auth-form';
 
 @Component({
-  imports: [ReactiveFormsModule, AuthField],
+  imports: [ReactiveFormsModule, RouterLink, AuthField],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './register-page.html',
 })
@@ -34,8 +34,8 @@ export class RegisterPage {
 
   protected get displayNameError(): string | null {
     return fieldError(this.form.controls.displayName, {
-      required: 'Enter a display name.',
-      maxlength: 'Use 100 characters or fewer.',
+      required: 'Vui lòng nhập tên hiển thị.',
+      maxlength: 'Tên hiển thị tối đa 100 ký tự.',
     });
   }
 
@@ -45,15 +45,15 @@ export class RegisterPage {
 
   protected get passwordError(): string | null {
     return fieldError(this.form.controls.password, {
-      required: 'Enter a password.',
+      required: 'Vui lòng nhập mật khẩu.',
       identityPassword: identityPasswordHint,
     });
   }
 
   protected get confirmationError(): string | null {
     const control = this.form.controls.confirmPassword;
-    return fieldError(control, { required: 'Confirm your password.' }) ??
-      (control.touched && this.form.hasError('passwordMismatch') ? 'Passwords must match.' : null);
+    return fieldError(control, { required: 'Vui lòng xác nhận mật khẩu.' }) ??
+      (control.touched && this.form.hasError('passwordMismatch') ? 'Mật khẩu xác nhận không khớp.' : null);
   }
 
   protected submit(): void {
@@ -76,18 +76,18 @@ export class RegisterPage {
         if (error instanceof HttpErrorResponse && error.status === 429) {
           this.feedback.set(rateLimitMessage(error));
         } else if (error instanceof HttpErrorResponse && error.status === 409) {
-          this.form.controls.email.setErrors({ server: 'An account already uses this email address.' });
-          this.feedback.set('Use a different email address or sign in to your account.');
+          this.form.controls.email.setErrors({ server: 'Email này đã được sử dụng cho một tài khoản khác.' });
+          this.feedback.set('Vui lòng dùng địa chỉ email khác hoặc đăng nhập.');
         } else if (error instanceof HttpErrorResponse && error.status === 400) {
           applyValidationProblem(this.form, error, {
-            displayName: 'Check your display name.',
-            email: 'Check your email address.',
+            displayName: 'Kiểm tra lại tên hiển thị.',
+            email: 'Kiểm tra lại địa chỉ email.',
             password: identityPasswordHint,
-            confirmPassword: 'Check that your passwords match.',
+            confirmPassword: 'Kiểm tra lại mật khẩu xác nhận.',
           });
-          this.feedback.set('Check the fields and try again.');
+          this.feedback.set('Vui lòng kiểm tra lại thông tin và thử lại.');
         } else {
-          this.feedback.set('We couldn’t create your account. Please try again.');
+          this.feedback.set('Không thể tạo tài khoản lúc này. Vui lòng thử lại.');
         }
       },
     });

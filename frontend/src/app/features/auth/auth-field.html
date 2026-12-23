@@ -14,10 +14,10 @@
     <button
       type="button"
       class="password-toggle"
-      [attr.aria-label]="(visible() ? 'Hide ' : 'Show ') + label().toLowerCase()"
+      [attr.aria-label]="(visible() ? 'Ẩn ' : 'Hiện ') + label().toLowerCase()"
       [attr.aria-controls]="fieldId()"
       (click)="visible.set(!visible())"
-    >{{ visible() ? 'Hide' : 'Show' }}</button>
+    >{{ visible() ? 'Ẩn' : 'Hiện' }}</button>
   }
 </div>
 @if (error() || hint()) {

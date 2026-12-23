@@ -5,7 +5,7 @@ import {
   catchError, defer, finalize, firstValueFrom, map, Observable, switchMap, tap, throwError, timeout,
 } from 'rxjs';
 import { AUTH_API, REQUIRES_AUTH } from './auth-api';
-import { AuthResponse, LoginRequest, RegisterRequest, UserInfoResponse } from './auth.models';
+import { AuthResponse, LoginRequest, PasswordResetMessageResponse, RegisterRequest, ResetPasswordRequest, UserInfoResponse } from './auth.models';
 
 interface Session {
   credentials: AuthResponse;
@@ -68,9 +68,18 @@ export class AuthService {
     return this.http.post<UserInfoResponse>(AUTH_API.register, request).pipe(timeout(REQUEST_TIMEOUT));
   }
 
+  forgotPassword(email: string): Observable<PasswordResetMessageResponse> {
+    return this.http.post<PasswordResetMessageResponse>(AUTH_API.forgotPassword, { email }).pipe(timeout(REQUEST_TIMEOUT));
+  }
+
+  resetPassword(request: ResetPasswordRequest): Observable<PasswordResetMessageResponse> {
+    return this.http.post<PasswordResetMessageResponse>(AUTH_API.resetPassword, request).pipe(timeout(REQUEST_TIMEOUT));
+  }
+
   login(request: LoginRequest): Observable<UserInfoResponse> {
     return defer(() => {
       const revision = ++this.revision;
+      const rememberMe = request.rememberMe === true;
       return this.http.post<AuthResponse>(AUTH_API.login, request).pipe(
         timeout(REQUEST_TIMEOUT),
         switchMap(response => {
@@ -82,7 +91,7 @@ export class AuthService {
           this.writeStorage(null);
           this.startSession(session);
           return this.getCurrentUser().pipe(
-            tap(() => this.writeStorage(session.credentials)),
+            tap(() => this.writeStorage(session.credentials, rememberMe)),
             catchError(() => throwError(() => new Error(VERIFICATION_FAILED))),
             finalize(() => {
               if (this.session() === session && !this.user()) {
@@ -194,20 +203,35 @@ export class AuthService {
 
   private readStoredSession(): Session | null {
     try {
-      const value = this.document.defaultView?.sessionStorage.getItem(SESSION_KEY);
-      return value ? this.parseSession(JSON.parse(value)) : null;
+      const view = this.document.defaultView;
+      const sessionValue = view?.sessionStorage.getItem(SESSION_KEY);
+      if (sessionValue) {
+        return this.parseSession(JSON.parse(sessionValue));
+      }
+      const persistentValue = view?.localStorage.getItem(SESSION_KEY);
+      return persistentValue ? this.parseSession(JSON.parse(persistentValue)) : null;
     } catch {
       return null;
     }
   }
 
-  private writeStorage(credentials: AuthResponse | null): void {
+  private writeStorage(credentials: AuthResponse | null, rememberMe = false): void {
     try {
-      const storage = this.document.defaultView?.sessionStorage;
+      const view = this.document.defaultView;
+      const sessionStore = view?.sessionStorage;
+      const localStore = view?.localStorage;
       if (credentials) {
-        storage?.setItem(SESSION_KEY, JSON.stringify(credentials));
+        const serialized = JSON.stringify(credentials);
+        if (rememberMe) {
+          localStore?.setItem(SESSION_KEY, serialized);
+          sessionStore?.removeItem(SESSION_KEY);
+        } else {
+          sessionStore?.setItem(SESSION_KEY, serialized);
+          localStore?.removeItem(SESSION_KEY);
+        }
       } else {
-        storage?.removeItem(SESSION_KEY);
+        sessionStore?.removeItem(SESSION_KEY);
+        localStore?.removeItem(SESSION_KEY);
       }
     } catch {
       // The in-memory session still works when browser storage is unavailable.

@@ -22,6 +22,7 @@ describe('AuthService and authInterceptor', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.clear();
     TestBed.configureTestingModule({
       providers: [provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting()],
     });
@@ -33,6 +34,7 @@ describe('AuthService and authInterceptor', () => {
     http.verify();
     vi.useRealTimers();
     sessionStorage.clear();
+    localStorage.clear();
   });
 
   async function authenticate(expiresIn?: number, accessToken = token): Promise<void> {
@@ -57,6 +59,29 @@ describe('AuthService and authInterceptor', () => {
     const saved = JSON.parse(sessionStorage.getItem(storageKey)!);
     expect(Object.keys(saved).sort()).toEqual(['accessToken', 'expiresAt', 'tokenType']);
     expect(localStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it('persists to localStorage when rememberMe is true, restores on initialize, and clears both storages on logout', async () => {
+    const result = firstValueFrom(auth.login({ ...login, rememberMe: true }));
+    const signIn = http.expectOne({ method: 'POST', url: AUTH_API.login });
+    expect(signIn.request.body).toEqual({ ...login, rememberMe: true });
+    signIn.flush(credentials(14 * 24 * 60 * 60 * 1000));
+    http.expectOne({ method: 'GET', url: AUTH_API.me }).flush(user);
+    await result;
+
+    expect(localStorage.getItem(storageKey)).not.toBeNull();
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+
+    auth.logout();
+    expect(localStorage.getItem(storageKey)).toBeNull();
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
+
+    // Restoring from localStorage on app startup
+    localStorage.setItem(storageKey, JSON.stringify(credentials()));
+    const init = auth.initialize();
+    http.expectOne(AUTH_API.me).flush(user);
+    await init;
+    expect(auth.isAuthenticated()).toBe(true);
   });
 
   it('keeps the user signed in after a refresh only after validating /me', async () => {

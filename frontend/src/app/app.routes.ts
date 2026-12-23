@@ -55,15 +55,21 @@ data: { store: true, lang: 'vi' },
     children: [
       {
         path: 'login',
-        title: 'Sign in | GameVault',
+        title: 'Đăng nhập | GameVault',
         canActivate: [guestGuard],
         loadComponent: () => import('./features/auth/login-page').then(m => m.LoginPage),
       },
       {
         path: 'register',
-        title: 'Create your account | GameVault',
+        title: 'Tạo tài khoản | GameVault',
         canActivate: [guestGuard],
         loadComponent: () => import('./features/auth/register-page').then(m => m.RegisterPage),
+      },
+      {
+        path: 'forgot-password',
+        title: 'Quên mật khẩu | GameVault',
+        canActivate: [guestGuard],
+        loadComponent: () => import('./features/auth/forgot-password-page').then(m => m.ForgotPasswordPage),
       },
     ],
   },

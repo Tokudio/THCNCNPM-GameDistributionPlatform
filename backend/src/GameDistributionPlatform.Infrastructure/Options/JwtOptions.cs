@@ -8,6 +8,7 @@ public sealed class JwtOptions
     public string Audience { get; set; } = string.Empty;
     public string SigningKey { get; set; } = string.Empty;
     public int ExpiryMinutes { get; set; } = 60;
+    public int RememberMeExpiryDays { get; set; } = 14;
 
     /// <summary>
     /// Kiểm tra tính hợp lệ của toàn bộ cấu hình JWT (Issuer, Audience, ExpiryMinutes, SigningKey).
