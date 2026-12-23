@@ -130,11 +130,80 @@ public sealed class WalletCheckoutTests
         await host.WithDb(async db =>
         {
             db.Payments.Add(new Payment { OrderId = entry.OrderId, Amount = OrderTotal, Method = PaymentMethod.VnPay,
-                Status = PaymentStatus.Pending, IdempotencyKey = "preexisting" });
+                Status = PaymentStatus.Succeeded, IdempotencyKey = "preexisting" });
             await db.SaveChangesAsync();
         });
         await Problem(await Pay(client, entry.OrderId), HttpStatusCode.Conflict, "wallet_order_ineligible");
         await AssertAmounts(host, StartingBalance, OrderStatus.Pending, ownership: 1, payments: 1);
+    }
+
+    [Fact]
+    public async Task PendingOrderWithUnfinishedVnPayAttempt_CanSwitchToMockOrWalletSafely_AndBlocksPaidOrRefunded()
+    {
+        using var host = new WalletTestHost();
+        var mockEntry = await Seed(host);
+        using var mockClient = host.For(mockEntry.UserId);
+        await host.WithDb(async db =>
+        {
+            db.Payments.Add(new Payment
+            {
+                OrderId = mockEntry.OrderId,
+                Amount = OrderTotal,
+                Currency = "VND",
+                Method = PaymentMethod.VnPay,
+                Status = PaymentStatus.Pending,
+                AttemptNumber = 1,
+                IdempotencyKey = "vnpay:unfinished-1",
+            });
+            await db.SaveChangesAsync();
+        });
+
+        using var switchedMock = await Mock(mockClient, mockEntry.OrderId, MockPaymentOutcome.Success);
+        Assert.Equal(HttpStatusCode.OK, switchedMock.StatusCode);
+
+        // Second payment attempt via Wallet on already-Paid order must be blocked.
+        await Problem(await Pay(mockClient, mockEntry.OrderId), HttpStatusCode.Conflict, "wallet_order_paid");
+
+        // Second order: unfinished VNPay attempt -> switch to Wallet succeeds cleanly & marks old Pending attempt Failed.
+        var walletEntry = await Seed(host);
+        using var walletClient = host.For(walletEntry.UserId);
+        await host.WithDb(async db =>
+        {
+            db.Payments.Add(new Payment
+            {
+                OrderId = walletEntry.OrderId,
+                Amount = OrderTotal,
+                Currency = "VND",
+                Method = PaymentMethod.VnPay,
+                Status = PaymentStatus.Pending,
+                AttemptNumber = 1,
+                IdempotencyKey = "vnpay:unfinished-2",
+            });
+            await db.SaveChangesAsync();
+        });
+
+        using var switchedWallet = await Pay(walletClient, walletEntry.OrderId);
+        Assert.Equal(HttpStatusCode.OK, switchedWallet.StatusCode);
+        await host.WithDb(async db =>
+        {
+            var payments = await db.Payments.Where(p => p.OrderId == walletEntry.OrderId).OrderBy(p => p.AttemptNumber).ToListAsync();
+            Assert.Equal(2, payments.Count);
+            Assert.Equal(PaymentStatus.Failed, payments[0].Status);
+            Assert.Equal(PaymentMethod.Wallet, payments[1].Method);
+            Assert.Equal(PaymentStatus.Succeeded, payments[1].Status);
+            Assert.Equal(2, payments[1].AttemptNumber);
+        });
+
+        // Refunded order must never accept another Mock or Wallet payment.
+        await host.WithDb(async db =>
+        {
+            var order = await db.Orders.SingleAsync(o => o.Id == walletEntry.OrderId);
+            order.Status = OrderStatus.Refunded;
+            await db.SaveChangesAsync();
+        });
+        using var mockOnRefunded = await Mock(walletClient, walletEntry.OrderId, MockPaymentOutcome.Success);
+        Assert.Equal(HttpStatusCode.Conflict, mockOnRefunded.StatusCode);
+        await Problem(await Pay(walletClient, walletEntry.OrderId), HttpStatusCode.Conflict, "wallet_order_refunded");
     }
 
     [Fact]

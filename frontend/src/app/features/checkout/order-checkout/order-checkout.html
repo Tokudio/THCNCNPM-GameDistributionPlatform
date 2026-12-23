@@ -1,36 +1,31 @@
 @let state = checkout.state();
 @let walletSelected = state.kind === 'ready' && useWallet(state.order.id);
 @let vnpaySelected = state.kind === 'ready' && useVnPay(state.order.id);
-<header class="heading">
-  <nav class="crumb" [attr.aria-label]="walletSelected || vnpaySelected ? 'Điều hướng' : 'Breadcrumb'">
-    <a routerLink="/store/games">{{ walletSelected || vnpaySelected ? 'Cửa hàng' : 'Store' }}</a> /
-    <span aria-current="page">{{ walletSelected || vnpaySelected ? 'Thanh toán' : 'Checkout' }}</span>
+<header class="heading" lang="vi">
+  <nav class="crumb" aria-label="Điều hướng">
+    <a routerLink="/store/games">Cửa hàng</a> /
+    <span aria-current="page">Thanh toán</span>
   </nav>
-  <h1>{{ walletSelected || vnpaySelected ? 'Xác nhận thanh toán' : confirm() ? 'Confirm payment' : 'Review your order' }}</h1>
+  <h1>{{ confirm() ? 'Xác nhận thanh toán' : 'Kiểm tra đơn hàng' }}</h1>
 </header>
 
 @if (state.kind === 'loading') {
-  <p class="state" role="status">Loading your order…</p>
+  <p class="state" role="status">Đang tải thông tin đơn hàng…</p>
 } @else if (state.kind === 'error') {
-  <section class="state"><p role="alert">{{ state.message }}</p>
+  <section class="state">
+    <p role="alert">{{ state.message }}</p>
     <div class="actions">
-      <button class="button button-secondary" type="button" (click)="checkout.retry()">Reload order</button>
-      <a class="button button-secondary" routerLink="/store/games">Back to Store</a>
+      <button class="button button-secondary" type="button" (click)="checkout.retry()">Tải lại đơn hàng</button>
+      <a class="button button-secondary" routerLink="/store/games">Quay lại cửa hàng</a>
     </div>
   </section>
 } @else {
   @let order = state.order;
-  <div class="checkout-grid">
+  <div class="checkout-grid" lang="vi">
     <section class="panel payment-details" aria-labelledby="payment-title">
-      <h2 id="payment-title">{{ walletSelected || vnpaySelected ? 'Thông tin thanh toán' : 'Payment details' }}</h2>
-      <p class="order-code">{{ walletSelected || vnpaySelected ? 'Đơn hàng' : 'Order' }} {{ order.orderCode }} ·
-        @if (walletSelected || vnpaySelected) {
-          {{ walletPayment.state()?.phase === 'verified' || order.status === status.Paid ? 'Đã thanh toán' :
-            order.status === status.Cancelled ? 'Đã hủy' : 'Chờ thanh toán' }}
-        } @else {
-          {{ order.status === status.Pending ? 'Pending' : order.status === status.Paid ? 'Paid' : 'Cancelled' }}
-        }
-      </p>
+      <h2 id="payment-title">Thông tin thanh toán</h2>
+      <p class="order-code">Đơn hàng {{ order.orderCode }} · {{ orderStatusLabel(order.status) }}</p>
+
       @if (confirm() && (order.status === status.Pending || walletSelected)) {
         <div class="payment-methods" role="group" aria-label="Phương thức thanh toán">
           <button class="button button-secondary" type="button" [attr.aria-pressed]="!walletSelected && !vnpaySelected"
@@ -41,18 +36,21 @@
             [disabled]="processing() || statusCheckRequired(order.id)" (click)="selectWallet(order.id)">Ví của tôi</button>
         </div>
       }
+
       @if (walletSelected) {
         <app-wallet-payment [order]="order" />
       } @else if (vnpaySelected) {
         <p class="label">Phương thức thanh toán</p>
         <div class="method">
           <span class="method-mark" aria-hidden="true"></span>
-          <div><strong>Cổng thanh toán VNPay</strong>
-          <p>Bạn sẽ được chuyển sang cổng thanh toán VNPay Sandbox để hoàn tất giao dịch.</p></div>
+          <div>
+            <strong>Cổng thanh toán VNPay</strong>
+            <p>Bạn sẽ được chuyển sang cổng thanh toán VNPay Sandbox để hoàn tất giao dịch.</p>
+          </div>
         </div>
         @if (failure(); as error) {
           @if (error.id === order.id) {
-            <p role="alert">{{ error.message }}</p>
+            <p class="error-box" role="alert">{{ error.message }}</p>
           }
         }
         <div class="payment-actions" [attr.aria-busy]="processing()">
@@ -68,58 +66,98 @@
           <a class="back-link" [routerLink]="['/store/games', item.gameId]">Quay lại trò chơi</a>
         }
       } @else {
-      <p class="label">Payment method</p>
-      <div class="method">
-        <span class="method-mark" aria-hidden="true"></span>
-        <div><strong>{{ order.paymentMethod === method.Wallet ? 'Ví (mô phỏng)' :
-          order.paymentMethod === method.VnPay ? 'VNPay' :
-          order.paymentStatus === null && order.status === status.Paid ? 'Free claim' : 'Mock Payment' }}</strong>
-        <p>{{ order.paymentMethod === method.VnPay ? 'Thanh toán qua cổng VNPay.' : 'This is a simulated payment. No real money is charged.' }}</p></div>
-      </div>
-      @if (order.status !== status.Pending) {
-        <p class="notice-box">This order has been finalized.</p>
-        <a class="button button-primary primary-action" [routerLink]="['/checkout', order.id, 'result']">View result</a>
-      } @else if (!order.mockPaymentAvailable) {
-        <p class="notice-box" role="alert">Mock payment is unavailable in this environment.</p>
-      } @else if (confirm()) {
-        <p class="notice-box">Review the total before confirming the simulated payment.</p>
-        @if (failure(); as error) {
-          @if (error.id === order.id) {
-            <p role="alert">{{ error.message }} <a [routerLink]="['/checkout', order.id, 'result']">Check order status</a></p>
+        @if (order.status !== status.Pending) {
+          <p class="label">Phương thức thanh toán</p>
+          <div class="method">
+            <span class="method-mark" aria-hidden="true"></span>
+            <div>
+              <strong>{{ finalizedMethodLabel(order.paymentMethod, order.paymentStatus === null && order.status === status.Paid) }}</strong>
+              <p>Đơn hàng này đã được hoàn tất xử lý.</p>
+            </div>
+          </div>
+          <p class="notice-box">Đơn hàng đã ở trạng thái cuối cùng ({{ orderStatusLabel(order.status) }}).</p>
+          <a class="button button-primary primary-action" [routerLink]="['/checkout', order.id, 'result']">Xem kết quả đơn hàng</a>
+        } @else if (confirm()) {
+          <p class="label">Phương thức thanh toán</p>
+          <div class="method">
+            <span class="method-mark" aria-hidden="true"></span>
+            <div>
+              <strong>Thanh toán mô phỏng</strong>
+              <p>Đây là giao dịch thanh toán mô phỏng dùng để kiểm thử, không trừ tiền thật.</p>
+            </div>
+          </div>
+          @if (!order.mockPaymentAvailable) {
+            <p class="notice-box" role="alert">Thanh toán mô phỏng hiện không khả dụng trong môi trường này.</p>
+          } @else {
+            <p class="notice-box">Kiểm tra lại tổng tiền trước khi xác nhận thanh toán mô phỏng.</p>
+            @if (failure(); as error) {
+              @if (error.id === order.id) {
+                <p class="error-box" role="alert">{{ error.message }} <a [routerLink]="['/checkout', order.id, 'result']">Kiểm tra trạng thái đơn hàng</a></p>
+              }
+            }
+            <div class="payment-actions" [attr.aria-busy]="processing()">
+              <button class="button button-primary primary-action" type="button" [disabled]="processing() || statusCheckRequired(order.id)" (click)="pay(order.id, outcome.Success)">
+                {{ processing() ? 'Đang xử lý…' : 'Xác nhận thanh toán' }}
+              </button>
+              @if (processing()) { <p role="status">Đang xử lý thanh toán mô phỏng…</p> }
+              <button class="button button-secondary" type="button" [disabled]="processing() || statusCheckRequired(order.id)" (click)="pay(order.id, outcome.Failure)">Giả lập thất bại</button>
+              @if (!processing()) {
+                <a class="button button-secondary" [routerLink]="['/checkout', order.id]">Quay lại đơn hàng</a>
+              }
+            </div>
           }
+        } @else {
+          <p class="label">Phương thức thanh toán khả dụng</p>
+          <ul class="method-overview" aria-label="Các phương thức thanh toán được hỗ trợ">
+            <li class="method-item">
+              <span class="method-mark" aria-hidden="true"></span>
+              <div>
+                <strong>Cổng thanh toán VNPay</strong>
+                <p>Thanh toán trực tuyến an toàn qua cổng VNPay Sandbox.</p>
+              </div>
+            </li>
+            <li class="method-item">
+              <span class="method-mark" aria-hidden="true"></span>
+              <div>
+                <strong>Ví của tôi</strong>
+                <p>Sử dụng số dư Ví GameVault để thanh toán nhanh chóng.</p>
+              </div>
+            </li>
+            @if (order.mockPaymentAvailable) {
+              <li class="method-item">
+                <span class="method-mark" aria-hidden="true"></span>
+                <div>
+                  <strong>Thanh toán mô phỏng</strong>
+                  <p>Thanh toán mô phỏng không trừ tiền thật trong môi trường phát triển.</p>
+                </div>
+              </li>
+            }
+          </ul>
+          <p class="notice-box">Kiểm tra lại thông tin trò chơi và số tiền thanh toán trước khi chuyển sang bước chọn phương thức.</p>
+          <a class="button button-primary primary-action" [routerLink]="['/checkout', order.id, 'payment']">Tiếp tục thanh toán</a>
         }
-        <div class="payment-actions" [attr.aria-busy]="processing()">
-          <button class="button button-primary primary-action" type="button" [disabled]="processing() || statusCheckRequired(order.id)" (click)="pay(order.id, outcome.Success)">
-            {{ processing() ? 'Processing…' : 'Confirm payment' }}
-          </button>
-          @if (processing()) { <p role="status">Processing simulated payment…</p> }
-          <button class="button button-secondary" type="button" [disabled]="processing() || statusCheckRequired(order.id)" (click)="pay(order.id, outcome.Failure)">Simulate failure</button>
-          @if (!processing()) {
-            <a class="button button-secondary" [routerLink]="['/checkout', order.id]">Back to order</a>
-          }
-        </div>
-      } @else {
-        <p class="notice-box">Review the final amount before completing checkout.</p>
-        <a class="button button-primary primary-action" [routerLink]="['/checkout', order.id, 'payment']">Continue to payment</a>
-      }
-      @if (!processing() && order.items[0]; as item) {
-        <a class="back-link" [routerLink]="['/store/games', item.gameId]">Back to game</a>
-      }
+
+        @if (!processing() && order.items[0]; as item) {
+          <a class="back-link" [routerLink]="['/store/games', item.gameId]">Quay lại trò chơi</a>
+        }
       }
     </section>
+
     <aside class="panel" aria-labelledby="summary-title">
-      <h2 id="summary-title">{{ walletSelected || vnpaySelected ? 'Tóm tắt đơn hàng' : 'Order summary' }}</h2>
+      <h2 id="summary-title">Tóm tắt đơn hàng</h2>
       @for (item of order.items; track item.gameId) {
         <div class="game">
-          <app-game-artwork [source]="item.coverImageUrl" [alt]="'Cover art for ' + item.gameTitle" />
-          <div><strong>{{ item.gameTitle }}</strong>
-          @if (item.categories.length) { <p>{{ item.categories.join(' · ') }}</p> }</div>
+          <app-game-artwork [source]="item.coverImageUrl" [alt]="'Ảnh bìa ' + item.gameTitle" />
+          <div>
+            <strong>{{ item.gameTitle }}</strong>
+            @if (item.categories.length) { <p>{{ item.categories.join(' · ') }}</p> }
+          </div>
         </div>
       }
       <dl class="prices">
-        <div><dt>{{ walletSelected || vnpaySelected ? 'Giá gốc' : 'Original price' }}</dt><dd>{{ money(order.originalAmount, order.currency) }}</dd></div>
-        <div><dt>{{ walletSelected || vnpaySelected ? 'Giảm giá' : 'Discount' }}</dt><dd class="discount">{{ minorUnits(order.discountAmount) ? '−' : '' }}{{ money(order.discountAmount, order.currency) }}</dd></div>
-        <div class="total"><dt>{{ walletSelected || vnpaySelected ? 'Tổng tiền' : 'Total' }} <span>({{ order.currency }})</span></dt><dd>{{ money(order.totalAmount, order.currency) }}</dd></div>
+        <div><dt>Giá gốc</dt><dd>{{ money(order.originalAmount, order.currency) }}</dd></div>
+        <div><dt>Giảm giá</dt><dd class="discount">{{ minorUnits(order.discountAmount) ? '−' : '' }}{{ money(order.discountAmount, order.currency) }}</dd></div>
+        <div class="total"><dt>Tổng cộng <span>({{ order.currency }})</span></dt><dd>{{ money(order.totalAmount, order.currency) }}</dd></div>
       </dl>
     </aside>
   </div>

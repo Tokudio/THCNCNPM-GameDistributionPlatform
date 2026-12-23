@@ -115,11 +115,14 @@ describe('Phase 7 checkout', () => {
     const order = await vi.waitFor(() => http.expectOne({ method: 'GET', url: orderUrl }));
     order.flush(pending);
     render();
-    expect(view().textContent).toContain('Review your order');
+    expect(view().textContent).toContain('Kiểm tra đơn hàng');
     expect(view().textContent).toContain('459.000 ₫');
     expect(view().textContent).toContain('91.800 ₫');
     expect(view().textContent).toContain('367.200 ₫');
     expect(view().textContent).not.toContain('400.000 ₫');
+    expect(view().textContent).toContain('Cổng thanh toán VNPay');
+    expect(view().textContent).toContain('Ví của tôi');
+    expect(view().textContent).toContain('Thanh toán mô phỏng');
     expect(view().querySelector('.primary-action')?.getAttribute('href')).toBe(orderRoute + '/payment');
   });
 
@@ -132,7 +135,7 @@ describe('Phase 7 checkout', () => {
     http.expectOne(base).flush({ code: 'game_already_owned' }, { status: 409, statusText: 'Conflict' });
     render();
     expect(view().querySelector<HTMLButtonElement>('.buy')?.disabled).toBe(true);
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('You already own');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('Bạn đã sở hữu');
     expect(view().querySelector(`a[href="/library/${gameId}"]`)).toBeNull();
 
     http.expectOne(libraryGameUrl).flush(null, { status: 404, statusText: 'Not Found' });
@@ -164,21 +167,21 @@ describe('Phase 7 checkout', () => {
     await harness.navigateByUrl(orderRoute + '/payment');
     http.expectOne(orderUrl).flush({ ...pending, mockPaymentAvailable: false });
     render();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('unavailable');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('không khả dụng');
     expect(view().querySelector('.primary-action')).toBeNull();
     http.expectNone(orderUrl + '/mock-payment');
   });
 
   it('shows loading and handles protected review errors without creating an order on refresh', async () => {
     await open(orderRoute);
-    expect(view().querySelector('[role=status]')?.textContent).toContain('Loading');
+    expect(view().querySelector('[role=status]')?.textContent).toContain('Đang tải');
     http.expectOne(orderUrl).flush('', { status: 403, statusText: 'Forbidden' });
     render();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('permission');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('không có quyền');
     click('button');
     http.expectOne({ method: 'GET', url: orderUrl }).flush('', { status: 404, statusText: 'Not Found' });
     render();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('unavailable');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('không khả dụng');
     http.expectNone(base);
   });
 
@@ -198,13 +201,33 @@ describe('Phase 7 checkout', () => {
     const verify = await vi.waitFor(() => http.expectOne({ method: 'GET', url: orderUrl }));
     verify.flush(pending);
     render();
-    expect(view().querySelector('h1')?.textContent).toContain('Payment pending');
-    expect(view().textContent).not.toContain('Payment successful');
+    expect(view().querySelector('h1')?.textContent).toContain('Đơn hàng đang chờ thanh toán');
+    expect(view().textContent).not.toContain('Thanh toán thành công');
     click('button');
     http.expectOne(orderUrl).flush(paid);
     render();
-    expect(view().querySelector('h1')?.textContent).toContain('Payment successful');
-    expect(view().textContent).toContain('part of your game library');
+    expect(view().querySelector('h1')?.textContent).toContain('Thanh toán thành công');
+    expect(view().textContent).toContain('đã thuộc bộ sưu tập của bạn');
+  });
+
+  it('shows Mock Payment card inside Mock tab even when pending order had a prior VNPay attempt', async () => {
+    await open(orderRoute + '/payment');
+    http.expectOne(orderUrl).flush({ ...pending, paymentMethod: 1, paymentStatus: PaymentStatus.Pending });
+    render();
+
+    const methodCard = view().querySelector('.method')!;
+    expect(methodCard.textContent).toContain('Thanh toán mô phỏng');
+    expect(methodCard.textContent).not.toContain('VNPay');
+
+    const tabs = [...view().querySelectorAll<HTMLButtonElement>('.payment-methods button')];
+    tabs.find(tab => tab.textContent?.trim() === 'VNPay')!.click();
+    render();
+    expect(view().querySelector('.method')?.textContent).toContain('Cổng thanh toán VNPay');
+
+    tabs.find(tab => tab.textContent?.trim() === 'Thanh toán mô phỏng')!.click();
+    render();
+    expect(view().querySelector('.method')?.textContent).toContain('Thanh toán mô phỏng');
+    expect(view().querySelector('.method')?.textContent).not.toContain('VNPay');
   });
 
   it('posts the mock failure outcome and gets a failed order from the server', async () => {
@@ -218,9 +241,9 @@ describe('Phase 7 checkout', () => {
     const verify = await vi.waitFor(() => http.expectOne(orderUrl));
     verify.flush({ ...pending, status: OrderStatus.Cancelled, paymentStatus: PaymentStatus.Failed, paymentMessage: 'Fixture decline' });
     render();
-    expect(view().querySelector('h1')?.textContent).toContain('Payment failed');
+    expect(view().querySelector('h1')?.textContent).toContain('Thanh toán thất bại');
     expect(view().textContent).toContain('Fixture decline');
-    expect(view().textContent).not.toContain('part of your game library');
+    expect(view().textContent).not.toContain('đã thuộc bộ sưu tập của bạn');
   });
 
   it('offers a server status check after an interrupted payment without automatically sending another attempt', async () => {
@@ -231,12 +254,12 @@ describe('Phase 7 checkout', () => {
     const payment = http.expectOne({ method: 'POST', url: orderUrl + '/mock-payment' });
     payment.error(new ProgressEvent('error'));
     render();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('Check your connection');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('Không thể kết nối mạng');
     click('[role=alert] a');
     const status = await vi.waitFor(() => http.expectOne({ method: 'GET', url: orderUrl }));
     status.flush(paid);
     render();
-    expect(view().querySelector('h1')?.textContent).toContain('Payment successful');
+    expect(view().querySelector('h1')?.textContent).toContain('Thanh toán thành công');
     http.expectNone({ method: 'POST', url: orderUrl + '/mock-payment' });
   });
 
@@ -249,7 +272,7 @@ describe('Phase 7 checkout', () => {
     expect(payment.request.timeout).toBe(15_000);
     payment.error(new ProgressEvent('timeout'));
     render();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('Check order status');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('Kiểm tra trạng thái đơn hàng');
     expect(view().querySelector<HTMLButtonElement>('.primary-action')?.disabled).toBe(true);
     expect(view().querySelector<HTMLButtonElement>('.payment-actions button.button-secondary')?.disabled).toBe(true);
     http.expectNone({ method: 'POST', url: orderUrl + '/mock-payment' });
@@ -266,8 +289,8 @@ describe('Phase 7 checkout', () => {
     await open(orderRoute + '/result?status=success');
     http.expectOne(orderUrl).flush({ ...paid, ownershipGranted: false });
     render();
-    expect(view().querySelector('h1')?.textContent).toContain('Payment result');
-    expect(view().textContent).toContain('has not confirmed ownership');
+    expect(view().querySelector('h1')?.textContent).toContain('Kết quả thanh toán');
+    expect(view().textContent).toContain('chưa xác nhận quyền sở hữu');
     http.expectNone(req => req.method === 'POST' && req.url.startsWith(base));
   });
 
@@ -283,7 +306,7 @@ describe('Phase 7 checkout', () => {
     const verify = await vi.waitFor(() => http.expectOne(orderUrl));
     verify.flush(free);
     render();
-    expect(view().querySelector('h1')?.textContent).toContain('Game claimed');
+    expect(view().querySelector('h1')?.textContent).toContain('Nhận trò chơi thành công');
     http.expectNone(orderUrl + '/mock-payment');
   });
 });

@@ -213,23 +213,49 @@ public sealed class OrderService(
                 return ToPaymentResponse(order, existing);
             }
 
-            if (order.Status != OrderStatus.Pending || order.Payments.Count != 0 ||
-                order.TotalAmount <= 0 || order.Items.Count != 1)
+            if (order.Status == OrderStatus.Paid || order.Payments.Any(payment => payment.Status == PaymentStatus.Succeeded))
             {
-                throw new ConflictException("This order cannot accept a new mock payment.");
+                throw new ConflictException("Đơn hàng này đã được thanh toán trước đó.");
+            }
+
+            if (order.Status == OrderStatus.Refunded)
+            {
+                throw new ConflictException("Đơn hàng này đã được hoàn tiền, không thể thanh toán lại.");
+            }
+
+            if (order.Status == OrderStatus.Cancelled)
+            {
+                throw new ConflictException("Đơn hàng này đã bị hủy. Vui lòng tạo đơn hàng mới.");
+            }
+
+            if (order.Status != OrderStatus.Pending ||
+                order.TotalAmount <= 0 || order.Items.Count != 1 ||
+                order.Payments.Any(payment => payment.Method == PaymentMethod.Mock))
+            {
+                throw new ConflictException("Đơn hàng này không thể thực hiện thanh toán mô phỏng mới.");
             }
 
             var item = order.Items.Single();
             if (success && item.Game.Status != GameStatus.Published)
             {
-                throw new ConflictException("This game is no longer available. The order was not charged.");
+                throw new ConflictException("Trò chơi này không còn khả dụng. Đơn hàng chưa bị trừ tiền.");
             }
 
             var now = DateTime.UtcNow;
+            foreach (var pendingAttempt in order.Payments.Where(row => row.Status == PaymentStatus.Pending))
+            {
+                pendingAttempt.Status = PaymentStatus.Failed;
+                pendingAttempt.CompletedAt = now;
+                pendingAttempt.FailureReason = "Đã chuyển sang thanh toán mô phỏng.";
+            }
+
+            var attemptNumber = order.Payments.Count == 0
+                ? 1
+                : order.Payments.Max(row => row.AttemptNumber) + 1;
             var payment = new Payment
             {
                 OrderId = order.Id, Amount = order.TotalAmount, Currency = order.Currency,
-                Method = PaymentMethod.Mock, Status = paymentStatus, AttemptNumber = 1, IdempotencyKey = key,
+                Method = PaymentMethod.Mock, Status = paymentStatus, AttemptNumber = attemptNumber, IdempotencyKey = key,
                 TransactionReference = success ? key : null, FailureReason = success ? null : FailureMessage,
                 CreatedAt = now, CompletedAt = now
             };
@@ -264,10 +290,12 @@ public sealed class OrderService(
                 ?? throw WalletException.NotFound("wallet_order_not_found", "Order was not found.");
             if (order.Status == OrderStatus.Paid)
                 throw WalletException.Conflict("wallet_order_paid", "This order is already paid.");
+            if (order.Status == OrderStatus.Refunded)
+                throw WalletException.Conflict("wallet_order_refunded", "This order was refunded.");
             if (order.Status == OrderStatus.Cancelled)
                 throw WalletException.Conflict("wallet_order_cancelled", "This order was cancelled.");
             if (order.Status != OrderStatus.Pending || order.TotalAmount <= 0 ||
-                order.Items.Count != 1 || order.Payments.Count != 0)
+                order.Items.Count != 1 || order.Payments.Any(row => row.Status == PaymentStatus.Succeeded))
                 throw WalletException.Conflict("wallet_order_ineligible", "This order cannot accept wallet payment.");
             if (order.Currency != Wallet.Vnd)
                 throw WalletException.Conflict("wallet_currency_unsupported", "Wallet supports VND only.");
@@ -283,10 +311,20 @@ public sealed class OrderService(
                 ?? throw WalletException.NotFound("wallet_not_found", "Wallet was not found.");
             var now = clock.GetUtcNow().UtcDateTime;
             var posted = await writer.DebitAsync(db, walletId, userId, order.TotalAmount, now, cancellationToken);
+            foreach (var pendingAttempt in order.Payments.Where(row => row.Status == PaymentStatus.Pending))
+            {
+                pendingAttempt.Status = PaymentStatus.Failed;
+                pendingAttempt.CompletedAt = now;
+                pendingAttempt.FailureReason = "Đã chuyển sang thanh toán bằng Ví.";
+            }
+
+            var attemptNumber = order.Payments.Count == 0
+                ? 1
+                : order.Payments.Max(row => row.AttemptNumber) + 1;
             var payment = new Payment
             {
                 OrderId = order.Id, Amount = order.TotalAmount, Currency = order.Currency,
-                Method = PaymentMethod.Wallet, Status = PaymentStatus.Succeeded, AttemptNumber = 1,
+                Method = PaymentMethod.Wallet, Status = PaymentStatus.Succeeded, AttemptNumber = attemptNumber,
                 IdempotencyKey = $"wallet:{key:N}", CreatedAt = now, CompletedAt = now,
             };
             var operation = WalletOperationService.Complete(userId, WalletOperationType.WalletCheckout, key, fingerprint,

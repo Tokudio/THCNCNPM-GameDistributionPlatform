@@ -342,15 +342,47 @@ describe('Wallet screens and routes', () => {
     expect(view().textContent).toContain('Không có yêu cầu nạp phù hợp.');
   });
 
-  it('prevents self-review and omits actions for a completed request', async () => {
+  it('prevents self-review when canReview is false', async () => {
     await login(['Admin'], owner);
     await open('/admin/wallet/topups/' + id, ['Admin'], owner);
-    get(admin + '/' + id).flush(queueRow);
+    get(admin + '/' + id).flush({ ...queueRow, canReview: false, allowSelfReview: false });
     render();
     expect(view().textContent).toContain('không thể tự xử lý');
     expect(button('Phê duyệt')).toBeUndefined();
     button('Từ chối')?.click();
     http.expectNone(r => r.method === 'POST');
+  });
+
+  it('allows self-review when API returns canReview true in local development', async () => {
+    await login(['Admin'], owner);
+    await open('/admin/wallet/topups/' + id, ['Admin'], owner);
+    get(admin + '/' + id).flush({ ...queueRow, canReview: true, allowSelfReview: true });
+    render();
+    expect(view().textContent).not.toContain('không thể tự xử lý');
+    expect(button('Phê duyệt')).toBeDefined();
+    expect(button('Từ chối')).toBeDefined();
+    button('Phê duyệt')!.click();
+    render();
+    submit();
+    const approve = http.expectOne({ method: 'POST', url: admin + '/' + id + '/review' });
+    expect(approve.request.body).toEqual({ decision: 'approve', rejectionReason: null });
+    approve.flush({
+      id: 'receipt-self',
+      httpStatus: 200,
+      outcomeCode: 'topup_approved',
+      completedAtUtc: time,
+      topup: { ...topup, status: WalletTopupStatus.Approved, reviewedAtUtc: time },
+    });
+    render();
+    get(admin + '/' + id).flush({
+      ...queueRow,
+      reviewedByUserId: owner,
+      canReview: false,
+      allowSelfReview: true,
+      topup: { ...topup, status: WalletTopupStatus.Approved, reviewedAtUtc: time },
+    });
+    render();
+    expect(view().textContent).toContain('Đã duyệt');
   });
 
   it('requires approval confirmation and refreshes the winner on a concurrent 409', async () => {

@@ -102,20 +102,34 @@ describe('Admin catalog routes and forms', () => {
 
   const createDraftButton = () => view().querySelector<HTMLButtonElement>('button[type=submit]')!;
 
-  it('shows game list loading, attaches the real interceptor context and renders the result', async () => {
+  it('shows game list loading, attaches the real interceptor context and renders Vietnamese rich rows and KPIs', async () => {
     await signIn();
     await open('/admin/games');
     const list = gameListRequest();
     http.expectOne(adminCategoryUrl).flush([category]);
-    expect(view().textContent).toContain('Loading games');
+    expect(view().textContent).toContain('Đang tải danh sách trò chơi');
     expect(list.request.headers.get('Authorization')).toBe('Bearer catalog.fake.signature');
-    list.flush(gamePage());
+    const freePublished: GameSummary = {
+      ...record,
+      id: 'd4d9637d-bb87-44f8-9084-a68bbc42f680',
+      title: 'Free Arena',
+      slug: 'free-arena',
+      price: 0,
+      status: GameStatus.Published,
+    };
+    list.flush(gamePage([record, freePublished]));
     harness.detectChanges();
+    expect(view().textContent).toContain('Quản lý trò chơi');
+    expect(view().textContent).toContain('2 trò chơi');
     expect(view().textContent).toContain(record.title);
-    expect(view().textContent).toContain('Draft');
+    expect(view().textContent).toContain('Bản nháp');
+    expect(view().textContent).toContain('Đang phát hành');
+    expect(view().textContent).toContain('Miễn phí');
+    expect(view().querySelectorAll('.kpi-card').length).toBe(4);
+    expect(view().querySelectorAll('.thumb app-game-artwork').length).toBe(2);
   });
 
-  it('applies filters, requests the next page and displays the empty state', async () => {
+  it('applies filters, resets filters, requests the next page and displays the empty state', async () => {
     await signIn();
     await open('/admin/games');
     gameListRequest().flush(gamePage());
@@ -128,13 +142,19 @@ describe('Admin catalog routes and forms', () => {
     filtered.flush(gamePage([record], 1, 2));
     harness.detectChanges();
 
-    click('Next');
+    click('Trang sau');
     const next = gameListRequest();
     expect(next.request.params.get('search')).toBe('signal');
     expect(next.request.params.get('pageNumber')).toBe('2');
     next.flush(gamePage([], 2, 2));
     harness.detectChanges();
-    expect(view().textContent).toContain('No games match these filters.');
+    expect(view().textContent).toContain('Không có trò chơi nào phù hợp với bộ lọc.');
+
+    click('Đặt lại');
+    const reset = gameListRequest();
+    expect(reset.request.params.get('search')).toBeNull();
+    expect(reset.request.params.get('pageNumber')).toBe('1');
+    reset.flush(gamePage([record], 1, 1));
   });
 
   it.each([
@@ -425,17 +445,31 @@ describe('Admin catalog routes and forms', () => {
     expect(view().querySelector('[role=alert]')).toBeNull();
   });
 
-  it('loads categories, handles a stale edit and shows a conflict on confirmed deletion', async () => {
+  it('loads categories, supports quick filter, handles a stale edit and shows a conflict on confirmed deletion', async () => {
     await signIn();
     await open('/admin/categories');
     const list = http.expectOne(adminCategoryUrl);
-    expect(view().textContent).toContain('Loading categories');
-    list.flush([category]);
+    expect(view().textContent).toContain('Đang tải danh sách danh mục');
+    const actionCat: Category = {
+      id: '244d1387-dc08-4c39-99c2-a2665a43b2b9', name: 'Hành động', slug: 'action', description: 'Nhịp độ nhanh',
+      isActive: true, isDefault: true,
+    };
+    list.flush([category, actionCat]);
     harness.detectChanges();
     expect(view().textContent).toContain(category.name);
+    expect(view().textContent).toContain('Đang hiển thị');
+    expect(view().textContent).toContain('Mặc định');
+    expect(view().querySelectorAll('.cat-badge').length).toBe(2);
 
-    click('Edit Puzzle');
+    // Quick search filters client-side
+    enter('.quick-search', 'puzzle');
+    expect(view().querySelectorAll('.category-row').length).toBe(1);
+    enter('.quick-search', '');
+    expect(view().querySelectorAll('.category-row').length).toBe(2);
+
+    click('Chỉnh sửa Puzzle');
     expect(document.activeElement?.id).toBe('category-name');
+    expect(view().textContent).toContain('Đang chỉnh sửa: Puzzle');
     enter('#category-name', 'New name');
     submit();
     const update = http.expectOne({ method: 'PUT', url: categoryUrl + '/' + category.id });
@@ -444,9 +478,9 @@ describe('Admin catalog routes and forms', () => {
     harness.detectChanges();
     expect(view().querySelector('[role=alert]')?.textContent).toContain('could not be found');
 
-    click('Delete Puzzle');
+    click('Xóa Puzzle');
     http.expectNone(req => req.method === 'DELETE');
-    click('Confirm delete');
+    click('Xác nhận xóa');
     const deletion = http.expectOne({ method: 'DELETE', url: categoryUrl + '/' + category.id });
     deletion.flush({ detail: 'This category is assigned to a game.' }, { status: 409, statusText: 'Conflict' });
     harness.detectChanges();
@@ -470,6 +504,6 @@ describe('Admin catalog routes and forms', () => {
     http.expectOne({ method: 'POST', url: categoryUrl }).flush(category);
     http.expectOne(adminCategoryUrl).flush([category]);
     harness.detectChanges();
-    expect(view().textContent).toContain('Category created.');
+    expect(view().textContent).toContain('Đã tạo danh mục mới.');
   });
 });

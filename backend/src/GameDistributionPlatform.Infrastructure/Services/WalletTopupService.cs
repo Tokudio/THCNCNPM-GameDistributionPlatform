@@ -125,7 +125,7 @@ public sealed class WalletTopupService(AppDbContext db, WalletOperationService o
                 var wallet = await db.Wallets.AsNoTracking().SingleAsync(row => row.Id == topup.WalletId, token);
                 if (wallet.UserId != ownerId)
                     throw WalletException.Conflict("wallet_operation_conflict", "Check the operation and retry using the same key.");
-                if (wallet.UserId == adminId)
+                if (wallet.UserId == adminId && !options.CanSelfReview)
                     throw WalletException.Forbidden("wallet_self_review", "An Admin cannot review their own top-up.");
                 if (topup.Status != WalletTopupStatus.Pending)
                     throw WalletException.Conflict("wallet_topup_reviewed", "This top-up already has a final decision.");

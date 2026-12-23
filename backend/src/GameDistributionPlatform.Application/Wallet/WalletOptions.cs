@@ -14,6 +14,9 @@ public sealed class WalletOptions
     public string? AllowedServer { get; init; }
     public string? AllowedCatalog { get; init; }
     public string? SchemaMigrationId { get; init; }
+    public bool LocalMainDevelopment { get; init; }
+    public bool AllowSelfReviewInLocalDevelopment { get; init; }
+    public bool CanSelfReview => LocalMainDevelopment && AllowSelfReviewInLocalDevelopment;
 
     public WalletLimits GetApprovedLimits()
     {

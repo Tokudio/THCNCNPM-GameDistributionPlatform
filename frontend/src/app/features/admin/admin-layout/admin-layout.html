@@ -4,14 +4,17 @@
       <span class="brand-mark" aria-hidden="true"><img src="store/brand-mark.svg" width="34" height="32" alt="" /><b>G</b></span>
       <span>GAME <small>DISTRIBUTION</small></span>
     </a>
-    @if (auth.currentUser(); as user) {
-      <a class="account" routerLink="/profile" aria-label="Hồ sơ tài khoản của bạn">
-        <span class="avatar" aria-hidden="true">{{ initial(user.displayName, user.email) }}</span>
-        <span>{{ user.displayName || 'Admin' }}</span>
-      </a>
-    }
-    <button #menu type="button" class="button button-secondary menu" aria-label="Menu quản trị"
-      aria-controls="admin-links" [attr.aria-expanded]="open()" (click)="open.set(!open())"><span aria-hidden="true">☰</span></button>
+    <div class="toolbar-actions">
+      <app-theme-toggle />
+      @if (auth.currentUser(); as user) {
+        <a class="account" routerLink="/profile" aria-label="Hồ sơ tài khoản của bạn">
+          <span class="avatar" aria-hidden="true">{{ initial(user.displayName, user.email) }}</span>
+          <span>{{ user.displayName || 'Admin' }}</span>
+        </a>
+      }
+      <button #menu type="button" class="button button-secondary menu" aria-label="Menu quản trị"
+        aria-controls="admin-links" [attr.aria-expanded]="open()" (click)="open.set(!open())"><span aria-hidden="true">☰</span></button>
+    </div>
   </header>
   <aside class="sidebar" [class.open]="open()" id="admin-links">
     <nav aria-label="Quản trị">

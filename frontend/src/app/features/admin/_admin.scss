@@ -1,10 +1,10 @@
 @mixin page {
   :host { display: block; }
-  .admin-page { max-width: 72rem; margin-inline: auto; }
-  .page-heading { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.25rem; }
-  h1 { margin: 0; font-size: clamp(2rem, 4vw, 3rem); line-height: 1.12; letter-spacing: -.045em; }
-  h2 { margin: 0 0 1rem; font-size: 1.25rem; }
-  .panel { border: 1px solid var(--border); border-radius: .9rem; background: var(--surface); padding: clamp(1rem, 3vw, 1.5rem); }
+  .admin-page { max-width: 96rem; margin-inline: auto; }
+  .page-heading { display: flex; gap: 1rem; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 1.35rem; }
+  h1 { margin: 0; font-size: clamp(1.75rem, 3.2vw, 2.35rem); line-height: 1.15; letter-spacing: -.035em; }
+  h2 { margin: 0 0 1rem; font-size: 1.18rem; }
+  .panel { border: 1px solid var(--border); border-radius: 1rem; background: var(--surface); padding: clamp(1rem, 2.5vw, 1.4rem); }
   .muted { color: var(--muted); }
   .button-primary { width: auto; min-height: 2.625rem; }
 }

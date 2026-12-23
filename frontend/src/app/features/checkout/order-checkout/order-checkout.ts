@@ -53,6 +53,7 @@ export class OrderCheckout {
   protected selectWallet(id: string): void {
     const scope = this.auth.verifiedSessionScope();
     if (scope && !this.processing() && !this.statusCheckRequired(id)) {
+      this.failure.set(null);
       this.selection.set({ id, scope, mode: 'wallet' });
     }
   }
@@ -66,7 +67,24 @@ export class OrderCheckout {
   }
 
   protected selectMock(id: string): void {
-    if (!this.walletPayment.blocksPayment(id)) this.selection.set(null);
+    if (!this.walletPayment.blocksPayment(id)) {
+      this.failure.set(null);
+      this.selection.set(null);
+    }
+  }
+
+  protected orderStatusLabel(status: OrderStatus): string {
+    if (this.walletPayment.state()?.phase === 'verified' || status === OrderStatus.Paid) return 'Đã thanh toán';
+    if (status === OrderStatus.Refunded) return 'Đã hoàn tiền';
+    if (status === OrderStatus.Cancelled) return 'Đã hủy';
+    return 'Chờ thanh toán';
+  }
+
+  protected finalizedMethodLabel(method: PaymentMethod | null | undefined, isFreeClaim: boolean): string {
+    if (method === PaymentMethod.VnPay) return 'Cổng thanh toán VNPay';
+    if (method === PaymentMethod.Wallet) return 'Ví của tôi';
+    if (isFreeClaim) return 'Nhận miễn phí';
+    return 'Thanh toán mô phỏng';
   }
 
   protected statusCheckRequired(id: string): boolean {

@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
 import { WalletBalanceStore } from '../../../../core/services/wallet-balance-store';
+import { ThemeToggle } from '../../../../shared/theme-toggle/theme-toggle';
 import { NotificationBell } from '../../../notifications/notification-bell';
 import { money } from '../../../wallet/wallet-presentation';
 
@@ -32,7 +33,7 @@ const headerText = {
 
 @Component({
   selector: 'app-store-header',
-  imports: [RouterLink, RouterLinkActive, NotificationBell],
+  imports: [RouterLink, RouterLinkActive, NotificationBell, ThemeToggle],
   templateUrl: './store-header.html',
   styleUrl: './store-header.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

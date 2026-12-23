@@ -12,9 +12,9 @@
   .link:hover { text-decoration: underline; }
   .status { display: inline-block; background: var(--raised); color: var(--muted); border-radius: 999px;
     padding: .28rem .65rem; font-size: .78rem; font-weight: 700; }
-  .status.positive { color: #51ebc3; background: #173432; }
-  .status.pending { color: #ffd08c; background: #392c27; }
-  .status.negative { color: #ffb1bb; background: #432936; }
+  .status.positive { color: var(--status-positive-text); background: var(--status-positive-bg); }
+  .status.pending { color: var(--status-pending-text); background: var(--status-pending-bg); }
+  .status.negative { color: var(--status-negative-text); background: var(--status-negative-bg); }
 }
 
 @mixin avatar {

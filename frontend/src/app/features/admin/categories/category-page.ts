@@ -1,10 +1,25 @@
-import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { finalize, Observable } from 'rxjs';
 import { catalogError } from '../catalog-http';
 import { Category } from '../catalog.models';
 import { CategoryService } from '../category.service';
+
+const genreIcons: Record<string, string> = {
+  action: '⚔',
+  adventure: '🧭',
+  rpg: '🛡',
+  strategy: '♟',
+  simulation: '⚙',
+  puzzle: '❖',
+  indie: '✦',
+  racing: '🏁',
+  sports: '⚽',
+  horror: '☾',
+};
+
+const fallbackIcons = ['◆', '✦', '❖', '◈'];
 
 @Component({
   imports: [ReactiveFormsModule],
@@ -17,6 +32,7 @@ export class CategoryPage {
   private readonly destroy = inject(DestroyRef);
   private readonly nameInput = viewChild<ElementRef<HTMLInputElement>>('nameInput');
   protected readonly categories = signal<Category[]>([]);
+  protected readonly searchQuery = signal('');
   protected readonly loading = signal(false);
   protected readonly busy = signal(false);
   protected readonly loadError = signal('');
@@ -24,6 +40,18 @@ export class CategoryPage {
   protected readonly notice = signal('');
   protected readonly editing = signal<Category | null>(null);
   protected readonly deleting = signal<Category | null>(null);
+
+  protected readonly filteredCategories = computed(() => {
+    const term = this.searchQuery().trim().toLowerCase();
+    const list = this.categories();
+    if (!term) return list;
+    return list.filter(
+      category =>
+        category.name.toLowerCase().includes(term) ||
+        category.slug.toLowerCase().includes(term) ||
+        (category.description?.toLowerCase().includes(term) ?? false),
+    );
+  });
 
   protected readonly form = inject(FormBuilder).nonNullable.group({
     name: ['', [Validators.required, Validators.maxLength(100)]],
@@ -51,7 +79,9 @@ export class CategoryPage {
     this.actionError.set('');
     this.deleting.set(null);
     this.form.reset({
-      name: category?.name ?? '', slug: category?.slug ?? '', description: category?.description ?? '',
+      name: category?.name ?? '',
+      slug: category?.slug ?? '',
+      description: category?.description ?? '',
       isActive: category?.isActive ?? true,
     });
     if (category?.isDefault) this.form.controls.slug.disable();
@@ -64,12 +94,14 @@ export class CategoryPage {
     const value = this.form.getRawValue();
     const input = { ...value, name: value.name.trim(), description: value.description.trim() || null };
     if (!input.name) {
-      this.actionError.set('Enter a category name.');
+      this.actionError.set('Vui lòng nhập tên danh mục.');
       return;
     }
     const category = this.editing();
-    this.write(category ? this.api.update(category.id, input) : this.api.create(input),
-      category ? 'Category updated.' : 'Category created.');
+    this.write(
+      category ? this.api.update(category.id, input) : this.api.create(input),
+      category ? 'Đã cập nhật danh mục.' : 'Đã tạo danh mục mới.',
+    );
   }
 
   protected confirmDelete(category: Category): void {
@@ -79,7 +111,11 @@ export class CategoryPage {
 
   protected remove(): void {
     const category = this.deleting();
-    if (category && !this.busy()) this.write(this.api.delete(category.id), 'Category deleted.');
+    if (category && !this.busy()) this.write(this.api.delete(category.id), 'Đã xóa danh mục.');
+  }
+
+  protected iconFor(category: Category, index: number): string {
+    return genreIcons[category.slug.toLowerCase()] ?? fallbackIcons[index % fallbackIcons.length];
   }
 
   private write(request: Observable<unknown>, message: string): void {

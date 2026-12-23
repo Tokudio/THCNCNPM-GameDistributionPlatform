@@ -1,60 +1,79 @@
 @let state = checkout.state();
-<header class="heading">
-  <nav class="crumb" aria-label="Breadcrumb"><a routerLink="/store/games">Store</a> / <span aria-current="page">Checkout</span></nav>
+<header class="heading" lang="vi">
+  <nav class="crumb" aria-label="Điều hướng">
+    <a routerLink="/store/games">Cửa hàng</a> /
+    <span aria-current="page">Thanh toán</span>
+  </nav>
   @if (state.kind === 'ready') {
     @switch (outcome(state.order)) {
-      @case ('paid') { <h1>{{ state.order.paymentMethod === method.Wallet ? 'Đã thanh toán bằng ví' : state.order.paymentMethod === method.VnPay ? 'Đã thanh toán qua VNPay' : 'Payment successful' }}</h1> }
-      @case ('free') { <h1>Game claimed</h1> }
-      @case ('failed') { <h1>Payment failed</h1> }
-      @case ('pending') { <h1>Payment pending</h1> }
+      @case ('paid') {
+        <h1>{{ state.order.paymentMethod === method.Wallet ? 'Đã thanh toán bằng ví' : state.order.paymentMethod === method.VnPay ? 'Đã thanh toán qua VNPay' : 'Thanh toán thành công' }}</h1>
+      }
+      @case ('free') { <h1>Nhận trò chơi thành công</h1> }
+      @case ('failed') { <h1>Thanh toán thất bại</h1> }
+      @case ('pending') { <h1>Đơn hàng đang chờ thanh toán</h1> }
       @case ('refunded') { <h1>Đơn hàng đã được hoàn tiền</h1> }
-      @default { <h1>Payment result</h1> }
+      @default { <h1>Kết quả thanh toán</h1> }
     }
-  } @else { <h1>Payment result</h1> }
+  } @else { <h1>Kết quả thanh toán</h1> }
 </header>
 
 @if (state.kind === 'loading') {
-  <p class="state" role="status">Checking order status…</p>
+  <p class="state" role="status">Đang kiểm tra trạng thái đơn hàng…</p>
 } @else if (state.kind === 'error') {
   <section class="state">
     <p role="alert">{{ state.message }}</p>
     <div class="actions">
-      <button class="button button-secondary" type="button" (click)="checkout.retry()">Reload order status</button>
-      <a class="button button-secondary" routerLink="/store/games">Back to Store</a>
+      <button class="button button-secondary" type="button" (click)="checkout.retry()">Tải lại trạng thái đơn hàng</button>
+      <a class="button button-secondary" routerLink="/store/games">Quay lại cửa hàng</a>
     </div>
   </section>
 } @else {
   @let order = state.order;
   @let result = outcome(order);
-  <section class="panel result-panel" [class.success]="result === 'paid' || result === 'free'" [class.failed]="result === 'failed'">
+  <section class="panel result-panel" lang="vi" [class.success]="result === 'paid' || result === 'free'" [class.failed]="result === 'failed'">
     <div class="result-mark" aria-hidden="true">{{ result === 'paid' || result === 'free' ? '✓' : result === 'failed' ? '×' : '⋯' }}</div>
     @switch (result) {
       @case ('paid') {
-        @if (order.paymentMethod === method.Wallet || order.paymentMethod === method.VnPay) {
-          <h2>Trò chơi đã được thêm vào thư viện</h2><p>{{ order.items[0]?.gameTitle }} đã thuộc bộ sưu tập của bạn.</p>
-        } @else {
-          <h2>Your library just got bigger!</h2><p>{{ order.items[0]?.gameTitle }} is now part of your game library.</p>
-        }
+        <h2>Trò chơi đã được thêm vào thư viện</h2>
+        <p>{{ order.items[0]?.gameTitle }} đã thuộc bộ sưu tập của bạn trên GameVault.</p>
       }
-      @case ('free') { <h2>Added to your library</h2><p>{{ order.items[0]?.gameTitle }} is yours. No payment was needed.</p> }
-      @case ('failed') { <h2>Something went wrong</h2><p>{{ order.paymentMessage || 'The simulated payment failed. No money was charged.' }}</p> }
-      @case ('pending') { <h2>Awaiting payment</h2><p>This order has no completed payment.</p> }
-      @case ('refunded') { <h2>Đã hoàn tiền về Ví</h2><p>Số tiền của đơn hàng này đã được hoàn về Ví GameVault của bạn và trò chơi đã được gỡ khỏi thư viện.</p> }
-      @default { <h2>Check your order</h2><p>The server has not confirmed ownership for this order.</p> }
+      @case ('free') {
+        <h2>Đã thêm vào thư viện của bạn</h2>
+        <p>{{ order.items[0]?.gameTitle }} đã thuộc sở hữu của bạn mà không cần thanh toán.</p>
+      }
+      @case ('failed') {
+        <h2>Thanh toán không thành công</h2>
+        <p>{{ order.paymentMessage || 'Giao dịch thanh toán mô phỏng thất bại. Tài khoản của bạn không bị trừ tiền.' }}</p>
+      }
+      @case ('pending') {
+        <h2>Đang chờ thanh toán</h2>
+        <p>Đơn hàng này chưa có giao dịch thanh toán hoàn tất.</p>
+      }
+      @case ('refunded') {
+        <h2>Đã hoàn tiền về Ví</h2>
+        <p>Số tiền của đơn hàng này đã được hoàn về Ví GameVault của bạn và trò chơi đã được gỡ khỏi thư viện.</p>
+      }
+      @default {
+        <h2>Kiểm tra đơn hàng của bạn</h2>
+        <p>Hệ thống chưa xác nhận quyền sở hữu cho đơn hàng này.</p>
+      }
     }
-    <dl><div><dt>Order</dt><dd>{{ order.orderCode }}</dd></div>
-      <div><dt>Order total</dt><dd>{{ money(order.totalAmount, order.currency) }}</dd></div></dl>
+    <dl>
+      <div><dt>Mã đơn hàng</dt><dd>{{ order.orderCode }}</dd></div>
+      <div><dt>Tổng cộng</dt><dd>{{ money(order.totalAmount, order.currency) }}</dd></div>
+    </dl>
     <div class="actions">
       @if (result === 'paid' || result === 'free') {
-        <a class="button button-primary" routerLink="/library">{{ order.paymentMethod === method.Wallet || order.paymentMethod === method.VnPay ? 'Mở thư viện' : 'Go to My Library' }}</a>
+        <a class="button button-primary" routerLink="/library">Mở thư viện</a>
       }
       <a class="button" [class.button-primary]="result !== 'paid' && result !== 'free'"
-        [class.button-secondary]="result === 'paid' || result === 'free'" routerLink="/store/games">Back to Store</a>
+        [class.button-secondary]="result === 'paid' || result === 'free'" routerLink="/store/games">Quay lại cửa hàng</a>
       @if (result === 'pending' || result === 'unknown') {
-        <a class="button button-secondary" [routerLink]="['/checkout', order.id]">View order</a>
-        <button class="button button-secondary" type="button" (click)="checkout.retry()">Refresh status</button>
+        <a class="button button-secondary" [routerLink]="['/checkout', order.id]">Xem đơn hàng</a>
+        <button class="button button-secondary" type="button" (click)="checkout.retry()">Kiểm tra lại trạng thái</button>
       } @else if (result === 'failed' && order.items[0]; as item) {
-        <a class="button button-secondary" [routerLink]="['/store/games', item.gameId]">Back to game</a>
+        <a class="button button-secondary" [routerLink]="['/store/games', item.gameId]">Quay lại trò chơi</a>
       }
     </div>
   </section>

@@ -1,7 +1,7 @@
 :host { display: block; margin-top: auto; }
 .store-footer {
   border-top: 1px solid var(--border);
-  background: #0e1626;
+  background: var(--footer-bg);
   color: var(--muted);
   padding: 2.25rem clamp(1.125rem, 5.2vw, 4.75rem) clamp(4.75rem, 6vw, 5.5rem);
 }
@@ -19,7 +19,7 @@
 }
 .mark {
   display: grid; place-items: center; width: 2rem; height: 2rem;
-  border-radius: .55rem; background: linear-gradient(145deg, #8b70ff, #26cede); color: #090f1e; font-size: 1.05rem;
+  border-radius: .55rem; background: linear-gradient(145deg, #8b70ff, #26cede); color: #ffffff; font-size: 1.05rem;
 }
 .wordmark small { color: var(--store-cyan); font-size: .74rem; font-weight: 700; }
 .footer-brand p { margin: .65rem 0 0; font-size: .88rem; line-height: 1.55; max-width: 28rem; }

@@ -9,17 +9,38 @@ import { OrderService } from '../../core/services/order.service';
 
 type OrderState = { kind: 'loading' } | { kind: 'ready'; order: Order } | { kind: 'error'; message: string };
 
+function mapConflictMessage(detail: unknown): string {
+  if (typeof detail !== 'string' || !detail.trim()) {
+    return 'Trạng thái đơn hàng đã thay đổi. Vui lòng tải lại để kiểm tra.';
+  }
+  const normalized = detail.trim();
+  if (normalized.includes('cannot accept a new mock payment')) {
+    return 'Đơn hàng này không thể thực hiện thanh toán mô phỏng mới. Vui lòng kiểm tra trạng thái đơn hàng.';
+  }
+  if (normalized.includes('already paid')) {
+    return 'Đơn hàng này đã được thanh toán trước đó.';
+  }
+  if (normalized.includes('was cancelled')) {
+    return 'Đơn hàng này đã bị hủy. Vui lòng tạo đơn hàng mới.';
+  }
+  return normalized;
+}
+
 export function checkoutError(error: unknown): { message: string; owned: boolean } {
-  const fallback = { message: 'We could not load or update this order. Try again.', owned: false };
+  const fallback = { message: 'Không thể tải hoặc cập nhật đơn hàng. Vui lòng thử lại.', owned: false };
   if (!(error instanceof HttpErrorResponse)) return fallback;
-  if (error.error?.name === 'TimeoutError') return { message: 'The request timed out. Check the order status before trying again.', owned: false };
-  if (error.status === 0) return { message: 'Check your connection. If you submitted a payment, check the order status before trying again.', owned: false };
-  if (error.error?.code === 'game_already_owned') return { message: 'You already own this game.', owned: true };
-  if (error.error?.code === 'checkout_unavailable') return { message: 'Mock payment is unavailable in this environment.', owned: false };
-  if (error.status === 401) return { message: 'Sign in again to continue.', owned: false };
-  if (error.status === 403) return { message: 'You do not have permission to access this order.', owned: false };
-  if (error.status === 404) return { message: 'The game or order is unavailable.', owned: false };
-  if (error.status === 409) return { message: error.error?.detail || 'The order changed. Reload its current status.', owned: false };
+  if (error.error?.name === 'TimeoutError') {
+    return { message: 'Yêu cầu quá thời gian chờ. Vui lòng kiểm tra trạng thái đơn hàng trước khi thử lại.', owned: false };
+  }
+  if (error.status === 0) {
+    return { message: 'Không thể kết nối mạng. Nếu bạn đã gửi thanh toán, hãy kiểm tra trạng thái đơn hàng trước khi thử lại.', owned: false };
+  }
+  if (error.error?.code === 'game_already_owned') return { message: 'Bạn đã sở hữu trò chơi này.', owned: true };
+  if (error.error?.code === 'checkout_unavailable') return { message: 'Thanh toán mô phỏng hiện không khả dụng trong môi trường này.', owned: false };
+  if (error.status === 401) return { message: 'Vui lòng đăng nhập lại để tiếp tục.', owned: false };
+  if (error.status === 403) return { message: 'Bạn không có quyền truy cập đơn hàng này.', owned: false };
+  if (error.status === 404) return { message: 'Trò chơi hoặc đơn hàng không tồn tại hoặc không khả dụng.', owned: false };
+  if (error.status === 409) return { message: mapConflictMessage(error.error?.detail), owned: false };
   return fallback;
 }
 

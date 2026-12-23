@@ -65,7 +65,48 @@ public sealed class WalletEndpointTests
         await Problem(userAdmin, HttpStatusCode.Forbidden);
         var detail = await admin.GetFromJsonAsync<AdminWalletTopupResponse>($"{Admin}/topups/{topup.Id}");
         Assert.Equal(topup.Id, detail?.Topup.Id);
+        Assert.True(detail?.CanReview);
+        Assert.False(detail?.AllowSelfReview);
         await AssertState(host, 1, 1, 1, 0, 0m);
+    }
+
+    [Fact]
+    public async Task LocalDevSelfReviewFlag_AllowsAdminSelfReviewAndCreditsWalletOnlyWhenEnabled()
+    {
+        // Default (flag false): Admin self-review is blocked with 403 wallet_self_review and CanReview = false.
+        using (var strictHost = new WalletTestHost(allowSelfReviewInLocalDev: false))
+        {
+            var adminId = await strictHost.CreateAccountAsync("Admin");
+            using var adminClient = strictHost.For(adminId);
+            var ownTopup = await Create(adminClient, Key());
+
+            var detail = await adminClient.GetFromJsonAsync<AdminWalletTopupResponse>($"{Admin}/topups/{ownTopup.Id}");
+            Assert.NotNull(detail);
+            Assert.False(detail!.CanReview);
+            Assert.False(detail.AllowSelfReview);
+
+            using var denied = await Post(adminClient, $"{Admin}/topups/{ownTopup.Id}/review", Approve, Key());
+            await Problem(denied, HttpStatusCode.Forbidden, "wallet_self_review");
+        }
+
+        // Local Dev (flag true): Admin receives CanReview = true and can approve their own top-up.
+        using (var localHost = new WalletTestHost(allowSelfReviewInLocalDev: true))
+        {
+            var adminId = await localHost.CreateAccountAsync("Admin");
+            using var adminClient = localHost.For(adminId);
+            var ownTopup = await Create(adminClient, Key());
+
+            var detail = await adminClient.GetFromJsonAsync<AdminWalletTopupResponse>($"{Admin}/topups/{ownTopup.Id}");
+            Assert.NotNull(detail);
+            Assert.True(detail!.CanReview);
+            Assert.True(detail.AllowSelfReview);
+
+            using var approved = await Post(adminClient, $"{Admin}/topups/{ownTopup.Id}/review", Approve, Key());
+            Assert.Equal(HttpStatusCode.OK, approved.StatusCode);
+
+            var summary = await adminClient.GetFromJsonAsync<WalletSummary>(My);
+            Assert.Equal("10000.00", summary?.Balance);
+        }
     }
 
     [Theory]

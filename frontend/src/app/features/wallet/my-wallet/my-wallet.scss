@@ -9,9 +9,9 @@
 .demo-topup p:empty { display: none; }
 .demo-topup .button { justify-self: start; }
 .balance { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem;
-  background: radial-gradient(ellipse at 84% 0, #33305c 0, transparent 58%), linear-gradient(135deg, #26203b, #181824);
+  background: var(--wallet-balance-bg);
   padding: clamp(1.15rem, 5vw, 2rem); }
-.balance h2 { color: #c7bce7; font-size: .95rem; }
+.balance h2 { color: var(--wallet-balance-heading); font-size: .95rem; }
 .balance-value { font-size: clamp(1.8rem, 6vw, 3.35rem); letter-spacing: -.04em; line-height: 1.15;
   font-weight: 780; font-variant-numeric: tabular-nums; margin: .35rem 0 .6rem; overflow-wrap: anywhere; }
 .balance-info { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: 0; }

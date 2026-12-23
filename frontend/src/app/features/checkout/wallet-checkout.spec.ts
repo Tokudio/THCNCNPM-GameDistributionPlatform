@@ -124,7 +124,7 @@ describe('Wallet checkout', () => {
     expect(view().textContent).toContain('Ví hiện chưa được mở');
     expect(button('Thanh toán bằng ví')).toBeUndefined();
     click('Thanh toán mô phỏng');
-    click('Confirm payment');
+    click('Xác nhận thanh toán');
     const mocked = server.expectOne({ method: 'POST', url: orderUrl + '/mock-payment' });
     mocked.flush({ code: 'simulate' }, { status: 409, statusText: 'Conflict' });
     server.expectNone(paymentUrl);

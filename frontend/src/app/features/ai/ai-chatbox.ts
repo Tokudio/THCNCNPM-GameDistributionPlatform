@@ -46,13 +46,20 @@ export class AiChatbox {
     !this.busy() && !this.full() && this.question().trim().length >= 2 && this.question().length <= 500,
   );
   protected readonly suggestions = [
-    'Gợi ý cho tôi game chiến thuật.',
-    'Làm thế nào để nhận game miễn phí?',
-    'Làm sao để xem game đã sở hữu?',
+    { icon: '♟', text: 'Gợi ý cho tôi game chiến thuật' },
+    { icon: '⇄', text: 'So sánh Tiny Tactics và Midnight Signal' },
+    { icon: '↺', text: 'Chính sách hoàn tiền như thế nào?' },
+    { icon: '◈', text: 'Có thanh toán VNPay và Ví không?' },
   ];
 
   protected open(dialog: HTMLDialogElement): void {
     dialog.showModal();
+  }
+
+  protected sendSuggestion(text: string): void {
+    if (this.busy() || this.full()) return;
+    this.question.set(text);
+    this.send();
   }
 
   protected keydown(event: Event): void {

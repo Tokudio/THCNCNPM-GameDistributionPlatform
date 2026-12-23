@@ -1,53 +1,105 @@
 <button class="launcher" type="button" aria-haspopup="dialog" aria-controls="gamevault-chat" (click)="open(panel)">
-  <span aria-hidden="true">✦</span> Trợ lý AI
+  <svg class="chatbox-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M21 12a8.5 8.5 0 0 1-12.5 7.5L3 21l1.5-5A8.5 8.5 0 1 1 21 12Z"></path>
+    <path d="M12 8.2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" fill="currentColor" stroke="none"></path>
+  </svg>
+  <span>Trợ lý AI</span>
 </button>
 
 <dialog #panel id="gamevault-chat" class="chat" lang="vi" aria-labelledby="chat-title">
   <header class="chat-header">
-    <span class="assistant-mark" aria-hidden="true">✦</span>
-    <h2 id="chat-title">GameVault AI Assistant</h2>
+    <span class="header-avatar" aria-hidden="true">
+      <svg class="chatbox-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+        stroke-linecap="round" stroke-linejoin="round">
+        <path d="M21 12a8.5 8.5 0 0 1-12.5 7.5L3 21l1.5-5A8.5 8.5 0 1 1 21 12Z"></path>
+        <path d="M12 8.2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" fill="currentColor" stroke="none"></path>
+      </svg>
+    </span>
+    <div class="header-title">
+      <h2 id="chat-title">Trợ lý AI GameVault</h2>
+      <p class="header-sub"><span class="online-dot" aria-hidden="true"></span>Tìm game &amp; giải đáp 24/7</p>
+    </div>
     <a class="support-link" routerLink="/support" (click)="panel.close()">Chat với Admin</a>
     <button type="button" class="close" aria-label="Đóng trợ lý" (click)="panel.close()">×</button>
   </header>
+
   <div class="messages" role="log" aria-label="Nội dung trò chuyện" aria-live="polite">
     @if (!turns().length) {
-      <div class="empty">
-        <p>Bạn muốn tìm game hay cần hướng dẫn sử dụng GameVault?</p>
-        <ul class="suggestions">
-          @for (suggestion of suggestions; track suggestion) {
-            <li><button type="button" (click)="question.set(suggestion); composer.focus()">{{ suggestion }}</button></li>
+      <section class="welcome-card empty">
+        <p class="welcome-title">Xin chào! Mình là Trợ lý AI GameVault.</p>
+        <p class="welcome-desc">Bạn có thể hỏi về giá game, so sánh 2 tựa game, thanh toán VNPay/Ví hoặc chính sách hoàn tiền trong 2 ngày.</p>
+        <ul class="suggestions" aria-label="Gợi ý câu hỏi nhanh">
+          @for (item of suggestions; track item.text) {
+            <li>
+              <button type="button" (click)="sendSuggestion(item.text)">
+                <span class="sug-icon" aria-hidden="true">{{ item.icon }}</span>
+                <span>{{ item.text }}</span>
+              </button>
+            </li>
           }
         </ul>
-      </div>
+      </section>
     }
+
     @for (turn of turns(); track $index) {
-      <p class="question">{{ turn.question }}</p>
+      <div class="row row-user">
+        <p class="question">{{ turn.question }}</p>
+      </div>
       @if (turn.reply; as reply) {
-        <div class="reply">
-          <p>{{ reply.answer }}</p>
-          @if (reply.sources.length) {
-            <ul class="sources" aria-label="Nguồn tham khảo">
-              @for (source of reply.sources; track source.title + source.url) {
-                <li><a [routerLink]="source.url" (click)="panel.close()">{{ source.title }}</a></li>
-              }
-            </ul>
-          }
+        <div class="row row-ai">
+          <span class="reply-avatar" aria-hidden="true">
+            <svg class="chatbox-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a8.5 8.5 0 0 1-12.5 7.5L3 21l1.5-5A8.5 8.5 0 1 1 21 12Z"></path>
+              <path d="M12 8.2l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8.8-2Z" fill="currentColor" stroke="none"></path>
+            </svg>
+          </span>
+          <div class="reply">
+            <p class="reply-text">{{ reply.answer }}</p>
+            @if (reply.sources.length) {
+              <ul class="sources" aria-label="Nguồn tham khảo">
+                @for (source of reply.sources; track source.title + source.url) {
+                  <li>
+                    <a [routerLink]="source.url" (click)="panel.close()">
+                      <span>{{ source.title }}</span>
+                      <span class="source-arrow" aria-hidden="true">↗</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            }
+          </div>
         </div>
       }
     }
-    @if (busy()) { <p class="status" role="status">Đang tìm thông tin…</p> }
+
+    @if (busy()) {
+      <div class="typing-row status" role="status">
+        <span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span>Đang tìm thông tin…</span>
+      </div>
+    }
     @if (error()) { <p class="error" role="alert">{{ error() }}</p> }
   </div>
+
   <form class="composer" (ngSubmit)="send()">
     <label for="gamevault-question">Câu hỏi của bạn</label>
     <textarea #composer id="gamevault-question" name="question" rows="2" maxlength="500" autofocus
+      placeholder="Nhập câu hỏi về game, giá, VNPay, hoàn tiền..."
       [ngModel]="question()" (ngModelChange)="question.set($event)"
       (keydown)="keydown($event)" [disabled]="full()"></textarea>
     <div class="actions">
       @if (turns().length) {
         <button type="button" class="quiet" [disabled]="busy()" (click)="reset()">Xóa hội thoại</button>
       }
-      <button class="send" type="submit" [disabled]="!canSend()">Gửi</button>
+      <button class="send" type="submit" [disabled]="!canSend()">
+        <span>Gửi</span>
+        <svg class="send-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+          stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7Z"></path>
+        </svg>
+      </button>
     </div>
     @if (full()) { <p class="status">Đã hết lượt trong hội thoại này.</p> }
   </form>

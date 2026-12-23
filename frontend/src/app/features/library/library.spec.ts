@@ -448,7 +448,7 @@ describe('Phase 8 User Library', () => {
     const cta = view().querySelector<HTMLAnchorElement>('a[href="/library"]');
     if (outcome === 'failed') {
       expect(cta).toBeNull();
-      expect(view().querySelector('h1')?.textContent).toBe('Payment failed');
+      expect(view().querySelector('h1')?.textContent).toBe('Thanh toán thất bại');
       return;
     }
     cta!.click();

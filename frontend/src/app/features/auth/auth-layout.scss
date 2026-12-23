@@ -1,29 +1,32 @@
 :host {
   display: block;
-  --background: #0b0e17;
-  --surface: #121c30;
-  --raised: #1d2940;
-  --input: #0e1626;
-  --border: #2a394f;
-  --text: #f2f6ff;
-  --muted: #94a5c3;
-  --accent: #8b70ff;
-  --accent-hover: #aa96ff;
-  --accent-text: #c2b3ff;
-  --store-cyan: #26cede;
-  --success: #34d6a7;
-  --danger: #fa7586;
+  --background: var(--store-bg);
+  --surface: var(--store-surface);
+  --raised: var(--store-raised);
+  --input: var(--store-input);
+  --border: var(--store-border);
+  --text: var(--store-text);
+  --muted: var(--store-muted);
+  --accent: var(--store-accent);
+  --accent-hover: var(--store-accent-hover);
+  --accent-text: var(--store-accent-text);
+  --success: var(--store-success);
+  --danger: var(--store-danger);
 }
 
 .auth-stage {
   position: relative;
   border-radius: 1.5rem;
   padding: clamp(.75rem, 2vw, 1.5rem);
-  background:
-    radial-gradient(circle at 12% 16%, #8b70ff29 0%, transparent 42%),
-    radial-gradient(circle at 88% 82%, #26cede1c 0%, transparent 45%),
-    linear-gradient(160deg, #0b0e17 0%, #0f1424 100%);
+  background: var(--auth-stage-bg);
   overflow: hidden;
+}
+
+.auth-theme-corner {
+  position: absolute;
+  top: clamp(.75rem, 2vw, 1.25rem);
+  right: clamp(.75rem, 2vw, 1.25rem);
+  z-index: 4;
 }
 
 .auth-stage::before {
@@ -32,8 +35,8 @@
   inset: 0;
   pointer-events: none;
   background-image:
-    linear-gradient(to right, #94a5c310 1px, transparent 1px),
-    linear-gradient(to bottom, #94a5c310 1px, transparent 1px);
+    linear-gradient(to right, var(--auth-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--auth-grid-line) 1px, transparent 1px);
   background-size: 28px 28px;
   mask-image: radial-gradient(ellipse at 50% 45%, #000 30%, transparent 88%);
 }
@@ -46,11 +49,11 @@
   max-width: 74rem;
   min-height: min(44rem, calc(100svh - 10rem));
   margin: 0 auto;
-  border: 1px solid #2a394fcc;
+  border: 1px solid var(--auth-card-border);
   border-radius: 1.25rem;
   overflow: hidden;
-  background: #101829e6;
-  box-shadow: 0 1.5rem 4.5rem #040712a8;
+  background: var(--auth-card-bg);
+  box-shadow: var(--auth-card-shadow);
   backdrop-filter: blur(8px);
 }
 
@@ -61,11 +64,8 @@
   justify-content: space-between;
   gap: 1.75rem;
   padding: clamp(1.75rem, 3.8vw, 3.25rem);
-  border-right: 1px solid #2a394f99;
-  background:
-    radial-gradient(circle at 18% 12%, #8b70ff24 0%, transparent 52%),
-    radial-gradient(circle at 84% 92%, #26cede1a 0%, transparent 48%),
-    linear-gradient(155deg, #10192d 0%, #0c1220 100%);
+  border-right: 1px solid var(--auth-feature-border);
+  background: var(--auth-showcase-bg);
 }
 
 .showcase-top {
@@ -93,7 +93,7 @@
   height: 2.25rem;
   border-radius: .65rem;
   background: linear-gradient(145deg, #8b70ff, #26cede);
-  color: #090f1e;
+  color: #ffffff;
   font-size: 1.15rem;
   font-weight: 850;
 }
@@ -162,8 +162,8 @@
   gap: .85rem;
   padding: .85rem .95rem;
   border-radius: .85rem;
-  border: 1px solid #2a394f99;
-  background: #121c3080;
+  border: 1px solid var(--auth-feature-border);
+  background: var(--auth-feature-bg);
 }
 
 .feature-icon {
@@ -217,7 +217,7 @@
   justify-content: space-between;
   gap: .75rem;
   padding-top: 1rem;
-  border-top: 1px solid #2a394f80;
+  border-top: 1px solid var(--auth-feature-border);
   font-size: .84rem;
 }
 
@@ -239,7 +239,7 @@
   display: grid;
   align-content: center;
   padding: clamp(1.75rem, 3.8vw, 3.5rem);
-  background: #121c30c4;
+  background: var(--auth-content-bg);
 }
 
 :host ::ng-deep .auth-panel {
@@ -310,8 +310,8 @@
 :host ::ng-deep .auth-form .button-primary {
   margin-top: .45rem;
   background: var(--accent);
-  border-color: #aa96ff44;
-  color: #120c28;
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--on-accent);
   font-weight: 750;
   transition: background-color .18s ease, transform .15s ease;
 }
@@ -323,7 +323,7 @@
 :host ::ng-deep .auth-switch {
   margin: 1.35rem 0 0;
   padding-top: 1.1rem;
-  border-top: 1px solid #2a394f80;
+  border-top: 1px solid var(--auth-feature-border);
   text-align: center;
   color: var(--muted);
   font-size: .88rem;
@@ -358,7 +358,7 @@
     padding: 1.25rem 1.35rem;
     gap: .75rem;
     border-right: 0;
-    border-bottom: 1px solid #2a394f99;
+    border-bottom: 1px solid var(--auth-feature-border);
   }
   .showcase-body h2 {
     font-size: 1.25rem;

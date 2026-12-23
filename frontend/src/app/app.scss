@@ -3,7 +3,7 @@
 
 .site-header {
   border-bottom: 1px solid var(--border);
-  background: #101018eb;
+  background: var(--site-header-bg);
 }
 
 .header-inner {
@@ -72,20 +72,19 @@
 .legacy-store-link { margin-right: auto; }
 
 .store-shell {
-  --background: #090f1e;
-  --surface: #121c30;
-  --raised: #1d2940;
-  --input: #0e1626;
-  --border: #2a394f;
-  --text: #f2f6ff;
-  --muted: #94a5c3;
-  --accent: #8b70ff;
-  --accent-hover: #aa96ff;
-  --accent-text: #c2b3ff;
-  --store-cyan: #26cede;
-  --success: #34d6a7;
-  --danger: #fa7586;
-  background: #0c1220;
+  --background: var(--store-bg);
+  --surface: var(--store-surface);
+  --raised: var(--store-raised);
+  --input: var(--store-input);
+  --border: var(--store-border);
+  --text: var(--store-text);
+  --muted: var(--store-muted);
+  --accent: var(--store-accent);
+  --accent-hover: var(--store-accent-hover);
+  --accent-text: var(--store-accent-text);
+  --success: var(--store-success);
+  --danger: var(--store-danger);
+  background: var(--shell-bg);
   min-height: 100svh;
   display: flex;
   flex-direction: column;

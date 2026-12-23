@@ -5,7 +5,7 @@
   h2 { font-size: clamp(1.35rem, 2.1vw, 1.75rem); }
   .section-link { color: var(--store-cyan); text-decoration: none; font-size: .9rem; font-weight: 650; }
   .section-link:hover { text-decoration: underline; }
-  .button-primary { width: auto; color: #140d2d; }
+  .button-primary { width: auto; color: var(--on-accent); }
   .button-primary:disabled { color: var(--text); }
 }
 

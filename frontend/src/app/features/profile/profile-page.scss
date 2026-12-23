@@ -6,7 +6,7 @@
 .profile-panel { min-width: 0; padding: clamp(1.25rem, 2.2vw, 1.8rem); border: 1px solid var(--border); border-radius: 1.15rem; background: var(--surface); }
 .profile-panel h2 { font-size: clamp(1.2rem, 2vw, 1.5rem); overflow-wrap: anywhere; }
 .identity { display: flex; flex-direction: column; align-items: center; padding-top: clamp(1.75rem, 4vw, 3.5rem); text-align: center; }
-.avatar { display: grid; place-items: center; width: clamp(5rem, 11vw, 8.75rem); aspect-ratio: 1; margin-bottom: 1.25rem; border-radius: 50%; background: var(--accent); color: #160d2a; font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 750; }
+.avatar { display: grid; place-items: center; width: clamp(5rem, 11vw, 8.75rem); aspect-ratio: 1; margin-bottom: 1.25rem; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 750; }
 .profile-actions { width: 100%; display: grid; gap: .65rem; margin-top: 2rem; }
 .profile-actions .button { width: 100%; }
 .profile-details { margin: 1.5rem 0 0; }

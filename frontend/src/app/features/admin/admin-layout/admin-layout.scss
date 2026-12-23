@@ -10,8 +10,9 @@
 .brand-mark b { color: white; font-size: 1.15rem; }
 .brand small { color: var(--store-cyan); font-size: .72rem; }
 .account { font-size: .875rem; overflow-wrap: anywhere; }
+.toolbar-actions { display: inline-flex; align-items: center; gap: .75rem; }
 .avatar { flex: 0 0 2.15rem; width: 2.15rem; height: 2.15rem; display: grid; place-items: center;
-  border-radius: 50%; background: var(--accent); color: #160d2a; }
+  border-radius: 50%; background: var(--accent); color: var(--on-accent); }
 .menu { display: none; min-width: 2.75rem; min-height: 2.75rem; }
 .sidebar { grid-column: 1; grid-row: 2; background: var(--input); border-right: 1px solid var(--border);
   padding: 1.5rem .85rem; display: flex; flex-direction: column; gap: 1.5rem; }

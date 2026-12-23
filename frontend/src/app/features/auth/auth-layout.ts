@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
+import { ThemeToggle } from '../../shared/theme-toggle/theme-toggle';
 
 type AuthMode = 'login' | 'register' | 'forgot';
 
@@ -12,7 +13,7 @@ function detectMode(url: string): AuthMode {
 }
 
 @Component({
-  imports: [RouterLink, RouterOutlet],
+  imports: [RouterLink, RouterOutlet, ThemeToggle],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './auth-layout.html',
   styleUrl: './auth-layout.scss',

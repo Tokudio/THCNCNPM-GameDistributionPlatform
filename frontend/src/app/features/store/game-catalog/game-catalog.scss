@@ -36,7 +36,7 @@ input[type='radio'] { accent-color: var(--accent); }
 .count { margin: 0 0 1rem; }
 .game-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.15rem 1.55rem; }
 .pagination { display: flex; justify-content: center; flex-wrap: wrap; gap: .55rem; margin-top: 1.85rem; }
-.pagination button[aria-current] { background: var(--accent); color: #140d2d; }
+.pagination button[aria-current] { background: var(--accent); color: var(--on-accent); }
 .pagination button:disabled { opacity: .5; cursor: not-allowed; }
 .empty { min-height: min(36rem, 65vh); display: grid; align-content: center; justify-items: center; gap: 1rem; padding: 1.5rem; text-align: center; }
 .empty-disc { display: grid; place-items: center; }
@@ -45,11 +45,11 @@ input[type='radio'] { accent-color: var(--accent); }
 .empty p { margin: 0; }
 .empty .button { width: min(100%, 11.5rem); }
 .filter-dialog { color: var(--text); width: min(25rem, calc(100% - 1rem)); margin: auto 0 auto auto; max-height: 100dvh; padding: 3rem 1.25rem 1.25rem; }
-.filter-dialog::backdrop { background: #040815aa; }
+.filter-dialog::backdrop { background: var(--backdrop); }
 .close { position: absolute; top: .55rem; right: .65rem; }
 .category-pills { display: flex; flex-wrap: wrap; gap: .55rem; margin-top: 1rem; }
 .category-pills button { background: var(--raised); border: 0; color: var(--text); border-radius: 2rem; padding: .5rem 1rem; cursor: pointer; }
-.category-pills button[aria-pressed='true'] { background: var(--accent); color: #140d2d; }
+.category-pills button[aria-pressed='true'] { background: var(--accent); color: var(--on-accent); }
 @media (max-width: 56rem) {
   .catalog-layout { display: block; }
   .toolbar { grid-template-columns: minmax(0, 1fr) auto minmax(8rem, 12.5rem); gap: .6rem; }

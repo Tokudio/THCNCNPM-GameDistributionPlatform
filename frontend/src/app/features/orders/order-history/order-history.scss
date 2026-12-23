@@ -11,7 +11,7 @@
 .refund-banner {
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   margin-top: 1rem; padding: .85rem 1.1rem; border-radius: .85rem;
-  background: rgba(46, 204, 113, .13); border: 1px solid rgba(46, 204, 113, .38); color: var(--success);
+  background: var(--status-positive-bg); border: 1px solid var(--status-positive-border); color: var(--status-positive-text);
   font-size: .92rem; font-weight: 600;
 }
 .banner-close {
@@ -24,7 +24,7 @@
   background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
 }
 .filter-chip:hover { color: var(--text); border-color: var(--accent); }
-.filter-chip.active { background: var(--accent); border-color: var(--accent); color: #0b0e14; }
+.filter-chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 .order-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .95rem; }
 .order-card {
@@ -45,9 +45,9 @@ a.game-title:hover { color: var(--accent); }
   display: inline-flex; align-items: center; padding: .22rem .65rem; border-radius: 999px;
   font-size: .78rem; font-weight: 650; border: 1px solid transparent;
 }
-.refund-pill.pending { background: rgba(255, 195, 113, .14); color: #ffc371; border-color: rgba(255, 195, 113, .35); }
-.refund-pill.approved { background: rgba(56, 189, 248, .15); color: #38bdf8; border-color: rgba(56, 189, 248, .35); }
-.refund-pill.rejected { background: rgba(255, 107, 107, .14); color: var(--danger); border-color: rgba(255, 107, 107, .35); }
+.refund-pill.pending { background: var(--status-pending-bg); color: var(--status-pending-text); border-color: var(--status-pending-border); }
+.refund-pill.approved { background: var(--status-info-bg); color: var(--status-info-text); border-color: var(--status-info-border); }
+.refund-pill.rejected { background: var(--status-negative-bg); color: var(--status-negative-text); border-color: var(--status-negative-border); }
 .refund-pill.muted { background: var(--raised); color: var(--muted); border-color: var(--border); }
 .refund-note { color: var(--muted); font-size: .82rem; overflow-wrap: anywhere; }
 
@@ -60,18 +60,18 @@ a.game-title:hover { color: var(--accent); }
   display: inline-flex; align-items: center; padding: .3rem .75rem; border-radius: 999px;
   font-size: .82rem; font-weight: 700; white-space: nowrap; border: 1px solid transparent;
 }
-.status-badge.success { background: rgba(46, 204, 113, .14); color: var(--success); border-color: rgba(46, 204, 113, .35); }
-.status-badge.pending { background: rgba(255, 195, 113, .14); color: #ffc371; border-color: rgba(255, 195, 113, .35); }
-.status-badge.refunded { background: rgba(56, 189, 248, .15); color: #38bdf8; border-color: rgba(56, 189, 248, .35); }
-.status-badge.failed { background: rgba(255, 107, 107, .14); color: var(--danger); border-color: rgba(255, 107, 107, .35); }
+.status-badge.success { background: var(--status-positive-bg); color: var(--status-positive-text); border-color: var(--status-positive-border); }
+.status-badge.pending { background: var(--status-pending-bg); color: var(--status-pending-text); border-color: var(--status-pending-border); }
+.status-badge.refunded { background: var(--status-info-bg); color: var(--status-info-text); border-color: var(--status-info-border); }
+.status-badge.failed { background: var(--status-negative-bg); color: var(--status-negative-text); border-color: var(--status-negative-border); }
 
 .card-actions { display: flex; flex-wrap: wrap; gap: .55rem; align-items: center; }
 .card-actions .button { white-space: nowrap; }
 .button-refund {
-  padding: .55rem .95rem; border-radius: .65rem; border: 1px solid rgba(255, 195, 113, .45);
-  background: rgba(255, 195, 113, .12); color: #ffd28a; font: inherit; font-weight: 650; cursor: pointer;
+  padding: .55rem .95rem; border-radius: .65rem; border: 1px solid var(--status-pending-border);
+  background: var(--status-pending-bg); color: var(--status-pending-text); font: inherit; font-weight: 650; cursor: pointer;
 }
-.button-refund:hover { background: rgba(255, 195, 113, .22); border-color: #ffc371; }
+.button-refund:hover { filter: brightness(1.06); border-color: var(--warning); }
 
 .actions { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; margin-top: 1rem; }
 
@@ -85,12 +85,12 @@ a.game-title:hover { color: var(--accent); }
 
 .modal-backdrop {
   position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1rem;
-  background: rgba(5, 8, 15, .75); backdrop-filter: blur(4px);
+  background: var(--backdrop); backdrop-filter: blur(4px);
 }
 .refund-modal {
   width: min(100%, 34rem); background: var(--surface); border: 1px solid var(--border);
   border-radius: 1rem; padding: 1.35rem 1.5rem; display: grid; gap: 1rem;
-  box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+  box-shadow: var(--shadow-popover);
 }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
 .modal-head h2 { margin: 0; font-size: 1.18rem; }
@@ -103,10 +103,10 @@ a.game-title:hover { color: var(--accent); }
   padding: .85rem 1rem; border-radius: .75rem; background: var(--raised); border: 1px solid var(--border);
 }
 .modal-summary .label { display: block; color: var(--muted); font-size: .78rem; margin-bottom: .2rem; }
-.refund-amount { color: #38bdf8; }
+.refund-amount { color: var(--info); }
 .modal-policy {
   margin: 0; padding: .75rem .9rem; border-radius: .7rem; font-size: .88rem; line-height: 1.5;
-  background: rgba(56, 189, 248, .09); border: 1px solid rgba(56, 189, 248, .28); color: var(--text);
+  background: var(--status-info-bg); border: 1px solid var(--status-info-border); color: var(--text);
 }
 .field { display: grid; gap: .4rem; font-size: .9rem; }
 .field textarea {
@@ -117,7 +117,7 @@ a.game-title:hover { color: var(--accent); }
 .char-count { color: var(--muted); font-size: .78rem; text-align: right; }
 .modal-error {
   margin: 0; padding: .65rem .85rem; border-radius: .65rem; font-size: .88rem;
-  background: rgba(255, 107, 107, .14); border: 1px solid rgba(255, 107, 107, .35); color: var(--danger);
+  background: var(--status-negative-bg); border: 1px solid var(--status-negative-border); color: var(--status-negative-text);
 }
 .modal-actions { display: flex; justify-content: flex-end; gap: .65rem; }
 

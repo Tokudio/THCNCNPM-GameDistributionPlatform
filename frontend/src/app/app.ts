@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { Router, RouterLink, RouterOutlet } from '@angular/router';
 import { loginUrl } from './core/auth/auth.guards';
 import { AuthService } from './core/auth/auth.service';
+import { ThemeService } from './core/services/theme.service';
 import { AiChatbox } from './features/ai/ai-chatbox';
 import { StoreFooter } from './features/store/components/store-footer/store-footer';
 import { StoreHeader } from './features/store/components/store-header/store-header';
@@ -20,6 +21,7 @@ import { StoreHeader } from './features/store/components/store-header/store-head
 })
 export class App {
   protected readonly auth = inject(AuthService);
+  protected readonly theme = inject(ThemeService);
   private readonly document = inject(DOCUMENT);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
   private readonly router = inject(Router);

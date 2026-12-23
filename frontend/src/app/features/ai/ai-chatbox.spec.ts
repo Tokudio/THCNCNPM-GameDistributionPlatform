@@ -34,7 +34,10 @@ describe('GameVault AI Assistant', () => {
     expect(dialog.hasAttribute('open')).toBe(false);
     root.querySelector<HTMLButtonElement>('.launcher')!.click();
     expect(dialog.hasAttribute('open')).toBe(true);
-    expect(root.querySelector('#chat-title')?.textContent).toContain('GameVault AI Assistant');
+    expect(root.querySelector('#chat-title')?.textContent).toContain('Trợ lý AI GameVault');
+    expect(root.querySelector('.launcher svg.chatbox-icon')).not.toBeNull();
+    expect(root.querySelector('.header-avatar svg.chatbox-icon')).not.toBeNull();
+    expect(root.querySelectorAll('.suggestions button')).toHaveLength(4);
     expect(root.querySelector('.empty')).not.toBeNull();
     expect(root.querySelector<HTMLButtonElement>('.send')!.disabled).toBe(true);
     root.querySelector<HTMLButtonElement>('.close')!.click();
@@ -70,6 +73,30 @@ describe('GameVault AI Assistant', () => {
     const sources = root.querySelectorAll<HTMLAnchorElement>('.sources a');
     expect(sources).toHaveLength(1);
     expect(sources[0].getAttribute('href')).toContain('/store/games/');
+    expect(root.querySelector('.reply-avatar svg.chatbox-icon')).not.toBeNull();
+  });
+
+  it('sends quick suggestion immediately on click and displays typing indicator while waiting', async () => {
+    const { fixture, root, http } = mount();
+    await fixture.whenStable();
+
+    const suggestionBtn = root.querySelector<HTMLButtonElement>('.suggestions button')!;
+    const expectedText = suggestionBtn.querySelector('span:last-child')!.textContent!.trim();
+    suggestionBtn.click();
+    fixture.detectChanges();
+
+    expect(root.querySelector('.typing-dots')).not.toBeNull();
+    const req = http.expectOne({ method: 'POST', url: api });
+    expect(req.request.body).toEqual({ message: expectedText });
+    req.flush({
+      answer: 'Bạn có thể thanh toán qua VNPay hoặc Ví của tôi.',
+      sources: [{ title: 'Ví của tôi', url: '/wallet', sourceType: 'Guide' }],
+    });
+    fixture.detectChanges();
+
+    expect(root.querySelector('.typing-dots')).toBeNull();
+    expect(root.querySelector('.reply-avatar svg.chatbox-icon')).not.toBeNull();
+    expect(root.querySelector('.sources a')?.textContent).toContain('↗');
   });
 
   it('renders provider configuration and rate errors without a fake answer', async () => {

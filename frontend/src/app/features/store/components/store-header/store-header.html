@@ -55,8 +55,9 @@
         }
       </nav>
     </div>
-    @if (auth.currentUser()) {
-      <div class="header-utilities">
+    <div class="header-utilities">
+      <app-theme-toggle />
+      @if (auth.currentUser()) {
         @if (walletBalance.summary(); as balance) {
           <a class="button button-secondary wallet-balance-pill" routerLink="/wallet" routerLinkActive="active"
             ariaCurrentWhenActive="page"
@@ -71,7 +72,7 @@
           ariaCurrentWhenActive="page" [attr.aria-label]="labels.wishlist" [attr.title]="labels.wishlist"
           (click)="closeNavigation()"><span aria-hidden="true">♡</span></a>
         <app-notification-bell />
-      </div>
-    }
+      }
+    </div>
   </div>
 </header>

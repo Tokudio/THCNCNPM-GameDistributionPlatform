@@ -1,72 +1,124 @@
 <section class="admin-page" aria-labelledby="page-title">
   <header class="page-heading">
-    <h1 id="page-title">Categories</h1>
-    <button type="button" class="button button-primary" [disabled]="busy() || loading()" (click)="edit(null)">New category</button>
+    <div>
+      <h1 id="page-title">Quản lý danh mục</h1>
+      <p class="subtitle">Tổ chức các thể loại trò chơi hiển thị trên cửa hàng công khai GameVault.</p>
+    </div>
+    <button type="button" class="button button-primary" [disabled]="busy() || loading()" (click)="edit(null)">+ Danh mục mới</button>
   </header>
+
   @if (notice()) { <p class="notice notice-success" role="status">{{ notice() }}</p> }
   @if (actionError()) { <p class="notice notice-error" role="alert">{{ actionError() }}</p> }
+
   @if (deleting(); as category) {
-    <div class="panel confirmation" role="group" aria-label="Confirm category deletion">
-      <p>Delete <strong>{{ category.name }}</strong>? Categories assigned to games must be unlinked first.</p>
+    <div class="panel confirmation" role="group" aria-label="Xác nhận xóa danh mục">
+      <p>Xóa danh mục <strong>{{ category.name }}</strong>? Các danh mục đang gắn với trò chơi cần được gỡ liên kết trước.</p>
       <div class="actions">
-        <button type="button" class="button button-secondary" [disabled]="busy()" (click)="remove()">Confirm delete</button>
-        <button type="button" class="button button-quiet" [disabled]="busy()" (click)="deleting.set(null)">Cancel</button>
+        <button type="button" class="button button-secondary" [disabled]="busy()" (click)="remove()">Xác nhận xóa</button>
+        <button type="button" class="button button-quiet" [disabled]="busy()" (click)="deleting.set(null)">Hủy</button>
       </div>
     </div>
   }
+
   <div class="category-layout">
-    <section class="panel" aria-labelledby="category-list-title" [attr.aria-busy]="loading()">
-      <h2 id="category-list-title">Category list</h2>
+    <section class="panel list-panel" aria-labelledby="category-list-title" [attr.aria-busy]="loading()">
+      <div class="list-head">
+        <div class="list-title-row">
+          <h2 id="category-list-title">Danh sách danh mục</h2>
+          @if (!loading() && !loadError()) {
+            <span class="count-pill">{{ filteredCategories().length }} / {{ categories().length }} danh mục</span>
+          }
+        </div>
+        <input
+          type="search"
+          class="quick-search"
+          aria-label="Lọc nhanh danh mục"
+          placeholder="Lọc nhanh theo tên hoặc slug..."
+          [value]="searchQuery()"
+          (input)="searchQuery.set($any($event.target).value)" />
+      </div>
+
       @if (loading()) {
-        <p class="muted" role="status">Loading categories…</p>
+        <p class="muted" role="status">Đang tải danh sách danh mục…</p>
       } @else if (loadError()) {
         <p class="notice notice-error" role="alert">{{ loadError() }}</p>
-        <button type="button" class="button button-secondary" (click)="load()">Retry</button>
+        <button type="button" class="button button-secondary" (click)="load()">Thử lại</button>
       } @else {
         <ul class="category-list">
-          @for (category of categories(); track category.id) {
-            <li>
-              <div class="category-summary">
-                <strong>{{ category.name }}</strong>
-                <span class="muted">{{ category.slug }}</span>
-                <small>{{ category.isActive ? 'Active' : 'Inactive' }}{{ category.isDefault ? ' · Default' : '' }}</small>
+          @for (category of filteredCategories(); track category.id; let idx = $index) {
+            <li class="category-row" [class.editing-row]="editing()?.id === category.id">
+              <div class="category-main">
+                <span class="cat-badge" [attr.data-tone]="idx % 4" aria-hidden="true">{{ iconFor(category, idx) }}</span>
+                <div class="category-summary">
+                  <div class="name-line">
+                    <strong>{{ category.name }}</strong>
+                    <span class="pill" [class.active]="category.isActive" [class.inactive]="!category.isActive">
+                      {{ category.isActive ? 'Đang hiển thị' : 'Đang ẩn' }}
+                    </span>
+                    @if (category.isDefault) {
+                      <span class="pill default-pill">Mặc định</span>
+                    }
+                  </div>
+                  <span class="slug">{{ category.slug }}</span>
+                  @if (category.description) {
+                    <p class="cat-desc">{{ category.description }}</p>
+                  }
+                </div>
               </div>
               <div class="actions">
-                <button type="button" class="button button-secondary" [disabled]="busy() || loading()" (click)="edit(category)" [attr.aria-label]="'Edit ' + category.name">Edit</button>
+                <button type="button" class="button button-secondary" [disabled]="busy() || loading()"
+                  (click)="edit(category)" [attr.aria-label]="'Chỉnh sửa ' + category.name">Chỉnh sửa</button>
                 @if (!category.isDefault) {
-                  <button type="button" class="button button-quiet" [disabled]="busy() || loading()" (click)="confirmDelete(category)" [attr.aria-label]="'Delete ' + category.name">Delete</button>
+                  <button type="button" class="button button-quiet delete-btn" [disabled]="busy() || loading()"
+                    (click)="confirmDelete(category)" [attr.aria-label]="'Xóa ' + category.name">Xóa</button>
                 }
               </div>
             </li>
           } @empty {
-            <li class="muted">There are no categories yet.</li>
+            <li class="empty-row muted">
+              {{ searchQuery().trim() ? 'Không tìm thấy danh mục phù hợp.' : 'Chưa có danh mục nào.' }}
+            </li>
           }
         </ul>
       }
     </section>
-    <section class="panel" aria-labelledby="category-form-title">
-      <h2 id="category-form-title">{{ editing() ? 'Edit category' : 'Add category' }}</h2>
+
+    <section class="panel form-panel" aria-labelledby="category-form-title">
+      <div class="form-head">
+        <h2 id="category-form-title">{{ editing() ? 'Chỉnh sửa danh mục' : 'Thêm danh mục' }}</h2>
+        @if (editing(); as current) {
+          <span class="editing-pill">Đang chỉnh sửa: {{ current.name }}</span>
+        }
+      </div>
       <form [formGroup]="form" (ngSubmit)="save()" novalidate>
         <fieldset [disabled]="busy() || loading()">
           <div class="field">
-            <label for="category-name">Name</label>
-            <input #nameInput id="category-name" formControlName="name" maxlength="100" required />
+            <label for="category-name">Tên danh mục</label>
+            <input #nameInput id="category-name" formControlName="name" maxlength="100" required placeholder="Ví dụ: Chiến thuật" />
           </div>
           <div class="field">
-            <label for="category-slug">Slug</label>
-            <input id="category-slug" formControlName="slug" maxlength="150" required aria-describedby="category-slug-help" />
-            <small id="category-slug-help">{{ editing()?.isDefault ? 'The slug of a default category is fixed.' : 'Use lowercase letters, digits and hyphens.' }}</small>
+            <label for="category-slug">Đường dẫn (Slug)</label>
+            <input id="category-slug" formControlName="slug" maxlength="150" required aria-describedby="category-slug-help" placeholder="vi-du: strategy" />
+            <small id="category-slug-help">
+              {{ editing()?.isDefault ? 'Đường dẫn (Slug) của danh mục mặc định được cố định.' : 'Chỉ dùng chữ thường, chữ số và dấu gạch ngang.' }}
+            </small>
           </div>
           <div class="field">
-            <label for="category-description">Description</label>
-            <textarea id="category-description" formControlName="description" maxlength="1000" rows="3"></textarea>
+            <label for="category-description">Mô tả</label>
+            <textarea id="category-description" formControlName="description" maxlength="1000" rows="3"
+              placeholder="Mô tả ngắn gọn về thể loại này..."></textarea>
           </div>
-          <label><input type="checkbox" formControlName="isActive" /> Visible in the public catalog</label>
-          <div class="actions">
+          <label class="checkbox-row">
+            <input type="checkbox" formControlName="isActive" />
+            <span>Hiển thị trên cửa hàng công khai</span>
+          </label>
+          <div class="actions form-actions">
             <button type="submit" class="button button-primary" [disabled]="form.invalid || busy() || loading()">
-              {{ busy() ? 'Working…' : editing() ? 'Save category' : 'Add category' }}
+              {{ busy() ? 'Đang xử lý…' : editing() ? 'Lưu thay đổi' : 'Thêm danh mục' }}
             </button>
-            @if (editing()) { <button type="button" class="button button-quiet" (click)="edit(null)">Cancel edit</button> }
+            @if (editing()) {
+              <button type="button" class="button button-secondary" (click)="edit(null)">Hủy</button>
+            }
           </div>
         </fieldset>
       </form>

@@ -1,18 +1,25 @@
-import { DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { Subject, catchError, map, of, startWith, switchMap } from 'rxjs';
+import { GameArtwork } from '../../store/components/game-artwork/game-artwork';
+import { formatMoney } from '../../store/store-presentation';
 import { AdminGameService } from '../admin-game.service';
 import { catalogError } from '../catalog-http';
-import { GameFilters, GameSort, GameStatus, GameSummary, Page, gameStatusLabels } from '../catalog.models';
+import { Category, GameFilters, GameSort, GameStatus, GameSummary, Page } from '../catalog.models';
 import { CategoryService } from '../category.service';
 
 type ListState = { loading: true } | { loading: false; page: Page<GameSummary> } | { loading: false; error: string };
 
+const statusLabelsVi: Record<GameStatus, string> = {
+  [GameStatus.Draft]: 'Bản nháp',
+  [GameStatus.Published]: 'Đang phát hành',
+  [GameStatus.Archived]: 'Đã lưu trữ',
+};
+
 @Component({
-  imports: [DecimalPipe, ReactiveFormsModule, RouterLink],
+  imports: [ReactiveFormsModule, RouterLink, GameArtwork],
   templateUrl: './game-list.html',
   styleUrl: './game-list.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -22,7 +29,7 @@ export class GameList {
   private readonly fb = inject(FormBuilder);
   private readonly requests = new Subject<{ filters: GameFilters; page: number }>();
   protected readonly statuses = GameStatus;
-  protected readonly statusLabels = gameStatusLabels;
+  protected readonly statusLabels = statusLabelsVi;
   protected readonly sort = GameSort;
   protected readonly filters = this.fb.group({
     search: this.fb.nonNullable.control('', Validators.maxLength(200)),
@@ -47,6 +54,26 @@ export class GameList {
     )),
   ), { requireSync: true });
 
+  protected readonly stats = computed(() => {
+    const current = this.state();
+    if (current.loading || 'error' in current) {
+      return { total: 0, published: 0, free: 0, draftOrArchived: 0, ready: false };
+    }
+    const items = current.page.items;
+    const published = items.filter(game => game.status === GameStatus.Published).length;
+    const free = items.filter(game => this.finalPrice(game) === 0).length;
+    const draftOrArchived = items.filter(
+      game => game.status === GameStatus.Draft || game.status === GameStatus.Archived,
+    ).length;
+    return {
+      total: current.page.totalCount,
+      published,
+      free,
+      draftOrArchived,
+      ready: true,
+    };
+  });
+
   protected get invalidPriceRange(): boolean {
     const { minPrice, maxPrice } = this.filters.getRawValue();
     return minPrice !== null && maxPrice !== null && minPrice > maxPrice;
@@ -59,6 +86,19 @@ export class GameList {
     this.goTo(1);
   }
 
+  protected resetFilters(): void {
+    this.filters.reset({
+      search: '',
+      categoryId: '',
+      status: null,
+      minPrice: null,
+      maxPrice: null,
+      sort: GameSort.Newest,
+    });
+    this.applied = this.filters.getRawValue();
+    this.goTo(1);
+  }
+
   protected goTo(page: number): void {
     this.currentPage = page;
     this.requests.next({ filters: this.applied, page });
@@ -66,5 +106,28 @@ export class GameList {
 
   protected retry(): void {
     this.goTo(this.currentPage);
+  }
+
+  protected finalPrice(game: GameSummary): number {
+    if (game.price <= 0) return 0;
+    const discount = Math.min(100, Math.max(0, game.discountPercent ?? 0));
+    return Math.round(game.price * (100 - discount)) / 100;
+  }
+
+  protected isFree(game: GameSummary): boolean {
+    return this.finalPrice(game) === 0;
+  }
+
+  protected hasDiscount(game: GameSummary): boolean {
+    return game.price > 0 && (game.discountPercent ?? 0) > 0;
+  }
+
+  protected formatPrice(amount: number, currency: string): string {
+    return formatMoney(amount.toFixed(2), currency);
+  }
+
+  protected categoriesOf(game: GameSummary): Category[] {
+    const withCats = game as GameSummary & { categories?: Category[] };
+    return Array.isArray(withCats.categories) ? withCats.categories.slice(0, 3) : [];
   }
 }

@@ -24,7 +24,12 @@ public sealed record WalletTransactionResponse(Guid Id, string Sequence, WalletT
     string BalanceBefore, string BalanceAfter, Guid? TopupRequestId, Guid? PaymentId, DateTime PostedAtUtc);
 public sealed record WalletTopupResponse(Guid Id, string Amount, string Currency, WalletTopupStatus Status,
     DateTime RequestedAtUtc, DateTime? ReviewedAtUtc, string? RejectionReason);
-public sealed record AdminWalletTopupResponse(Guid UserId, Guid? ReviewedByUserId, WalletTopupResponse Topup);
+public sealed record AdminWalletTopupResponse(
+    Guid UserId,
+    Guid? ReviewedByUserId,
+    WalletTopupResponse Topup,
+    bool CanReview = true,
+    bool AllowSelfReview = false);
 public sealed record WalletOperationReceipt(Guid Id, int HttpStatus, string OutcomeCode,
     DateTime CompletedAtUtc, WalletTopupResponse Topup);
 

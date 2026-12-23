@@ -11,8 +11,8 @@
   display: flex; align-items: center; justify-content: space-between; gap: 1rem;
   padding: .85rem 1rem; border-radius: .75rem; margin-bottom: 1rem; font-size: .9rem; font-weight: 600;
 }
-.notice.success { background: rgba(46, 204, 113, .14); border: 1px solid rgba(46, 204, 113, .38); color: var(--success); }
-.notice.error { background: rgba(255, 107, 107, .14); border: 1px solid rgba(255, 107, 107, .38); color: var(--danger); }
+.notice.success { background: var(--status-positive-bg); border: 1px solid var(--status-positive-border); color: var(--status-positive-text); }
+.notice.error { background: var(--status-negative-bg); border: 1px solid var(--status-negative-border); color: var(--status-negative-text); }
 .close-btn { border: 0; background: transparent; color: inherit; font-size: 1.2rem; cursor: pointer; }
 
 .toolbar {
@@ -25,7 +25,7 @@
   background: var(--surface); color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
 }
 .chip:hover { color: var(--text); border-color: var(--accent); }
-.chip.active { background: var(--accent); border-color: var(--accent); color: #0b0e14; }
+.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 
 .search-form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
 .search-form input {
@@ -56,15 +56,15 @@
 
 .amount-box { text-align: right; display: grid; align-content: start; gap: .15rem; }
 .amount-label { color: var(--muted); font-size: .78rem; }
-.amount-value { font-size: 1.12rem; color: #38bdf8; white-space: nowrap; }
+.amount-value { font-size: 1.12rem; color: var(--info); white-space: nowrap; }
 
 .badge {
   display: inline-flex; align-items: center; padding: .22rem .68rem; border-radius: 999px;
   font-size: .78rem; font-weight: 700; border: 1px solid transparent;
 }
-.badge.pending { background: rgba(255, 195, 113, .14); color: #ffc371; border-color: rgba(255, 195, 113, .35); }
-.badge.positive { background: rgba(46, 204, 113, .14); color: var(--success); border-color: rgba(46, 204, 113, .35); }
-.badge.negative { background: rgba(255, 107, 107, .14); color: var(--danger); border-color: rgba(255, 107, 107, .35); }
+.badge.pending { background: var(--status-pending-bg); color: var(--status-pending-text); border-color: var(--status-pending-border); }
+.badge.positive { background: var(--status-positive-bg); color: var(--status-positive-text); border-color: var(--status-positive-border); }
+.badge.negative { background: var(--status-negative-bg); color: var(--status-negative-text); border-color: var(--status-negative-border); }
 
 .reason-box, .admin-note {
   padding: .75rem .9rem; border-radius: .7rem; background: var(--raised); border: 1px solid var(--border);
@@ -86,12 +86,12 @@
   background: var(--raised); color: var(--text); font: inherit; font-weight: 650; cursor: pointer;
 }
 .btn:disabled { opacity: .55; cursor: not-allowed; }
-.btn-primary { background: var(--accent); border-color: var(--accent); color: #0b0e14; }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .btn-secondary:hover:not(:disabled) { border-color: var(--accent); }
-.btn-approve { background: rgba(46, 204, 113, .16); border-color: rgba(46, 204, 113, .45); color: var(--success); }
-.btn-approve:hover:not(:disabled) { background: rgba(46, 204, 113, .26); }
-.btn-reject { background: rgba(255, 107, 107, .14); border-color: rgba(255, 107, 107, .45); color: var(--danger); }
-.btn-reject:hover:not(:disabled) { background: rgba(255, 107, 107, .24); }
+.btn-approve { background: var(--status-positive-bg); border-color: var(--status-positive-border); color: var(--status-positive-text); }
+.btn-approve:hover:not(:disabled) { filter: brightness(1.06); }
+.btn-reject { background: var(--status-negative-bg); border-color: var(--status-negative-border); color: var(--status-negative-text); }
+.btn-reject:hover:not(:disabled) { filter: brightness(1.06); }
 
 .paging { display: flex; justify-content: center; align-items: center; gap: .85rem; margin-top: 1.4rem; color: var(--muted); }
 

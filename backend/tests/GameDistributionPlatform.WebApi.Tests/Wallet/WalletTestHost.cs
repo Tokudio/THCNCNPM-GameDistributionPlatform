@@ -17,7 +17,11 @@ using Xunit;
 
 namespace GameDistributionPlatform.WebApi.Tests.WalletTests;
 
-internal sealed class WalletTestHost(bool enabled = true, bool useFakeGuard = true, bool checkoutReady = true)
+internal sealed class WalletTestHost(
+    bool enabled = true,
+    bool useFakeGuard = true,
+    bool checkoutReady = true,
+    bool allowSelfReviewInLocalDev = false)
     : CustomWebApplicationFactory
 {
     protected override bool IndependentConnections => true;
@@ -49,6 +53,24 @@ internal sealed class WalletTestHost(bool enabled = true, bool useFakeGuard = tr
             services.AddDbContext<AppDbContext>(options => options.AddInterceptors(WriteFault, CommitFault));
             services.RemoveAll<TimeProvider>();
             services.AddSingleton<TimeProvider>(Clock);
+            if (allowSelfReviewInLocalDev)
+            {
+                services.RemoveAll<GameDistributionPlatform.Application.Wallet.WalletOptions>();
+                services.AddScoped(_ => new GameDistributionPlatform.Application.Wallet.WalletOptions
+                {
+                    Enabled = enabled,
+                    LimitsApproved = true,
+                    MinimumTopup = 10_000m,
+                    MaximumTopup = 5_000_000m,
+                    MaximumCredit24Hours = 10_000_000m,
+                    MaximumBalance = 20_000_000m,
+                    AllowedServer = "OfflineFixture",
+                    AllowedCatalog = "WalletOfflineFixture",
+                    SchemaMigrationId = "WalletOfflineFixture",
+                    LocalMainDevelopment = true,
+                    AllowSelfReviewInLocalDevelopment = true,
+                });
+            }
             if (enabled && useFakeGuard)
             {
                 services.RemoveAll<IWalletDatabaseGuard>();

@@ -44,6 +44,8 @@ export interface AdminWalletTopup {
   userId: string;
   reviewedByUserId: string | null;
   topup: WalletTopup;
+  canReview?: boolean;
+  allowSelfReview?: boolean;
 }
 
 export interface WalletReceipt {

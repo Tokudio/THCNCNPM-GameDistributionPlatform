@@ -14,7 +14,7 @@
 .card:hover {
   border-color: var(--accent);
   background: var(--raised);
-  box-shadow: 0 10px 24px #04081466;
+  box-shadow: var(--shadow-card);
 }
 .cover-wrap {
   position: relative;
@@ -42,13 +42,13 @@
   top: .5rem;
   left: .5rem;
   background: var(--store-cyan);
-  color: #08121f;
+  color: var(--on-cyan);
 }
 .owned-badge {
   bottom: .5rem;
   left: .5rem;
   background: #0a2924eb;
-  color: var(--success);
+  color: #5eead4;
   border: 1px solid #34d6a766;
 }
 .cover-arrow {

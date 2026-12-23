@@ -55,19 +55,24 @@ public sealed class VnPayService(
                 .SingleOrDefaultAsync(cancellationToken)
                 ?? throw new NotFoundException("Order was not found.");
 
-            if (order.Status == OrderStatus.Paid)
+            if (order.Status == OrderStatus.Paid || order.Payments.Any(payment => payment.Status == PaymentStatus.Succeeded))
             {
-                throw new ConflictException("This order is already paid.");
+                throw new ConflictException("Đơn hàng này đã được thanh toán trước đó.");
+            }
+
+            if (order.Status == OrderStatus.Refunded)
+            {
+                throw new ConflictException("Đơn hàng này đã được hoàn tiền, không thể thanh toán lại.");
             }
 
             if (order.Status == OrderStatus.Cancelled)
             {
-                throw new ConflictException("This order was cancelled.");
+                throw new ConflictException("Đơn hàng này đã bị hủy.");
             }
 
             if (order.Status != OrderStatus.Pending || order.TotalAmount <= 0 || order.Items.Count != 1)
             {
-                throw new ConflictException("This order cannot accept a VNPay payment.");
+                throw new ConflictException("Đơn hàng này không thể thanh toán qua VNPay.");
             }
 
             if (!string.Equals(order.Currency, "VND", StringComparison.OrdinalIgnoreCase))
@@ -95,6 +100,13 @@ public sealed class VnPayService(
 
             var nowOffset = clock.GetUtcNow();
             var nowUtc = nowOffset.UtcDateTime;
+            foreach (var pendingAttempt in order.Payments.Where(row => row.Status == PaymentStatus.Pending))
+            {
+                pendingAttempt.Status = PaymentStatus.Failed;
+                pendingAttempt.CompletedAt = nowUtc;
+                pendingAttempt.FailureReason = "Đã thay thế bằng phiên thanh toán VNPay mới.";
+            }
+
             var attemptNumber = order.Payments.Count == 0
                 ? 1
                 : order.Payments.Max(payment => payment.AttemptNumber) + 1;

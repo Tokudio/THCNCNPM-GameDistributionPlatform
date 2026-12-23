@@ -40,8 +40,11 @@ export class TopupDetail {
   });
   protected readonly self = computed(() => {
     const data = this.adminData();
+    if (!data) return false;
+    if (typeof data.canReview === 'boolean') return !data.canReview;
+    if (data.allowSelfReview === true) return false;
     const user = this.auth.currentUser();
-    return !!data && !!user && data.userId.toLowerCase() === user.id.toLowerCase();
+    return !!user && data.userId.toLowerCase() === user.id.toLowerCase();
   });
   protected readonly pending = WalletTopupStatus.Pending;
   private readonly choice = signal<{ id: string; session: symbol; decision: Decision } | null>(null);
