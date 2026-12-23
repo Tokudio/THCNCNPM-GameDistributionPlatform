@@ -57,6 +57,16 @@
     </div>
     @if (auth.currentUser()) {
       <div class="header-utilities">
+        @if (walletBalance.summary(); as balance) {
+          <a class="button button-secondary wallet-balance-pill" routerLink="/wallet" routerLinkActive="active"
+            ariaCurrentWhenActive="page"
+            [attr.aria-label]="labels.wallet + ' — Số dư ' + walletMoney(balance.balance, balance.currency)"
+            [attr.title]="labels.wallet + ' (' + walletMoney(balance.balance, balance.currency) + ')'"
+            (click)="closeNavigation()">
+            <span class="wallet-icon" aria-hidden="true">◈</span>
+            <span class="wallet-amount">{{ walletMoney(balance.balance, balance.currency) }}</span>
+          </a>
+        }
         <a class="button button-secondary wishlist-shortcut" routerLink="/wishlist" routerLinkActive="active"
           ariaCurrentWhenActive="page" [attr.aria-label]="labels.wishlist" [attr.title]="labels.wishlist"
           (click)="closeNavigation()"><span aria-hidden="true">♡</span></a>

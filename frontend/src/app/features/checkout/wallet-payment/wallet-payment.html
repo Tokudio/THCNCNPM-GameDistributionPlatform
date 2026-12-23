@@ -17,7 +17,7 @@
     <button class="button button-secondary" type="button" (click)="wallet.reload()">Tải lại số dư</button>
   } @else if (reason(); as message) {
     @if (!active()) {
-      <p class="notice" role="status">{{ message }} <a routerLink="/wallet">Ví của tôi</a></p>
+      <p class="notice" role="status">{{ message }} <a routerLink="/wallet">Nạp thêm tại Ví của tôi</a></p>
     }
   }
 

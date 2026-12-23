@@ -18,6 +18,7 @@ import {
   SupportSenderRole,
 } from '../../core/models/support.models';
 import { NotificationApiService } from '../../core/services/notification-api.service';
+import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { SUPPORT_HUB_FACTORY, SupportHubClient } from '../../core/services/support-chat.service';
 import { AdminLayout } from '../admin/admin-layout/admin-layout';
 import { AiChatbox } from '../ai/ai-chatbox';
@@ -112,6 +113,7 @@ describe('Live Support Chat (User & Admin)', () => {
         provideHttpClientTesting(),
         { provide: SUPPORT_HUB_FACTORY, useValue: () => fakeHub },
         { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
+        { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } },
       ],
     });
     auth = TestBed.inject(AuthService);

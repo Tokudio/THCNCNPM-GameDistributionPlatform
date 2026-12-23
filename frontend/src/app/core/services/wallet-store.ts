@@ -1,11 +1,12 @@
 import { computed, DestroyRef, effect, inject, Injectable, Signal, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
-import { catchError, EMPTY, filter, map, Observable, of, startWith, Subject, switchMap, takeUntil } from 'rxjs';
+import { catchError, EMPTY, filter, map, Observable, of, startWith, Subject, switchMap, takeUntil, tap } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import {
   CreateWalletTopup, ReviewWalletTopup, WalletPage, WalletReceipt, WalletTopup, WalletTopupStatus,
 } from '../models/wallet.models';
 import { WalletApiService, WalletProblem, walletProblem } from './wallet-api.service';
+import { WalletBalanceStore } from './wallet-balance-store';
 
 type Intent =
   | { kind: 'create-topup' | 'demo-topup'; key: string; body: CreateWalletTopup }
@@ -36,11 +37,13 @@ const idle = { ...loading, loading: false };
 export class WalletStore {
   private readonly api = inject(WalletApiService);
   private readonly auth = inject(AuthService);
+  private readonly balanceStore = inject(WalletBalanceStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly revision = signal(0);
   private readonly current = signal<Operation | null>(null);
   private readonly session = this.auth.verifiedSessionScope;
   private readonly sessionChanges = toObservable(this.session);
+  private activeSummaryWatchers = 0;
   readonly admin = computed(() => this.auth.currentUser()?.roles.includes('Admin') === true);
 
   readonly action = computed(() => {
@@ -68,7 +71,13 @@ export class WalletStore {
   }
 
   summary() {
-    return this.watch(() => true, () => this.api.summary());
+    this.activeSummaryWatchers++;
+    inject(DestroyRef).onDestroy(() => {
+      this.activeSummaryWatchers = Math.max(0, this.activeSummaryWatchers - 1);
+    });
+    return this.watch(() => true, () => this.api.summary().pipe(
+      tap(value => this.balanceStore.setSummary(value)),
+    ));
   }
 
   transactions(enabled = () => true) {
@@ -147,6 +156,9 @@ export class WalletStore {
 
   refresh(): void {
     this.revision.update(value => value + 1);
+    if (this.activeSummaryWatchers === 0 && (this.balanceStore.summary() !== null || this.balanceStore.unavailable())) {
+      this.balanceStore.refresh();
+    }
   }
 
   private begin(intent: Intent): void {
@@ -207,6 +219,9 @@ export class WalletStore {
         : 'Yêu cầu nạp tiền đã được từ chối.';
     this.current.set({ ...entry, phase: 'confirmed', message, topup, receipt });
     this.revision.update(value => value + 1);
+    if (this.activeSummaryWatchers === 0 && this.balanceStore.summary() !== null) {
+      this.balanceStore.refresh();
+    }
   }
 
   private watch<Q, T>(

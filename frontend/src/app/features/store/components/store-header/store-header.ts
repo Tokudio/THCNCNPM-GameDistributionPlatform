@@ -1,7 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, inject, output, signal, viewChild } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../../../../core/auth/auth.service';
+import { WalletBalanceStore } from '../../../../core/services/wallet-balance-store';
 import { NotificationBell } from '../../../notifications/notification-bell';
+import { money } from '../../../wallet/wallet-presentation';
 
 const headerText = {
   brand: 'Trang chủ Game Distribution',
@@ -39,6 +41,8 @@ export class StoreHeader {
   protected readonly text = headerText;
   protected readonly auth = inject(AuthService);
   protected readonly router = inject(Router);
+  protected readonly walletBalance = inject(WalletBalanceStore);
+  protected readonly walletMoney = money;
   protected readonly open = signal(false);
   protected readonly accountOpen = signal(false);
   private readonly accountTrigger = viewChild<ElementRef<HTMLButtonElement>>('accountTrigger');
@@ -51,6 +55,11 @@ export class StoreHeader {
       this.router.lastSuccessfulNavigation();
       this.auth.currentUser();
       this.closeNavigation();
+    });
+    effect(() => {
+      if (this.auth.verifiedSessionScope()) {
+        this.walletBalance.ensureLoaded();
+      }
     });
   }
 

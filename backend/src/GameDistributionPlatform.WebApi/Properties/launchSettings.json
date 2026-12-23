@@ -1,4 +1,4 @@
-﻿{
+{
   "$schema": "https://json.schemastore.org/launchsettings.json",
   "profiles": {
     "http": {
@@ -8,7 +8,19 @@
       "launchUrl": "swagger",
       "applicationUrl": "http://localhost:5105",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__DefaultConnection": "Server=lpc:LAPTOP-UI1V2NBG;Database=GameDistributionPlatformDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5;Connect Retry Count=0;MultipleActiveResultSets=False;Application Name=GDP.LocalHttp",
+        "Wallet__LocalMainDevelopment": "true",
+        "Wallet__Enabled": "true",
+        "Wallet__DemoInstantTopup": "false",
+        "Wallet__AllowedServer": "LAPTOP-UI1V2NBG",
+        "Wallet__AllowedCatalog": "GameDistributionPlatformDb",
+        "Wallet__SchemaMigrationId": "20261211004923_EnforceSingleSucceededPaymentPerOrder",
+        "Wallet__LimitsApproved": "true",
+        "Wallet__MinimumTopup": "10000",
+        "Wallet__MaximumTopup": "5000000",
+        "Wallet__MaximumCredit24Hours": "10000000",
+        "Wallet__MaximumBalance": "20000000"
       }
     },
     "https": {
@@ -18,7 +30,19 @@
       "launchUrl": "swagger",
       "applicationUrl": "https://localhost:7255;http://localhost:5105",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development"
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "ConnectionStrings__DefaultConnection": "Server=lpc:LAPTOP-UI1V2NBG;Database=GameDistributionPlatformDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5;Connect Retry Count=0;MultipleActiveResultSets=False;Application Name=GDP.LocalHttps",
+        "Wallet__LocalMainDevelopment": "true",
+        "Wallet__Enabled": "true",
+        "Wallet__DemoInstantTopup": "false",
+        "Wallet__AllowedServer": "LAPTOP-UI1V2NBG",
+        "Wallet__AllowedCatalog": "GameDistributionPlatformDb",
+        "Wallet__SchemaMigrationId": "20261211004923_EnforceSingleSucceededPaymentPerOrder",
+        "Wallet__LimitsApproved": "true",
+        "Wallet__MinimumTopup": "10000",
+        "Wallet__MaximumTopup": "5000000",
+        "Wallet__MaximumCredit24Hours": "10000000",
+        "Wallet__MaximumBalance": "20000000"
       }
     },
     "GameDistributionPlatform (Main)": {
@@ -33,10 +57,18 @@
         "ConnectionStrings__DefaultConnection": "Server=lpc:LAPTOP-UI1V2NBG;Database=GameDistributionPlatformDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;Connect Timeout=5;Connect Retry Count=0;MultipleActiveResultSets=False;Application Name=GDP.LocalMain",
         "Jwt__Issuer": "GameDistributionPlatform.LocalMain",
         "Jwt__Audience": "GameDistributionPlatform.LocalMain.Web",
-        "LocalMain__Enabled": "true",
-        "Wallet__LocalMainDevelopment": "false",
-        "Wallet__Enabled": "false",
-        "Wallet__DemoInstantTopup": "false"
+        "LocalMain__Enabled": "false",
+        "Wallet__LocalMainDevelopment": "true",
+        "Wallet__Enabled": "true",
+        "Wallet__DemoInstantTopup": "false",
+        "Wallet__AllowedServer": "LAPTOP-UI1V2NBG",
+        "Wallet__AllowedCatalog": "GameDistributionPlatformDb",
+        "Wallet__SchemaMigrationId": "20261211004923_EnforceSingleSucceededPaymentPerOrder",
+        "Wallet__LimitsApproved": "true",
+        "Wallet__MinimumTopup": "10000",
+        "Wallet__MaximumTopup": "5000000",
+        "Wallet__MaximumCredit24Hours": "10000000",
+        "Wallet__MaximumBalance": "20000000"
       }
     },
     "Wallet Demo (Main)": {

@@ -94,6 +94,14 @@ public sealed class LocalMainWalletGateTests
         Assert.Equal(0, intercept.Opening);
     }
 
+    [Fact]
+    public void SchemaCheckMatchesCurrentWalletTransactionColumnCount()
+    {
+        var guardType = WebApi.GetType("GameDistributionPlatform.WebApi.Hosting.SqlServerWalletDatabaseGuard", true)!;
+        var schemaCheck = (string)guardType.GetField("SchemaCheck", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+        Assert.Contains("('dbo.WalletTransactions',        'SELECT', 12)", schemaCheck);
+    }
+
     private sealed class ConnectionProbe : DbConnectionInterceptor
     {
         public int Opening { get; private set; }

@@ -12,6 +12,7 @@ import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
 import { Category, GameDetails, GameStatus, Page } from '../../core/models/game-store.models';
 import { NotificationApiService } from '../../core/services/notification-api.service';
+import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreFooter } from './components/store-footer/store-footer';
 import { StoreHeader } from './components/store-header/store-header';
 
@@ -67,6 +68,7 @@ describe('Storefront UI upgrades (Hero slider, GameCard, Header, Footer)', () =>
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
         { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
+        { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } },
       ],
     });
     http = TestBed.inject(HttpTestingController);

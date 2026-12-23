@@ -14,6 +14,7 @@ import { Order, OrderStatus, PaymentStatus } from '../../core/models/order.model
 import { LibraryGame, LibraryGameDetail } from '../../core/models/user-library.models';
 import { StoreHeader } from '../store/components/store-header/store-header';
 import { NotificationApiService } from '../../core/services/notification-api.service';
+import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 
 const base = '/api/v1/library/my';
 const gameId = '144d1387-dc08-4c39-99c2-a2665a43b2b8';
@@ -58,6 +59,7 @@ describe('Phase 8 User Library', () => {
         list: () => of({ items: [], totalPages: 0 }), summary: () => of({ averageRating: 0, totalReviews: 0 }), mine: () => of(null),
       } },
       { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
+      { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);

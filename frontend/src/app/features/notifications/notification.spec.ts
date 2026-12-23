@@ -10,6 +10,7 @@ import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
 import { InAppNotification } from '../../core/services/notification-api.service';
+import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from '../store/components/store-header/store-header';
 import { gameArtworkUrl } from '../store/store-presentation';
 
@@ -31,7 +32,8 @@ describe('Notification Center', () => {
   beforeEach(() => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])),
-      provideHttpClientTesting()] });
+      provideHttpClientTesting(),
+      { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } }] });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
   });

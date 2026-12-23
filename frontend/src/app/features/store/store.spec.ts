@@ -12,6 +12,7 @@ import { Category, GameDetails, GameSort, GameStatus, MediaType, Page } from '..
 import { GameStoreService } from '../../core/services/game-store.service';
 import { NotificationApiService } from '../../core/services/notification-api.service';
 import { ReviewApiService } from '../../core/services/review-api.service';
+import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from './components/store-header/store-header';
 import { gamePrice } from './store-presentation';
 
@@ -52,6 +53,7 @@ describe('Public Store', () => {
         list: () => of({ items: [], totalPages: 0 }), summary: () => of({ averageRating: 0, totalReviews: 0 }), mine: () => of(null),
       } },
       { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
+      { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);

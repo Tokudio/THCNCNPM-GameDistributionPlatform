@@ -11,6 +11,7 @@ import { postLoginUrl } from '../../core/auth/auth.guards';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
 import { WalletStatus, WalletTopup, WalletTopupStatus } from '../../core/models/wallet.models';
+import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from '../store/components/store-header/store-header';
 import { NotificationApiService } from '../../core/services/notification-api.service';
 import { amountError, money } from './wallet-presentation';
@@ -101,16 +102,43 @@ describe('Wallet screens and routes', () => {
     http.expectNone(api);
   });
 
-  it('renders a Wallet link for signed-in users and hides it after logout', async () => {
+  it('renders a Wallet link and live balance pill for signed-in users and hides both after logout', async () => {
     const header = TestBed.createComponent(StoreHeader);
     header.detectChanges();
     expect(header.nativeElement.querySelector('a[href="/wallet"]')).toBeNull();
+    expect(header.nativeElement.querySelector('.wallet-balance-pill')).toBeNull();
+
     await login();
     header.detectChanges();
+    get(api).flush(wallet);
+    header.detectChanges();
+
     expect(header.nativeElement.querySelector('a[href="/wallet"]')?.textContent).toContain('Ví của tôi');
+    const pill = header.nativeElement.querySelector('.wallet-balance-pill') as HTMLAnchorElement | null;
+    expect(pill).not.toBeNull();
+    expect(pill?.getAttribute('href')).toBe('/wallet');
+    expect(pill?.textContent).toContain('125.000,50 ₫');
+
+    // Refresh updates the header balance pill immediately without N+1 requests
+    TestBed.inject(WalletBalanceStore).refresh();
+    get(api).flush({ ...wallet, balance: '300000.00' });
+    header.detectChanges();
+    expect(header.nativeElement.querySelector('.wallet-balance-pill')?.textContent).toContain('300.000 ₫');
+
     auth.logout();
     header.detectChanges();
     expect(header.nativeElement.querySelector('a[href="/wallet"]')).toBeNull();
+    expect(header.nativeElement.querySelector('.wallet-balance-pill')).toBeNull();
+  });
+
+  it('hides the header balance pill gracefully when Wallet API reports unavailable', async () => {
+    const header = TestBed.createComponent(StoreHeader);
+    header.detectChanges();
+    await login();
+    header.detectChanges();
+    get(api).flush({ code: 'wallet_unavailable' }, { status: 404, statusText: 'Not Found' });
+    header.detectChanges();
+    expect(header.nativeElement.querySelector('.wallet-balance-pill')).toBeNull();
   });
 
   it('keeps the same auth scope on role refresh and rotates it on re-login as the same account', async () => {

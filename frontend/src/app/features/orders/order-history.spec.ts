@@ -11,6 +11,7 @@ import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
 import { Page } from '../../core/models/game-store.models';
 import { OrderStatus, OrderSummary, PaymentMethod, PaymentStatus } from '../../core/models/order.models';
+import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from '../store/components/store-header/store-header';
 
 const myOrdersUrl = '/api/v1/orders/my';
@@ -90,6 +91,7 @@ describe('OrderHistory page', () => {
         provideRouter(routes),
         provideHttpClient(withInterceptors([authInterceptor])),
         provideHttpClientTesting(),
+        { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } },
       ],
     });
     auth = TestBed.inject(AuthService);
