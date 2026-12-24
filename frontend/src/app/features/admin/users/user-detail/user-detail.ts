@@ -25,7 +25,48 @@ export class UserDetail {
   protected readonly initial = accountInitial;
   protected readonly statusLabel = accountStatusLabel;
   protected readonly busy = signal(false);
+  protected readonly roleBusy = signal(false);
+  protected readonly pendingRole = signal<'Admin' | 'User' | null>(null);
   protected readonly feedback = signal<{ id: string; success: boolean; text: string } | null>(null);
+
+  protected isAdminUser(user: AdminUserSummary): boolean {
+    return user.roles.includes('Admin');
+  }
+
+  protected roleLabel(role: string): string {
+    return role === 'Admin' ? 'Quản trị viên' : 'Người dùng';
+  }
+
+  protected requestRoleChange(user: AdminUserSummary, targetRole: 'Admin' | 'User', dialog: HTMLDialogElement): void {
+    if (this.roleBusy() || this.auth.currentUser()?.id === user.id) return;
+    if ((targetRole === 'Admin') === this.isAdminUser(user)) return;
+    this.pendingRole.set(targetRole);
+    dialog.showModal();
+  }
+
+  protected saveRole(user: AdminUserSummary, dialog: HTMLDialogElement): void {
+    const targetRole = this.pendingRole();
+    if (!targetRole || this.roleBusy() || this.auth.currentUser()?.id === user.id) return;
+    dialog.close();
+    this.roleBusy.set(true);
+    this.feedback.set(null);
+    const routeId = this.route.snapshot.paramMap.get('id');
+    this.api.updateUserRole(user.id, targetRole).pipe(
+      takeUntilDestroyed(this.destroyRef),
+      finalize(() => {
+        this.roleBusy.set(false);
+        this.pendingRole.set(null);
+      }),
+    ).subscribe({
+      next: () => {
+        if (this.route.snapshot.paramMap.get('id') !== routeId) return;
+        const label = targetRole === 'Admin' ? 'Quản trị viên' : 'Người dùng';
+        this.feedback.set({ id: user.id, success: true, text: `Đã cập nhật vai trò tài khoản thành ${label}.` });
+        this.detail.reload();
+      },
+      error: error => this.feedback.set({ id: user.id, success: false, text: adminError(error, 'Không tìm thấy tài khoản.') }),
+    });
+  }
 
   protected saveStatus(user: AdminUserSummary, dialog: HTMLDialogElement): void {
     if (this.busy() || this.auth.currentUser()?.id === user.id) return;

@@ -20,11 +20,38 @@ public sealed class GameReview
     public string? Comment { get; private set; }
     public DateTime CreatedAtUtc { get; private set; }
     public DateTime? UpdatedAtUtc { get; private set; }
+    public bool IsHidden { get; private set; }
+    public string? ModerationNote { get; private set; }
+    public Guid? ModeratedByAdminId { get; private set; }
+    public DateTime? ModeratedAt { get; private set; }
 
     public void Edit(int rating, string? comment, DateTime now)
     {
         SetContent(rating, comment);
         UpdatedAtUtc = now;
+    }
+
+    public void Hide(Guid adminId, string? note, DateTime nowUtc)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(adminId, Guid.Empty);
+        var trimmed = string.IsNullOrWhiteSpace(note) ? null : note.Trim();
+        if (trimmed is not null && trimmed.Length > 300)
+        {
+            throw new ArgumentOutOfRangeException(nameof(note));
+        }
+
+        IsHidden = true;
+        ModerationNote = trimmed;
+        ModeratedByAdminId = adminId;
+        ModeratedAt = DateTime.SpecifyKind(nowUtc, DateTimeKind.Utc);
+    }
+
+    public void Restore()
+    {
+        IsHidden = false;
+        ModerationNote = null;
+        ModeratedByAdminId = null;
+        ModeratedAt = null;
     }
 
     private void SetContent(int rating, string? comment)

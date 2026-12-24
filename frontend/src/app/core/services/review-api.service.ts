@@ -12,6 +12,9 @@ export interface Review {
   isMine: boolean;
   createdAtUtc: string;
   updatedAtUtc: string | null;
+  isHidden?: boolean;
+  moderationNote?: string | null;
+  moderatedAt?: string | null;
 }
 
 export interface ReviewPage {
@@ -85,6 +88,22 @@ export class ReviewApiService {
 
   delete(game: string, review: string) {
     return this.http.delete<void>(this.url(game, review), { context: this.context() }).pipe(timeout(10000));
+  }
+
+  hideReview(reviewId: string, reason: string | null) {
+    return this.http.post<Review>(
+      `${API_BASE}/admin/reviews/${encodeURIComponent(reviewId)}/hide`,
+      { reason: reason?.trim() || null },
+      { context: this.context() },
+    ).pipe(timeout(10000));
+  }
+
+  restoreReview(reviewId: string) {
+    return this.http.post<Review>(
+      `${API_BASE}/admin/reviews/${encodeURIComponent(reviewId)}/restore`,
+      {},
+      { context: this.context() },
+    ).pipe(timeout(10000));
   }
 
   private url(game: string, review?: string) {

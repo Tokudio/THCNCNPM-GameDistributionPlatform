@@ -128,6 +128,7 @@
             </div>
           </div>
         </section>
+
         <section class="panel" aria-labelledby="categories-title">
           <h2 id="categories-title">Thể loại</h2>
           <div class="category-options" role="group" aria-labelledby="categories-title"
@@ -141,22 +142,50 @@
           </div>
           @if (categoryError) { <p id="category-error" class="field-error" role="alert">{{ categoryError }}</p> }
         </section>
+
         <section class="panel" aria-labelledby="media-title">
           <h2 id="media-title">Hình ảnh &amp; Video</h2>
+          @if (uploadError()) {
+            <p class="notice notice-error" role="alert">{{ uploadError() }}</p>
+          }
           <div class="form-grid">
             <div class="field">
               @let coverError = fieldError(form.controls.coverImageUrl, 'URL ảnh bìa');
               <label for="cover-url">URL ảnh bìa</label>
-              <input id="cover-url" type="text" inputmode="url" formControlName="coverImageUrl" maxlength="500"
-                [attr.aria-invalid]="coverError ? 'true' : null" [attr.aria-describedby]="coverError ? 'cover-error' : 'media-help'" />
+              <div class="upload-row">
+                <input id="cover-url" type="text" inputmode="url" formControlName="coverImageUrl" maxlength="500"
+                  [attr.aria-invalid]="coverError ? 'true' : null" [attr.aria-describedby]="coverError ? 'cover-error' : 'media-help'" />
+                <label class="button button-secondary upload-btn" [class.disabled]="uploadingSlot() !== null">
+                  {{ uploadingSlot() === 'cover' ? 'Đang tải…' : 'Tải ảnh lên' }}
+                  <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    [disabled]="uploadingSlot() !== null" (change)="uploadImage($event, 'cover')" hidden />
+                </label>
+              </div>
               @if (coverError) { <small id="cover-error" class="field-error">{{ coverError }}</small> }
+              @if (previewUrl(form.controls.coverImageUrl.value); as coverPreview) {
+                <div class="image-preview">
+                  <img [src]="coverPreview" alt="Xem trước ảnh bìa" />
+                </div>
+              }
             </div>
             <div class="field">
               @let bannerError = fieldError(form.controls.bannerImageUrl, 'URL ảnh banner');
               <label for="banner-url">URL ảnh banner</label>
-              <input id="banner-url" type="url" formControlName="bannerImageUrl" maxlength="500"
-                [attr.aria-invalid]="bannerError ? 'true' : null" [attr.aria-describedby]="bannerError ? 'banner-error' : 'media-help'" />
+              <div class="upload-row">
+                <input id="banner-url" type="text" inputmode="url" formControlName="bannerImageUrl" maxlength="500"
+                  [attr.aria-invalid]="bannerError ? 'true' : null" [attr.aria-describedby]="bannerError ? 'banner-error' : 'media-help'" />
+                <label class="button button-secondary upload-btn" [class.disabled]="uploadingSlot() !== null">
+                  {{ uploadingSlot() === 'banner' ? 'Đang tải…' : 'Tải ảnh lên' }}
+                  <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    [disabled]="uploadingSlot() !== null" (change)="uploadImage($event, 'banner')" hidden />
+                </label>
+              </div>
               @if (bannerError) { <small id="banner-error" class="field-error">{{ bannerError }}</small> }
+              @if (previewUrl(form.controls.bannerImageUrl.value); as bannerPreview) {
+                <div class="image-preview banner-preview">
+                  <img [src]="bannerPreview" alt="Xem trước ảnh banner" />
+                </div>
+              }
             </div>
             <div class="field full">
               @let trailerError = fieldError(form.controls.trailerUrl, 'URL trailer');
@@ -166,7 +195,7 @@
               @if (trailerError) { <small id="trailer-error" class="field-error">{{ trailerError }}</small> }
             </div>
           </div>
-          <small id="media-help">Sử dụng đường dẫn HTTP hoặc HTTPS đầy đủ.</small>
+          <small id="media-help">Nhập đường dẫn HTTP/HTTPS đầy đủ hoặc tải ảnh trực tiếp (JPG, PNG, WebP tối đa 5 MB).</small>
           @for (item of media.controls; track item; let index = $index) {
             @let rowError = fieldError(item, 'Mục media');
             <fieldset class="media-row" [formGroup]="item" [attr.aria-describedby]="rowError ? 'media-row-error-' + index : null">
@@ -174,14 +203,28 @@
               <div class="field">
                 @let urlError = mediaUrlError(item, index);
                 <label [for]="'media-url-' + index">Đường dẫn (URL)</label>
-                <input [id]="'media-url-' + index" type="url" formControlName="mediaUrl" maxlength="500" required
-                  [attr.aria-invalid]="urlError ? 'true' : null" [attr.aria-describedby]="urlError ? 'media-url-error-' + index : 'media-help'" />
+                <div class="upload-row">
+                  <input [id]="'media-url-' + index" type="text" inputmode="url" formControlName="mediaUrl" maxlength="500" required
+                    [attr.aria-invalid]="urlError ? 'true' : null" [attr.aria-describedby]="urlError ? 'media-url-error-' + index : 'media-help'" />
+                  @if (item.controls.type.value === mediaType.Image) {
+                    <label class="button button-secondary upload-btn" [class.disabled]="uploadingSlot() !== null">
+                      {{ uploadingSlot() === 'media-' + index ? 'Đang tải…' : 'Tải ảnh lên' }}
+                      <input type="file" accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                        [disabled]="uploadingSlot() !== null" (change)="uploadImage($event, index)" hidden />
+                    </label>
+                  }
+                </div>
                 @if (urlError) { <small [id]="'media-url-error-' + index" class="field-error">{{ urlError }}</small> }
+                @if (item.controls.type.value === mediaType.Image && previewUrl(item.controls.mediaUrl.value); as shotPreview) {
+                  <div class="image-preview shot-preview">
+                    <img [src]="shotPreview" [alt]="'Xem trước ảnh chụp màn hình ' + (index + 1)" />
+                  </div>
+                }
               </div>
               <div class="field">
                 @let typeError = fieldError(item.controls.type, 'Loại media', 'Chọn Ảnh hoặc Video.');
                 <label [for]="'media-type-' + index">Loại</label>
-                <select [id]="'media-type-' + index" formControlName="type"
+                <select [id]="'media-type-' + index" formControlName="type" (change)="onMediaTypeChange(index)"
                   [attr.aria-invalid]="typeError ? 'true' : null" [attr.aria-describedby]="typeError ? 'media-type-error-' + index : null">
                   <option [ngValue]="mediaType.Image">Ảnh</option>
                   <option [ngValue]="mediaType.Video">Video</option>
@@ -202,11 +245,55 @@
           @if (mediaError) { <p class="field-error" role="alert">{{ mediaError }}</p> }
           <button type="button" class="button button-secondary add-media" (click)="addMedia()" [disabled]="media.length >= 100">+ Thêm URL media</button>
         </section>
+
         <div class="actions">
           <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">{{ saving() ? 'Đang xử lý…' : gameId() ? 'Lưu thay đổi' : 'Tạo bản nháp' }}</button>
           <a class="button button-quiet" routerLink="/admin/games">Hủy</a>
         </div>
       </fieldset>
     </form>
+
+    @if (gameId()) {
+      <section class="panel package-panel" aria-labelledby="package-title">
+        <div class="package-head">
+          <div>
+            <h2 id="package-title">Tệp cài đặt trò chơi (.zip)</h2>
+            <p class="muted">Tải lên gói cài đặt riêng (tối đa 50 MB) lưu an toàn ngoài thư mục công khai, hoặc sử dụng gói mặc định của GameVault.</p>
+          </div>
+          @if (packageInfo()?.hasCustomPackage) {
+            <span class="pkg-badge pkg-custom">Gói tùy chỉnh</span>
+          } @else {
+            <span class="pkg-badge pkg-default">Gói mặc định GameVault</span>
+          }
+        </div>
+        @if (packageError()) {
+          <p class="notice notice-error" role="alert">{{ packageError() }}</p>
+        }
+        @if (packageNotice()) {
+          <p class="notice notice-success" role="status">{{ packageNotice() }}</p>
+        }
+        @if (packageInfo(); as pkg) {
+          @if (pkg.hasCustomPackage) {
+            <p class="pkg-meta">
+              <strong>{{ pkg.fileName }}</strong>
+              @if (pkg.sizeBytes) { · {{ formatBytes(pkg.sizeBytes) }} }
+              @if (pkg.updatedAt) { · Cập nhật {{ pkg.updatedAt | date:'dd/MM/yyyy HH:mm':'+0700' }} }
+            </p>
+          } @else {
+            <p class="pkg-meta muted">Hiện đang dùng gói tải xuống mặc định (<code>{{ pkg.fileName }}</code> gồm <code>README.txt</code> &amp; <code>game-manifest.json</code>).</p>
+          }
+        }
+        <div class="actions">
+          <label class="button button-secondary upload-btn" [class.disabled]="packageBusy()">
+            {{ packageBusy() ? 'Đang xử lý…' : packageInfo()?.hasCustomPackage ? 'Thay thế tệp .zip' : 'Tải lên tệp .zip' }}
+            <input id="game-package-file" type="file" accept=".zip,application/zip"
+              [disabled]="packageBusy()" (change)="uploadGamePackage($event)" hidden />
+          </label>
+          @if (packageInfo()?.hasCustomPackage) {
+            <button type="button" class="button button-quiet" [disabled]="packageBusy()" (click)="deleteGamePackage()">Xóa tệp</button>
+          }
+        </div>
+      </section>
+    }
   }
 </section>

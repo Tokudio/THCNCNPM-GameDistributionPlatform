@@ -2,6 +2,13 @@
 h2, h3 { margin-top: 0; }
 a { color: var(--accent-text); }
 .card, form { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; background: var(--input); }
+.card.hidden-review { border-style: dashed; border-color: var(--danger); opacity: .88; }
+.review-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .5rem; }
+.mod-badge { display: inline-block; padding: .18rem .6rem; border-radius: 999px; background: var(--raised); color: var(--danger); border: 1px solid var(--danger); font-size: .75rem; font-weight: 700; }
+.mod-note { margin: .35rem 0; font-size: .85rem; color: var(--muted); font-style: italic; }
+.mod-actions { margin-top: .7rem; padding-top: .6rem; border-top: 1px solid var(--border); }
+.mod-form input { display: block; width: 100%; padding: .5rem .65rem; box-sizing: border-box; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: .4rem; font: inherit; }
+.mod-btn { padding: .35rem .75rem; font-size: .82rem; }
 .comment { white-space: pre-wrap; overflow-wrap: anywhere; }
 .stars { margin-inline: .4rem; color: var(--review-stars); }
 .actions, .rating { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }

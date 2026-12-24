@@ -285,6 +285,21 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.Property<Guid>("GameId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<bool>("IsHidden")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("ModeratedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ModeratedByAdminId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("ModerationNote")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
                     b.Property<int>("Rating")
                         .HasColumnType("int");
 
@@ -714,6 +729,11 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.Property<Guid>("GameId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("LicenseKey")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
                     b.Property<Guid>("OrderItemId")
                         .HasColumnType("uniqueidentifier");
 
@@ -726,6 +746,9 @@ namespace GameDistributionPlatform.Infrastructure.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("GameId");
+
+                    b.HasIndex("LicenseKey")
+                        .IsUnique();
 
                     b.HasIndex("OrderItemId")
                         .IsUnique();

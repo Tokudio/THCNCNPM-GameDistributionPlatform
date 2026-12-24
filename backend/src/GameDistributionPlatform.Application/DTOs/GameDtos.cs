@@ -130,34 +130,40 @@ public sealed class SaveGameRequest : IValidatableObject
             yield return new ValidationResult("Choose distinct, valid category IDs.", [nameof(CategoryIds)]);
         }
 
-        if (CoverImageUrl is not null && CatalogInput.WebUri(CoverImageUrl) is null && !CatalogInput.IsSampleCover(CoverImageUrl))
+        if (CoverImageUrl is not null && CatalogInput.NormalizedImageMediaUrl(CoverImageUrl, allowSampleCover: true) is null)
         {
-            yield return new ValidationResult("Enter an HTTP(S) URL or a bundled sample cover path.", [nameof(CoverImageUrl)]);
+            yield return new ValidationResult("Enter an HTTP(S) URL, an uploaded image path, or a bundled sample cover path.", [nameof(CoverImageUrl)]);
         }
 
-        foreach (var (field, value) in new[] { (nameof(BannerImageUrl), BannerImageUrl), (nameof(TrailerUrl), TrailerUrl) })
+        if (BannerImageUrl is not null && CatalogInput.NormalizedImageMediaUrl(BannerImageUrl) is null)
         {
-            if (value is not null && CatalogInput.WebUri(value) is null)
-            {
-                yield return new ValidationResult("Enter an absolute HTTP or HTTPS URL.", [field]);
-            }
+            yield return new ValidationResult("Enter an absolute HTTP(S) URL or an uploaded image path.", [nameof(BannerImageUrl)]);
+        }
+
+        if (TrailerUrl is not null && CatalogInput.WebUri(TrailerUrl) is null)
+        {
+            yield return new ValidationResult("Enter an absolute HTTP or HTTPS URL.", [nameof(TrailerUrl)]);
         }
 
         var media = new HashSet<(MediaType, string)>();
         for (var i = 0; i < Media.Count; i++)
         {
             var item = Media[i];
-            if (item is null || item.MediaUrl is not { Length: > 0 and <= 500 } ||
-                CatalogInput.WebUri(item.MediaUrl) is not Uri uri ||
-                !Enum.IsDefined(item.Type) || item.DisplayOrder < 0)
+            var normalizedUrl = item is null || item.MediaUrl is not { Length: > 0 and <= 500 } || !Enum.IsDefined(item.Type)
+                ? null
+                : item.Type == MediaType.Image
+                    ? CatalogInput.NormalizedImageMediaUrl(item.MediaUrl)
+                    : CatalogInput.WebUri(item.MediaUrl)?.AbsoluteUri;
+
+            if (item is null || normalizedUrl is null || item.DisplayOrder < 0)
             {
                 yield return new ValidationResult(
-                    "Each media item needs a valid HTTP or HTTPS URL, type and nonnegative display order.",
+                    "Each media item needs a valid HTTP(S) or uploaded image URL, type and nonnegative display order.",
                     [$"{nameof(Media)}[{i}]"]);
                 continue;
             }
 
-            if (!media.Add((item.Type, uri.AbsoluteUri)))
+            if (!media.Add((item.Type, normalizedUrl.ToLowerInvariant())))
             {
                 yield return new ValidationResult("Media URL and type pairs must be unique.", [$"{nameof(Media)}[{i}]"]);
             }

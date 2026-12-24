@@ -3,6 +3,7 @@ using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Infrastructure.Data;
+using GameDistributionPlatform.Infrastructure.Data.Seeding;
 using GameDistributionPlatform.Infrastructure.Identity;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.SqlClient;
@@ -87,6 +88,82 @@ public sealed class AdminUserService(AppDbContext db, UserManager<ApplicationUse
         catch (Exception error) when (error is DbUpdateConcurrencyException || error.GetBaseException() is SqlException { Number: 1205 })
         {
             throw new ConflictException("Trạng thái tài khoản vừa thay đổi. Hãy tải lại và thử lại.");
+        }
+    }
+
+    public async Task UpdateRoleAsync(Guid actorId, Guid id, string role, CancellationToken cancellationToken)
+    {
+        var normalizedTargetRole = role?.Trim();
+        if (normalizedTargetRole is not (SeedConstants.AppRoles.Admin or SeedConstants.AppRoles.User))
+        {
+            throw new BadRequestException("Vai trò chỉ hỗ trợ Admin hoặc User.");
+        }
+
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+            var roles = db.Database.IsSqlServer()
+                ? db.Roles.FromSqlInterpolated($"SELECT * FROM [AspNetRoles] WITH (UPDLOCK, HOLDLOCK) WHERE [NormalizedName] = {NormalizedAdmin}")
+                : db.Roles.Where(r => r.NormalizedName == NormalizedAdmin);
+            var adminRoleId = await roles.Select(r => (Guid?)r.Id).SingleOrDefaultAsync(cancellationToken);
+            var activeAdmins = db.Users.AsNoTracking().Where(user => user.IsActive &&
+                db.UserRoles.Any(link => link.UserId == user.Id && link.RoleId == adminRoleId));
+
+            if (!await activeAdmins.AnyAsync(user => user.Id == actorId, cancellationToken))
+            {
+                throw new UnauthorizedException("Phiên quản trị không còn hiệu lực.");
+            }
+
+            var target = await db.Users.SingleOrDefaultAsync(user => user.Id == id, cancellationToken)
+                ?? throw new NotFoundException("Không tìm thấy tài khoản.");
+
+            var currentRoles = await userManager.GetRolesAsync(target);
+            var isCurrentlyAdmin = currentRoles.Contains(SeedConstants.AppRoles.Admin, StringComparer.OrdinalIgnoreCase);
+
+            if (normalizedTargetRole != SeedConstants.AppRoles.Admin && target.Id == actorId)
+            {
+                throw new ConflictException("Bạn không thể tự hạ quyền quản trị của chính mình.");
+            }
+
+            if (normalizedTargetRole != SeedConstants.AppRoles.Admin && isCurrentlyAdmin && target.IsActive &&
+                !await activeAdmins.AnyAsync(user => user.Id != id, cancellationToken))
+            {
+                throw new ConflictException("Hệ thống phải có ít nhất một Quản trị viên đang hoạt động.");
+            }
+
+            if (currentRoles.Count == 1 && currentRoles.Contains(normalizedTargetRole, StringComparer.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var rolesToRemove = currentRoles
+                .Where(existing => !string.Equals(existing, normalizedTargetRole, StringComparison.OrdinalIgnoreCase))
+                .ToArray();
+            if (rolesToRemove.Length > 0)
+            {
+                var removeResult = await userManager.RemoveFromRolesAsync(target, rolesToRemove);
+                if (!removeResult.Succeeded)
+                {
+                    throw new ConflictException("Không thể cập nhật vai trò tài khoản. Hãy tải lại và thử lại.");
+                }
+            }
+
+            if (!currentRoles.Contains(normalizedTargetRole, StringComparer.OrdinalIgnoreCase))
+            {
+                var addResult = await userManager.AddToRoleAsync(target, normalizedTargetRole);
+                if (!addResult.Succeeded)
+                {
+                    throw new ConflictException("Không thể gán vai trò mới cho tài khoản. Hãy tải lại và thử lại.");
+                }
+            }
+
+            await userManager.UpdateSecurityStampAsync(target);
+            await transaction.CommitAsync(cancellationToken);
+        }
+        catch (Exception error) when (error is DbUpdateConcurrencyException || error.GetBaseException() is SqlException { Number: 1205 })
+        {
+            throw new ConflictException("Vai trò tài khoản vừa thay đổi. Hãy tải lại và thử lại.");
         }
     }
 

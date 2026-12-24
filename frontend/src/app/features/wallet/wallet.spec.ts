@@ -14,6 +14,7 @@ import { WalletStatus, WalletTopup, WalletTopupStatus } from '../../core/models/
 import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from '../store/components/store-header/store-header';
 import { NotificationApiService } from '../../core/services/notification-api.service';
+import { AdminPendingStore } from '../../core/services/admin-pending.store';
 import { amountError, money } from './wallet-presentation';
 
 const api = '/api/v1/wallet/my';
@@ -54,6 +55,7 @@ describe('Wallet screens and routes', () => {
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
       { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
+      { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
     ] });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);

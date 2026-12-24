@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -6,9 +7,13 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { Subject, catchError, combineLatest, finalize, forkJoin, of, startWith, switchMap } from 'rxjs';
 import { AdminGameService } from '../admin-game.service';
 import { catalogError } from '../catalog-http';
-import { Category, GameDetails, GameInput, GameMediaInput, GameStatus, MediaType, gameStatusLabels } from '../catalog.models';
+import { AdminGamePackageInfo, Category, GameDetails, GameInput, GameMediaInput, GameStatus, MediaType, gameStatusLabels } from '../catalog.models';
 import { CategoryService } from '../category.service';
-import { isSampleCover } from '../../store/store-presentation';
+import { gameArtworkUrl, isSampleCover, isUploadedGameMedia } from '../../store/store-presentation';
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+const MAX_PACKAGE_BYTES = 50 * 1024 * 1024;
+const ALLOWED_IMAGE_EXTENSIONS = /\.(?:jpe?g|png|webp)$/i;
 
 const guidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i;
 const emptyGuid = '00000000-0000-0000-0000-000000000000';
@@ -30,7 +35,12 @@ const webUrl: ValidatorFn = control => {
   return !value || normalizedWebUrl(value) ? null : { webUrl: true };
 };
 
-const coverUrl: ValidatorFn = control => isSampleCover(control.value.trim()) ? null : webUrl(control);
+const imageUrl: ValidatorFn = control => {
+  const value: string = control.value.trim();
+  return !value || isUploadedGameMedia(value) || normalizedWebUrl(value) ? null : { webUrl: true };
+};
+
+const coverUrl: ValidatorFn = control => isSampleCover(control.value.trim()) ? null : imageUrl(control);
 
 const cents: ValidatorFn = control => {
   const value: number | null = control.value;
@@ -60,7 +70,10 @@ const uniqueMedia: ValidatorFn = control => {
   const seen = new Set<string>();
   const duplicates = new Set<number>();
   items.forEach((item, index) => {
-    const url = normalizedWebUrl(item.mediaUrl.trim());
+    const trimmed = item.mediaUrl.trim();
+    const url = item.type === MediaType.Image && isUploadedGameMedia(trimmed)
+      ? trimmed.toLowerCase()
+      : normalizedWebUrl(trimmed);
     if (!url) return;
     const key = `${item.type}:${url}`;
     if (seen.has(key)) duplicates.add(index);
@@ -70,17 +83,21 @@ const uniqueMedia: ValidatorFn = control => {
 };
 
 function mediaForm(fb: FormBuilder, item?: GameMediaInput) {
-  return fb.group({
-    mediaUrl: fb.nonNullable.control(item?.mediaUrl ?? '', [requiredText, Validators.maxLength(500), webUrl]),
+  const group = fb.group({
+    mediaUrl: fb.nonNullable.control(item?.mediaUrl ?? '', [requiredText, Validators.maxLength(500)]),
     type: fb.nonNullable.control(item?.type ?? MediaType.Image,
       control => control.value === MediaType.Image || control.value === MediaType.Video ? null : { mediaType: true }),
     displayOrder: fb.control(item?.displayOrder ?? 0,
       [Validators.required, Validators.min(0), Validators.max(2_147_483_647), Validators.pattern(/^\d+$/)]),
   });
+  group.controls.mediaUrl.addValidators(control =>
+    group.controls.type.value === MediaType.Image ? imageUrl(control) : webUrl(control));
+  group.controls.mediaUrl.updateValueAndValidity({ emitEvent: false });
+  return group;
 }
 
 @Component({
-  imports: [ReactiveFormsModule, RouterLink],
+  imports: [DatePipe, ReactiveFormsModule, RouterLink],
   templateUrl: './game-form.html',
   styleUrl: './game-form.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -100,6 +117,12 @@ export class GameForm {
   protected readonly loading = signal(true);
   protected readonly loadError = signal('');
   protected readonly saving = signal(false);
+  protected readonly uploadingSlot = signal<string | null>(null);
+  protected readonly uploadError = signal('');
+  protected readonly packageInfo = signal<AdminGamePackageInfo | null>(null);
+  protected readonly packageBusy = signal(false);
+  protected readonly packageError = signal('');
+  protected readonly packageNotice = signal('');
   protected readonly error = signal('');
   protected readonly notice = signal('');
   protected readonly nextStatus = this.fb.control<GameStatus | null>(null);
@@ -107,6 +130,7 @@ export class GameForm {
   protected readonly status = GameStatus;
   protected readonly mediaType = MediaType;
   protected readonly statusLabels = gameStatusLabels;
+  protected readonly previewUrl = gameArtworkUrl;
 
   protected readonly form = this.fb.nonNullable.group({
     title: ['', [requiredText, Validators.maxLength(200)]],
@@ -116,7 +140,7 @@ export class GameForm {
     currency: ['VND', [Validators.required, Validators.pattern(/^[A-Za-z]{3}$/)]],
     discountPercent: this.fb.control<number | null>(0, [Validators.required, Validators.min(0), Validators.max(100), Validators.pattern(/^\d+$/)]),
     coverImageUrl: ['', [Validators.maxLength(500), coverUrl]],
-    bannerImageUrl: ['', [Validators.maxLength(500), webUrl]],
+    bannerImageUrl: ['', [Validators.maxLength(500), imageUrl]],
     trailerUrl: ['', [Validators.maxLength(500), webUrl]],
     publisher: ['', Validators.maxLength(100)],
     developer: ['', Validators.maxLength(100)],
@@ -136,9 +160,16 @@ export class GameForm {
         this.loadError.set('');
         this.error.set('');
         this.notice.set('');
+        this.packageError.set('');
+        this.packageNotice.set('');
+        this.packageInfo.set(null);
         this.confirmation.set(null);
         this.gameId.set(id);
-        return forkJoin({ game: id ? this.api.get(id) : of(null), categories: this.categoryApi.list() }).pipe(
+        return forkJoin({
+          game: id ? this.api.get(id) : of(null),
+          categories: this.categoryApi.list(),
+          pkg: id ? this.api.getPackage(id).pipe(catchError(() => of(null))) : of(null),
+        }).pipe(
           catchError(error => {
             this.loading.set(false);
             this.loadError.set(catalogError(error));
@@ -150,6 +181,7 @@ export class GameForm {
     ).subscribe(data => {
       if (data) {
         this.categories.set(data.categories);
+        this.packageInfo.set(data.pkg);
         this.loadForm(data.game);
         this.loading.set(false);
       }
@@ -210,6 +242,117 @@ export class GameForm {
   protected removeMedia(index: number): void {
     this.media.removeAt(index);
     this.media.markAsDirty();
+  }
+
+  protected onMediaTypeChange(index: number): void {
+    this.media.at(index)?.controls.mediaUrl.updateValueAndValidity();
+    this.media.updateValueAndValidity();
+  }
+
+  protected uploadImage(event: Event, slot: 'cover' | 'banner' | number): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || this.uploadingSlot() !== null) return;
+
+    this.uploadError.set('');
+    if (!ALLOWED_IMAGE_EXTENSIONS.test(file.name)) {
+      this.uploadError.set('Chỉ hỗ trợ tệp ảnh JPG, PNG hoặc WebP.');
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      this.uploadError.set('Dung lượng hình ảnh không được vượt quá 5 MB.');
+      return;
+    }
+
+    const slotKey = typeof slot === 'number' ? `media-${slot}` : slot;
+    this.uploadingSlot.set(slotKey);
+    this.api.uploadMedia(file).pipe(
+      takeUntilDestroyed(this.destroy),
+      finalize(() => this.uploadingSlot.set(null)),
+    ).subscribe({
+      next: ({ url }) => {
+        if (slot === 'cover') {
+          this.form.controls.coverImageUrl.setValue(url);
+          this.form.controls.coverImageUrl.markAsDirty();
+        } else if (slot === 'banner') {
+          this.form.controls.bannerImageUrl.setValue(url);
+          this.form.controls.bannerImageUrl.markAsDirty();
+        } else {
+          const item = this.media.at(slot);
+          if (item) {
+            item.controls.type.setValue(MediaType.Image);
+            item.controls.mediaUrl.setValue(url);
+            item.controls.mediaUrl.markAsDirty();
+            this.media.markAsDirty();
+          }
+        }
+      },
+      error: error => this.uploadError.set(catalogError(error)),
+    });
+  }
+
+  protected formatBytes(bytes: number | null | undefined): string {
+    if (bytes === null || bytes === undefined || bytes <= 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  }
+
+  protected uploadGamePackage(event: Event): void {
+    const id = this.gameId();
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!id || !file || this.packageBusy()) return;
+
+    this.packageError.set('');
+    this.packageNotice.set('');
+    if (!/\.zip$/i.test(file.name)) {
+      this.packageError.set('Chỉ hỗ trợ tệp cài đặt định dạng .zip.');
+      return;
+    }
+    if (file.size > MAX_PACKAGE_BYTES) {
+      this.packageError.set('Dung lượng tệp cài đặt không được vượt quá 50 MB.');
+      return;
+    }
+
+    this.packageBusy.set(true);
+    this.api.uploadPackage(id, file).pipe(
+      takeUntilDestroyed(this.destroy),
+      finalize(() => this.packageBusy.set(false)),
+    ).subscribe({
+      next: info => {
+        if (this.gameId() !== id) return;
+        this.packageInfo.set(info);
+        this.packageNotice.set('Đã tải lên tệp cài đặt trò chơi (.zip) thành công.');
+      },
+      error: error => {
+        if (this.gameId() === id) this.packageError.set(catalogError(error));
+      },
+    });
+  }
+
+  protected deleteGamePackage(): void {
+    const id = this.gameId();
+    if (!id || this.packageBusy()) return;
+
+    this.packageError.set('');
+    this.packageNotice.set('');
+    this.packageBusy.set(true);
+    this.api.deletePackage(id).pipe(
+      takeUntilDestroyed(this.destroy),
+      finalize(() => this.packageBusy.set(false)),
+    ).subscribe({
+      next: info => {
+        if (this.gameId() !== id) return;
+        this.packageInfo.set(info);
+        this.packageNotice.set('Đã xóa tệp tùy chỉnh. Trò chơi đã chuyển về gói tải xuống mặc định của GameVault.');
+      },
+      error: error => {
+        if (this.gameId() === id) this.packageError.set(catalogError(error));
+      },
+    });
   }
 
   protected save(): void {

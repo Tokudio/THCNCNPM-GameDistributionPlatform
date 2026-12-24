@@ -20,8 +20,15 @@
     <nav aria-label="Quản trị">
       @for (link of links; track link.path) {
         @if (!link.adminOnly || canViewAdmin()) {
+          @let count = badgeCount(link.badgeKey);
           <a [routerLink]="link.path" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: link.path === '/admin' }"
-            ariaCurrentWhenActive="page" (click)="open.set(false)"><span aria-hidden="true">{{ link.icon }}</span>{{ link.label }}</a>
+            ariaCurrentWhenActive="page" (click)="open.set(false)">
+            <span class="nav-icon" aria-hidden="true">{{ link.icon }}</span>
+            <span class="nav-label">{{ link.label }}</span>
+            @if (count > 0) {
+              <span class="nav-badge" [attr.aria-label]="count + ' mục chờ xử lý'">{{ count > 99 ? '99+' : count }}</span>
+            }
+          </a>
         }
       }
     </nav>

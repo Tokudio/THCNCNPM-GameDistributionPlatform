@@ -12,6 +12,18 @@ public static class CatalogInput
     public static bool IsSampleCover(string? value) => value is not null &&
         Regex.IsMatch(value, @"\A/store/sample-games/[a-z0-9]+(?:-[a-z0-9]+)*\.svg\z", RegexOptions.CultureInvariant);
 
+    public static bool IsUploadedGameMedia(string? value) => value is not null &&
+        Regex.IsMatch(value, @"\A/uploads/games/[a-f0-9-]{32,36}\.(?:jpg|jpeg|png|webp)\z",
+            RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    public static string? NormalizedImageMediaUrl(string? value, bool allowSampleCover = false)
+    {
+        if (WebUri(value) is Uri uri) return uri.AbsoluteUri;
+        if (allowSampleCover && IsSampleCover(value)) return value;
+        if (IsUploadedGameMedia(value)) return value;
+        return null;
+    }
+
     public static Uri? WebUri(string? value) =>
         Uri.TryCreate(value, UriKind.Absolute, out var uri) &&
         (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp) &&

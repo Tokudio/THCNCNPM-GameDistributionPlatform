@@ -31,4 +31,13 @@ public sealed class AdminUsersController(IAdminUserService users) : ControllerBa
         await users.UpdateStatusAsync(actorId, id, request.IsActive!.Value, cancellationToken);
         return NoContent();
     }
+
+    [HttpPut("{id:guid}/role")]
+    public async Task<IActionResult> UpdateRole(Guid id, UpdateAdminUserRoleRequest request, CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(JwtRegisteredClaimNames.Sub), out var actorId))
+            throw new UnauthorizedException("Phiên quản trị không còn hiệu lực.");
+        await users.UpdateRoleAsync(actorId, id, request.Role, cancellationToken);
+        return NoContent();
+    }
 }

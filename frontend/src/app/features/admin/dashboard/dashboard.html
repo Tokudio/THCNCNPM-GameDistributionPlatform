@@ -32,23 +32,56 @@
           }
         </div>
       }
+      <section class="pending-section" aria-labelledby="pending-title">
+        <h2 id="pending-title">Việc cần xử lý ngay</h2>
+        <div class="pending-grid">
+          <a class="panel pending-card" routerLink="/admin/refunds" [class.has-pending]="(data.pendingRefundsCount ?? 0) > 0">
+            <span class="pending-label">Yêu cầu hoàn tiền chờ duyệt</span>
+            <strong data-pending="refunds">{{ data.pendingRefundsCount ?? 0 }}</strong>
+            <span class="pending-link">Xử lý hoàn tiền →</span>
+          </a>
+          <a class="panel pending-card" routerLink="/admin/wallet/topups" [class.has-pending]="(data.pendingTopupsCount ?? 0) > 0">
+            <span class="pending-label">Yêu cầu nạp tiền chờ duyệt</span>
+            <strong data-pending="topups">{{ data.pendingTopupsCount ?? 0 }}</strong>
+            <span class="pending-link">Xử lý nạp tiền →</span>
+          </a>
+          <a class="panel pending-card" routerLink="/admin/support" [class.has-pending]="(data.openSupportConversationsCount ?? 0) > 0">
+            <span class="pending-label">Hội thoại hỗ trợ đang mở</span>
+            <strong data-pending="support">{{ data.openSupportConversationsCount ?? 0 }}</strong>
+            <span class="pending-link">Mở hộp thư hỗ trợ →</span>
+          </a>
+        </div>
+      </section>
+
       <div class="visuals">
         <section class="panel" aria-labelledby="revenue-title">
-          <div class="visual-heading"><div><h2 id="revenue-title">Doanh thu 7 ngày</h2><p class="muted">Theo ngày thanh toán</p></div>
-            @if (data.revenue.length > 1) {
-              <label>Tiền tệ <select #currency (change)="selectedCurrency.set(currency.value)">
-                @for (row of data.revenue; track row.currency) { <option [value]="row.currency" [selected]="row.currency === chart()?.currency">{{ row.currency }}</option> }
-              </select></label>
-            }
+          <div class="visual-heading">
+            <div><h2 id="revenue-title">Doanh thu {{ selectedDays() }} ngày</h2><p class="muted">Theo ngày thanh toán</p></div>
+            <div class="chart-controls">
+              <div class="range-switch" role="group" aria-label="Chọn khung thời gian doanh thu">
+                <button type="button" class="range-btn" [class.active]="selectedDays() === 7" [attr.aria-pressed]="selectedDays() === 7" (click)="setDays(7)">7 ngày</button>
+                <button type="button" class="range-btn" [class.active]="selectedDays() === 30" [attr.aria-pressed]="selectedDays() === 30" (click)="setDays(30)">30 ngày</button>
+              </div>
+              @if (data.revenue.length > 1) {
+                <label>Tiền tệ <select #currency (change)="selectedCurrency.set(currency.value)">
+                  @for (row of data.revenue; track row.currency) { <option [value]="row.currency" [selected]="row.currency === chart()?.currency">{{ row.currency }}</option> }
+                </select></label>
+              }
+            </div>
           </div>
           @if (chart(); as series) {
             @if (series.points.length) {
-              <ol class="chart" [attr.aria-label]="'Doanh thu theo ngày, ' + series.currency">
+              <ol class="chart" [class.chart-30]="series.totalDays === 30" [attr.aria-label]="'Doanh thu theo ngày, ' + series.currency">
                 @for (point of series.points; track point.date) {
                   <li><div class="chart-track"><meter min="0" max="1000" [value]="point.height"
                     [attr.aria-label]="((point.date + 'T00:00:00Z') | date:'dd/MM/yyyy':'+0700') + ' ' + money(point.amount, series.currency)"
-                    [attr.title]="money(point.amount, series.currency)"></meter></div>
-                    <time [attr.datetime]="point.date">{{ (point.date + 'T00:00:00Z') | date:'dd/MM':'+0700' }}</time></li>
+                    [attr.title]="((point.date + 'T00:00:00Z') | date:'dd/MM/yyyy':'+0700') + ': ' + money(point.amount, series.currency)"></meter></div>
+                    @if (point.showLabel) {
+                      <time [attr.datetime]="point.date">{{ (point.date + 'T00:00:00Z') | date:'dd/MM':'+0700' }}</time>
+                    } @else {
+                      <time class="sr-only" [attr.datetime]="point.date">{{ (point.date + 'T00:00:00Z') | date:'dd/MM':'+0700' }}</time>
+                    }
+                  </li>
                 }
               </ol>
             } @else { <p class="chart-empty muted">Chưa có dữ liệu doanh thu trong khoảng này.</p> }
@@ -61,19 +94,42 @@
           <label>Đã hủy <strong>{{ data.orders.cancelled }}</strong><progress class="pending" [value]="data.orders.cancelled" [max]="data.orders.total || 1"></progress></label>
         </section>
       </div>
-      <section class="panel recent" aria-labelledby="recent-title">
-        <div class="visual-heading"><h2 id="recent-title">Đơn hàng gần đây</h2><a class="link" routerLink="/admin/orders">Xem tất cả đơn hàng</a></div>
-        @if (data.recentOrders.length) {
-          <ul>
-            @for (order of data.recentOrders; track order.id) {
-              <li><a class="link code" [routerLink]="['/admin/orders', order.id]">{{ order.orderCode }}</a>
-                <span [class]="'status ' + statusTone(order.status)">{{ statusLabel(order.status) }}</span>
-                <strong>{{ money(order.totalAmount, order.currency) }}</strong>
-                <time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></li>
-            }
-          </ul>
-        } @else { <p class="muted">Chưa có đơn hàng.</p> }
-      </section>
+
+      <div class="bottom-grid">
+        <section class="panel top-games" aria-labelledby="top-games-title">
+          <div class="visual-heading"><h2 id="top-games-title">Top 5 trò chơi bán chạy nhất</h2><a class="link" routerLink="/admin/games">Quản lý game</a></div>
+          @if (data.topSellingGames?.length) {
+            <ol class="top-list">
+              @for (game of data.topSellingGames; track game.gameId + ':' + game.currency; let idx = $index) {
+                <li>
+                  <span class="rank">#{{ idx + 1 }}</span>
+                  <div class="game-meta">
+                    <a class="link" [routerLink]="['/admin/games', game.gameId, 'edit']">{{ game.title }}</a>
+                    <small class="muted">{{ game.unitsSold }} lượt bán</small>
+                  </div>
+                  <strong>{{ money(game.totalRevenue, game.currency) }}</strong>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="muted">Chưa có dữ liệu bán hàng.</p>
+          }
+        </section>
+
+        <section class="panel recent" aria-labelledby="recent-title">
+          <div class="visual-heading"><h2 id="recent-title">Đơn hàng gần đây</h2><a class="link" routerLink="/admin/orders">Xem tất cả đơn hàng</a></div>
+          @if (data.recentOrders.length) {
+            <ul>
+              @for (order of data.recentOrders; track order.id) {
+                <li><a class="link code" [routerLink]="['/admin/orders', order.id]">{{ order.orderCode }}</a>
+                  <span [class]="'status ' + statusTone(order.status)">{{ statusLabel(order.status) }}</span>
+                  <strong>{{ money(order.totalAmount, order.currency) }}</strong>
+                  <time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></li>
+              }
+            </ul>
+          } @else { <p class="muted">Chưa có đơn hàng.</p> }
+        </section>
+      </div>
     }
   }
 </section>

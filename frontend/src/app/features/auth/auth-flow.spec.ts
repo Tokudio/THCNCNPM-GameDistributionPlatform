@@ -8,6 +8,7 @@ import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
+import { AdminPendingStore } from '../../core/services/admin-pending.store';
 
 const login = { email: 'new-player@example.com', password: 'StrongPass9!' };
 const registration = { ...login, confirmPassword: login.password, displayName: 'New Player' };
@@ -29,6 +30,7 @@ describe('Authentication routes and forms', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+        { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
       ],
     });
     http = TestBed.inject(HttpTestingController);

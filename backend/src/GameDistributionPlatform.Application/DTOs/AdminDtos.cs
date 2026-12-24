@@ -41,6 +41,13 @@ public sealed class UpdateAdminUserStatusRequest
     public bool? IsActive { get; init; }
 }
 
+public sealed class UpdateAdminUserRoleRequest
+{
+    [Required(ErrorMessage = "Vui lòng chọn vai trò.")]
+    [RegularExpression("^(Admin|User)$", ErrorMessage = "Vai trò chỉ hỗ trợ Admin hoặc User.")]
+    public string Role { get; init; } = string.Empty;
+}
+
 public sealed record DashboardGameCounts(int Total, int Published, int Draft, int Archived);
 public sealed record DashboardUserCounts(int Total, int Active, int Inactive);
 public sealed record DashboardOrderCounts(int Total, int Pending, int Paid, int Cancelled);
@@ -53,11 +60,29 @@ public sealed record AdminDailyRevenueResponse(
     DateOnly Date, string Currency,
     [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)] decimal Amount);
 
+public sealed record AdminPendingCountsResponse(
+    int PendingTopupsCount,
+    int PendingRefundsCount,
+    int OpenSupportConversationsCount);
+
+public sealed record AdminTopSellingGameResponse(
+    Guid GameId,
+    string Title,
+    string Slug,
+    int UnitsSold,
+    [property: JsonNumberHandling(JsonNumberHandling.WriteAsString | JsonNumberHandling.AllowReadingFromString)] decimal TotalRevenue,
+    string Currency);
+
 public sealed record DashboardSummaryResponse(
     DashboardGameCounts Games, int TotalCategories, DashboardUserCounts Users, DashboardOrderCounts Orders,
     IReadOnlyList<AdminRevenueResponse> Revenue, DateOnly RevenueStartDate,
     IReadOnlyList<AdminDailyRevenueResponse> DailyRevenue, IReadOnlyList<AdminRecentOrderResponse> RecentOrders,
-    int UnverifiedPaidOrders, int RevenueOrdersMissingPaidAt);
+    int UnverifiedPaidOrders, int RevenueOrdersMissingPaidAt,
+    int PendingTopupsCount = 0,
+    int PendingRefundsCount = 0,
+    int OpenSupportConversationsCount = 0,
+    IReadOnlyList<AdminTopSellingGameResponse>? TopSellingGames = null,
+    int RevenueDays = 7);
 
 public sealed record AdminRecentOrderResponse(
     Guid Id, string OrderCode, OrderStatus Status, DateTime CreatedAt, string Currency,

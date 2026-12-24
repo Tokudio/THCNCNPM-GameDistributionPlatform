@@ -4,6 +4,7 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, combineLatest, map, of, startWith, Subject, switchMap } from 'rxjs';
 import { Page } from '../../../core/models/game-store.models';
 import { RefundRequest, RefundRequestStatus } from '../../../core/models/refund.models';
+import { AdminPendingStore } from '../../../core/services/admin-pending.store';
 import { RefundService } from '../../../core/services/refund.service';
 import { formatMoney, storeError } from '../../store/store-presentation';
 
@@ -22,6 +23,7 @@ const PAGE_SIZE = 20;
 })
 export class AdminRefundsPage {
   private readonly refunds = inject(RefundService);
+  private readonly pendingStore = inject(AdminPendingStore);
   private readonly refreshTrigger = new Subject<void>();
 
   protected readonly statusEnum = RefundRequestStatus;
@@ -111,6 +113,7 @@ export class AdminRefundsPage {
           text: `Đã duyệt hoàn tiền ${this.money(item.amount, item.currency)} cho đơn ${item.orderCode}. Tiền đã được cộng vào Ví và trò chơi đã gỡ khỏi thư viện.`,
         });
         this.refreshTrigger.next();
+        this.pendingStore.refresh();
       },
       error: error => {
         this.busyId.set(null);
@@ -140,6 +143,7 @@ export class AdminRefundsPage {
           text: `Đã từ chối yêu cầu hoàn tiền cho đơn ${item.orderCode}. Trò chơi vẫn được giữ trong thư viện người dùng.`,
         });
         this.refreshTrigger.next();
+        this.pendingStore.refresh();
       },
       error: error => {
         this.busyId.set(null);

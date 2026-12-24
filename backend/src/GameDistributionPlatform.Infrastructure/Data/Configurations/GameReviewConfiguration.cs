@@ -15,6 +15,10 @@ public sealed class GameReviewConfiguration : IEntityTypeConfiguration<GameRevie
         builder.Property(review => review.CreatedAtUtc).HasConversion(value => value, value => DateTime.SpecifyKind(value, DateTimeKind.Utc));
         builder.Property(review => review.UpdatedAtUtc).HasConversion(value => value,
             value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null);
+        builder.Property(review => review.IsHidden).IsRequired().HasDefaultValue(false);
+        builder.Property(review => review.ModerationNote).HasMaxLength(300);
+        builder.Property(review => review.ModeratedAt).HasConversion(value => value,
+            value => value.HasValue ? DateTime.SpecifyKind(value.Value, DateTimeKind.Utc) : null);
         builder.HasOne<Game>().WithMany().HasForeignKey(review => review.GameId).OnDelete(DeleteBehavior.NoAction);
         builder.HasOne<ApplicationUser>().WithMany().HasForeignKey(review => review.UserId).OnDelete(DeleteBehavior.NoAction);
         builder.HasIndex(review => new { review.UserId, review.GameId }).IsUnique();

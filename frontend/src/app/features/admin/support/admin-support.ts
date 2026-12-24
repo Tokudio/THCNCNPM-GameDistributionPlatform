@@ -19,6 +19,7 @@ import {
   SupportMessage,
   SupportSenderRole,
 } from '../../../core/models/support.models';
+import { AdminPendingStore } from '../../../core/services/admin-pending.store';
 import { SupportChatService } from '../../../core/services/support-chat.service';
 
 @Component({
@@ -29,6 +30,7 @@ import { SupportChatService } from '../../../core/services/support-chat.service'
 })
 export class AdminSupportPage {
   protected readonly support = inject(SupportChatService);
+  private readonly pendingStore = inject(AdminPendingStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageFeed = viewChild<ElementRef<HTMLElement>>('messageFeed');
 
@@ -176,7 +178,10 @@ export class AdminSupportPage {
       takeUntilDestroyed(this.destroyRef),
       finalize(() => this.updatingStatus.set(false)),
     ).subscribe({
-      next: updated => this.upsertConversation(updated),
+      next: updated => {
+        this.upsertConversation(updated);
+        this.pendingStore.refresh();
+      },
       error: (err: unknown) => this.threadError.set(this.extractError(err)),
     });
   }

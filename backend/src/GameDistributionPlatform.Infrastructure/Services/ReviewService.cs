@@ -10,12 +10,14 @@ namespace GameDistributionPlatform.Infrastructure.Services;
 
 public sealed class ReviewService(AppDbContext db, TimeProvider clock) : IReviewService
 {
-    public async Task<PageResponse<ReviewResponse>> GetReviewsAsync(Guid gameId, Guid? userId, ReviewQuery query, CancellationToken ct)
+    public async Task<PageResponse<ReviewResponse>> GetReviewsAsync(
+        Guid gameId, Guid? userId, ReviewQuery query, CancellationToken ct, bool includeHidden = false)
     {
         await RequirePublishedAsync(gameId, ct);
-        var count = await ForGame(gameId).CountAsync(ct);
+        var scoped = includeHidden ? ForGame(gameId) : ForGame(gameId).Where(review => !review.IsHidden);
+        var count = await scoped.CountAsync(ct);
         var offset = (long)(query.PageNumber - 1) * query.PageSize;
-        var items = offset >= count ? [] : await Project(ForGame(gameId)
+        var items = offset >= count ? [] : await Project(scoped
             .OrderByDescending(review => review.CreatedAtUtc).ThenByDescending(review => review.Id)
             .Skip((int)offset).Take(query.PageSize), userId).ToArrayAsync(ct);
         return new(query.PageNumber, query.PageSize, count, (int)Math.Ceiling(count / (double)query.PageSize), items);
@@ -24,7 +26,7 @@ public sealed class ReviewService(AppDbContext db, TimeProvider clock) : IReview
     public async Task<RatingSummary> GetRatingSummaryAsync(Guid gameId, CancellationToken ct)
     {
         await RequirePublishedAsync(gameId, ct);
-        return await ForGame(gameId).GroupBy(review => review.GameId)
+        return await ForGame(gameId).Where(review => !review.IsHidden).GroupBy(review => review.GameId)
             .Select(group => new RatingSummary(group.Average(review => (double)review.Rating), group.Count()))
             .SingleOrDefaultAsync(ct) ?? new(0, 0);
     }
@@ -74,13 +76,48 @@ public sealed class ReviewService(AppDbContext db, TimeProvider clock) : IReview
         await SaveExistingAsync(ct);
     }
 
+    public async Task<ReviewResponse> HideReviewAsync(Guid reviewId, Guid adminId, string? reason, CancellationToken ct)
+    {
+        var trimmed = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (trimmed is not null && trimmed.Length > 300)
+        {
+            throw new BadRequestException("Ghi chú kiểm duyệt tối đa 300 ký tự.");
+        }
+
+        var review = await db.GameReviews.SingleOrDefaultAsync(item => item.Id == reviewId, ct)
+            ?? throw new NotFoundException("Không tìm thấy đánh giá.");
+        review.Hide(adminId, trimmed, clock.GetUtcNow().UtcDateTime);
+        await SaveExistingAsync(ct);
+
+        var authorName = await db.Users.AsNoTracking()
+            .Where(user => user.Id == review.UserId)
+            .Select(user => user.DisplayName)
+            .SingleOrDefaultAsync(ct) ?? "Người dùng";
+        return Response(review, authorName, isMine: review.UserId == adminId);
+    }
+
+    public async Task<ReviewResponse> RestoreReviewAsync(Guid reviewId, CancellationToken ct)
+    {
+        var review = await db.GameReviews.SingleOrDefaultAsync(item => item.Id == reviewId, ct)
+            ?? throw new NotFoundException("Không tìm thấy đánh giá.");
+        review.Restore();
+        await SaveExistingAsync(ct);
+
+        var authorName = await db.Users.AsNoTracking()
+            .Where(user => user.Id == review.UserId)
+            .Select(user => user.DisplayName)
+            .SingleOrDefaultAsync(ct) ?? "Người dùng";
+        return Response(review, authorName, isMine: false);
+    }
+
     private IQueryable<GameReview> ForGame(Guid gameId) => db.GameReviews.AsNoTracking().Where(review => review.GameId == gameId);
 
     private IQueryable<ReviewResponse> Project(IQueryable<GameReview> rows, Guid? userId) =>
         from review in rows
         join user in db.Users on review.UserId equals user.Id
         select new ReviewResponse(review.Id, review.GameId, user.DisplayName, review.Rating, review.Comment,
-            review.UserId == userId, review.CreatedAtUtc, review.UpdatedAtUtc);
+            review.UserId == userId, review.CreatedAtUtc, review.UpdatedAtUtc,
+            review.IsHidden, review.ModerationNote, review.ModeratedAt);
 
     private async Task RequirePublishedAsync(Guid gameId, CancellationToken ct)
     {
@@ -107,8 +144,9 @@ public sealed class ReviewService(AppDbContext db, TimeProvider clock) : IReview
         catch (DbUpdateConcurrencyException) { throw Missing(); }
     }
 
-    private static ReviewResponse Response(GameReview review, string name) =>
-        new(review.Id, review.GameId, name, review.Rating, review.Comment, true, review.CreatedAtUtc, review.UpdatedAtUtc);
+    private static ReviewResponse Response(GameReview review, string name, bool isMine = true) =>
+        new(review.Id, review.GameId, name, review.Rating, review.Comment, isMine, review.CreatedAtUtc,
+            review.UpdatedAtUtc, review.IsHidden, review.ModerationNote, review.ModeratedAt);
     private static ReviewException Duplicate() => new(409, "review_already_exists", "You already reviewed this game.");
     private static NotFoundException Missing() => new("Review was not found.");
 }

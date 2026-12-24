@@ -183,6 +183,9 @@ export const routes: Routes = [
         loadComponent: () => import('./features/admin/refunds/admin-refunds').then(m => m.AdminRefundsPage),
       },
       {
+        path: 'wallet-topups', redirectTo: 'wallet/topups',
+      },
+      {
         path: 'wallet/topups', title: 'Quản lý nạp tiền | GameVault',
         loadComponent: () => import('./features/admin/wallet/admin-wallet-topups').then(m => m.AdminWalletTopups),
       },

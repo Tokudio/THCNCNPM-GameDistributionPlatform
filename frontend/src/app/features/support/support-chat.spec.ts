@@ -18,6 +18,7 @@ import {
   SupportSenderRole,
 } from '../../core/models/support.models';
 import { NotificationApiService } from '../../core/services/notification-api.service';
+import { AdminPendingStore } from '../../core/services/admin-pending.store';
 import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { SUPPORT_HUB_FACTORY, SupportHubClient } from '../../core/services/support-chat.service';
 import { AdminLayout } from '../admin/admin-layout/admin-layout';
@@ -43,9 +44,9 @@ class FakeSupportHub implements SupportHubClient {
     this.handlers.set(methodName, callback);
   }
 
-  onreconnecting(): void {}
-  onreconnected(): void {}
-  onclose(): void {}
+  onreconnecting(): void { }
+  onreconnected(): void { }
+  onclose(): void { }
 
   emit(event: string, payload: unknown): void {
     this.handlers.get(event)?.(payload);
@@ -114,6 +115,7 @@ describe('Live Support Chat (User & Admin)', () => {
         { provide: SUPPORT_HUB_FACTORY, useValue: () => fakeHub },
         { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
         { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } },
+        { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
       ],
     });
     auth = TestBed.inject(AuthService);

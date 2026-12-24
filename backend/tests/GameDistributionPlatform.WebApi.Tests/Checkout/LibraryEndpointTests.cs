@@ -103,7 +103,7 @@ public sealed class LibraryEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task MissingPackageHasSafeMetadataAndAControlledDownloadError()
+    public async Task MissingPackageFallsBackToGeneratedGameVaultZipWithReadmeAndManifest()
     {
         using var owner = await CustomerAsync();
         var gameId = await GameAsync("Missing fixture", 0, MissingGame);
@@ -112,16 +112,21 @@ public sealed class LibraryEndpointTests : IDisposable
         var info = await owner.GetFromJsonAsync<LibraryDownloadInfoResponse>(url + "/download-info");
         Assert.NotNull(info);
         Assert.True(info.IsOwned);
-        Assert.False(info.IsDownloadAvailable);
-        Assert.Null(info.FileName);
-        Assert.Null(info.FileSize);
-        using var failure = await owner.GetAsync(url + "/download");
-        Assert.Equal(HttpStatusCode.NotFound, failure.StatusCode);
-        Assert.Equal("application/problem+json", failure.Content.Headers.ContentType?.MediaType);
-        var json = await failure.Content.ReadAsStringAsync();
-        Assert.Contains("game_package_unavailable", json);
-        Assert.DoesNotContain("missing-fixture.zip", json);
-        Assert.DoesNotContain("DemoPackages", json);
+        Assert.True(info.IsDownloadAvailable);
+        Assert.True(info.CanDownload);
+        Assert.False(info.HasCustomPackage);
+        Assert.EndsWith("-GameVault.zip", info.FileName);
+        Assert.True(info.FileSize > 0);
+
+        using var download = await owner.GetAsync(url + "/download");
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
+        Assert.Equal("application/zip", download.Content.Headers.ContentType?.MediaType);
+        Assert.Equal(info.FileName, download.Content.Headers.ContentDisposition?.FileName?.Trim('"'));
+        var bytes = await download.Content.ReadAsByteArrayAsync();
+        Assert.Equal(info.FileSize, bytes.LongLength);
+        using var zip = new ZipArchive(new MemoryStream(bytes));
+        Assert.NotNull(zip.GetEntry("README.txt"));
+        Assert.NotNull(zip.GetEntry("game-manifest.json"));
     }
 
     [Theory]
@@ -161,12 +166,15 @@ public sealed class LibraryEndpointTests : IDisposable
         var metadata = await info.Content.ReadFromJsonAsync<LibraryDownloadInfoResponse>();
         Assert.NotNull(metadata);
         Assert.True(metadata.IsOwned);
-        Assert.False(metadata.IsDownloadAvailable);
-        Assert.Null(metadata.FileName);
+        Assert.True(metadata.IsDownloadAvailable);
+        Assert.Equal("download-fixture-GameVault.zip", metadata.FileName);
         using var download = await client.GetAsync($"{Library}/{PackageGame}/download");
-        Assert.Equal(HttpStatusCode.NotFound, download.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, download.StatusCode);
         Assert.True(download.Headers.CacheControl?.NoStore);
-        Assert.Contains("game_package_unavailable", await download.Content.ReadAsStringAsync());
+        using var zip = new ZipArchive(new MemoryStream(await download.Content.ReadAsByteArrayAsync()));
+        Assert.Null(zip.GetEntry("signal-path.json"));
+        Assert.NotNull(zip.GetEntry("README.txt"));
+        Assert.NotNull(zip.GetEntry("game-manifest.json"));
     }
 
     [Fact]

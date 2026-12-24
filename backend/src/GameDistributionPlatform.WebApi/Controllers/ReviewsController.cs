@@ -3,6 +3,7 @@ using System.Security.Claims;
 using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
+using GameDistributionPlatform.Infrastructure.Data.Seeding;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -17,7 +18,7 @@ public sealed class ReviewsController(IReviewService reviews) : ControllerBase
     [AllowAnonymous]
     [HttpGet]
     public Task<PageResponse<ReviewResponse>> List(Guid gameId, [FromQuery] ReviewQuery query, CancellationToken ct) =>
-        reviews.GetReviewsAsync(gameId, Viewer(), query, ct);
+        reviews.GetReviewsAsync(gameId, Viewer(), query, ct, includeHidden: User.IsInRole(SeedConstants.AppRoles.Admin));
 
     [AllowAnonymous]
     [HttpGet("summary")]

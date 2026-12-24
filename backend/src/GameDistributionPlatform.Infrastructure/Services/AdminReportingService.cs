@@ -12,8 +12,16 @@ namespace GameDistributionPlatform.Infrastructure.Services;
 
 public sealed class AdminReportingService(AppDbContext db) : IAdminReportingService
 {
-    public async Task<DashboardSummaryResponse> GetDashboardAsync(CancellationToken cancellationToken)
+    public Task<DashboardSummaryResponse> GetDashboardAsync(CancellationToken cancellationToken) =>
+        GetDashboardAsync(7, cancellationToken);
+
+    public async Task<DashboardSummaryResponse> GetDashboardAsync(int days, CancellationToken cancellationToken)
     {
+        if (days is not (7 or 30))
+        {
+            throw new BadRequestException("Khung thời gian báo cáo chỉ hỗ trợ 7 hoặc 30 ngày.");
+        }
+
         // SQL gom nhóm trước khi trả dữ liệu để Dashboard chỉ đọc các số tổng hợp.
         var gameCounts = await db.Games.AsNoTracking().GroupBy(game => game.Status)
             .Select(group => new { Status = group.Key, Count = group.Count() })
@@ -46,7 +54,7 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
             .ToListAsync(cancellationToken);
 
         var end = DateTime.UtcNow.Date.AddDays(1);
-        var start = end.AddDays(-7);
+        var start = end.AddDays(-days);
         var daily = await verified.Where(order => order.PaidAt >= start && order.PaidAt < end)
             .GroupBy(order => new { Date = order.PaidAt!.Value.Date, order.Currency })
             .OrderBy(group => group.Key.Date).ThenBy(group => group.Key.Currency)
@@ -58,6 +66,41 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
                 DateTime.SpecifyKind(order.CreatedAt, DateTimeKind.Utc), order.Currency, order.TotalAmount))
             .ToListAsync(cancellationToken);
 
+        var pendingCounts = await GetPendingCountsAsync(cancellationToken);
+
+        AdminTopSellingGameResponse[] topSellingGames;
+        if (db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+        {
+            var rawItems = await BuildEligibleTopSellingItemsQuery(db, verified).ToListAsync(cancellationToken);
+            topSellingGames = rawItems
+                .GroupBy(row => new { row.GameId, row.Title, row.Slug, row.Currency })
+                .Select(group => new AdminTopSellingGameResponse(
+                    group.Key.GameId,
+                    group.Key.Title,
+                    group.Key.Slug,
+                    group.Count(),
+                    group.Sum(row => row.Revenue),
+                    group.Key.Currency))
+                .OrderByDescending(row => row.UnitsSold)
+                .ThenByDescending(row => row.TotalRevenue)
+                .ThenBy(row => row.GameId)
+                .Take(5)
+                .ToArray();
+        }
+        else
+        {
+            var topRows = await BuildTopSellingGamesQuery(db, verified).ToListAsync(cancellationToken);
+            topSellingGames = topRows
+                .Select(row => new AdminTopSellingGameResponse(
+                    row.GameId,
+                    row.Title,
+                    row.Slug,
+                    row.UnitsSold,
+                    row.TotalRevenue,
+                    row.Currency))
+                .ToArray();
+        }
+
         return new DashboardSummaryResponse(
             new DashboardGameCounts(gameCounts.Values.Sum(), gameCounts.GetValueOrDefault(GameStatus.Published),
                 gameCounts.GetValueOrDefault(GameStatus.Draft), gameCounts.GetValueOrDefault(GameStatus.Archived)),
@@ -67,7 +110,28 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
                 orderCounts.GetValueOrDefault(OrderStatus.Paid), orderCounts.GetValueOrDefault(OrderStatus.Cancelled)),
             revenue.Select(row => new AdminRevenueResponse(row.Currency, row.Amount)).ToArray(), DateOnly.FromDateTime(start),
             daily.Select(row => new AdminDailyRevenueResponse(DateOnly.FromDateTime(row.Date), row.Currency, row.Amount)).ToArray(),
-            recent, unverifiedPaidOrders, revenue.Sum(row => row.MissingPaidAt));
+            recent, unverifiedPaidOrders, revenue.Sum(row => row.MissingPaidAt),
+            pendingCounts.PendingTopupsCount,
+            pendingCounts.PendingRefundsCount,
+            pendingCounts.OpenSupportConversationsCount,
+            topSellingGames,
+            days);
+    }
+
+    public async Task<AdminPendingCountsResponse> GetPendingCountsAsync(CancellationToken cancellationToken = default)
+    {
+        var pendingTopups = await db.WalletTopupRequests.AsNoTracking()
+            .CountAsync(row => row.Status == WalletTopupStatus.Pending, cancellationToken);
+        var pendingRefunds = await db.RefundRequests.AsNoTracking()
+            .CountAsync(row => row.Status == RefundRequestStatus.Pending, cancellationToken);
+        var openSupport = await db.SupportConversations.AsNoTracking()
+            .CountAsync(conv =>
+                conv.Status == SupportConversationStatus.Open ||
+                conv.Messages.Any(msg => msg.SenderRole == SupportSenderRole.User &&
+                    (conv.AdminLastReadAt == null || msg.CreatedAt > conv.AdminLastReadAt)),
+                cancellationToken);
+
+        return new AdminPendingCountsResponse(pendingTopups, pendingRefunds, openSupport);
     }
 
     public async Task<PageResponse<AdminOrderSummaryResponse>> GetOrdersAsync(AdminOrderQuery query, CancellationToken cancellationToken)
@@ -146,5 +210,66 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
         public required string CustomerName { get; init; }
         public string? CustomerEmail { get; init; }
         public PaymentStatus? PaymentStatus { get; init; }
+    }
+
+    internal sealed class EligibleTopSellingItemRow
+    {
+        public Guid GameId { get; init; }
+        public string Title { get; init; } = string.Empty;
+        public string Slug { get; init; } = string.Empty;
+        public string Currency { get; init; } = string.Empty;
+        public decimal Revenue { get; init; }
+    }
+
+    public sealed class TopSellingGameAggregateRow
+    {
+        public Guid GameId { get; init; }
+        public string Title { get; init; } = string.Empty;
+        public string Slug { get; init; } = string.Empty;
+        public string Currency { get; init; } = string.Empty;
+        public int UnitsSold { get; init; }
+        public decimal TotalRevenue { get; init; }
+    }
+
+    private static IQueryable<EligibleTopSellingItemRow> BuildEligibleTopSellingItemsQuery(
+        AppDbContext db,
+        IQueryable<Order> verifiedOrders) =>
+        from item in db.OrderItems.AsNoTracking()
+        join order in verifiedOrders on item.OrderId equals order.Id
+        join game in db.Games.AsNoTracking() on item.GameId equals game.Id
+        where !db.RefundRequests.Any(refund => refund.OrderId == order.Id && refund.Status == RefundRequestStatus.Approved)
+        select new EligibleTopSellingItemRow
+        {
+            GameId = item.GameId,
+            Title = game.Title,
+            Slug = game.Slug,
+            Currency = order.Currency,
+            Revenue = order.TotalAmount
+        };
+
+    public static IQueryable<TopSellingGameAggregateRow> BuildTopSellingGamesQuery(
+        AppDbContext db,
+        IQueryable<Order>? verifiedOrders = null)
+    {
+        var verified = verifiedOrders ?? db.Orders.AsNoTracking()
+            .Where(order => order.Status == OrderStatus.Paid &&
+                (order.TotalAmount == 0 || (order.TotalAmount > 0 && order.Payments.Any(payment =>
+                    payment.Status == PaymentStatus.Succeeded && payment.Amount == order.TotalAmount && payment.Currency == order.Currency))));
+
+        return BuildEligibleTopSellingItemsQuery(db, verified)
+            .GroupBy(row => new { row.GameId, row.Title, row.Slug, row.Currency })
+            .Select(group => new TopSellingGameAggregateRow
+            {
+                GameId = group.Key.GameId,
+                Title = group.Key.Title,
+                Slug = group.Key.Slug,
+                Currency = group.Key.Currency,
+                UnitsSold = group.Count(),
+                TotalRevenue = group.Sum(row => row.Revenue)
+            })
+            .OrderByDescending(row => row.UnitsSold)
+            .ThenByDescending(row => row.TotalRevenue)
+            .ThenBy(row => row.GameId)
+            .Take(5);
     }
 }

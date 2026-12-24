@@ -2,6 +2,7 @@ using System.Data;
 using System.Globalization;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Payments;
+using GameDistributionPlatform.Domain.Common;
 using GameDistributionPlatform.Domain.Entities;
 using GameDistributionPlatform.Domain.Enums;
 using GameDistributionPlatform.Infrastructure.Data;
@@ -392,6 +393,7 @@ public sealed class VnPayService(
             var alreadyOwned = await IsOwnedAsync(order.UserId, item.GameId, cancellationToken);
             if (!alreadyOwned)
             {
+                var licenseKey = await GenerateUniqueLicenseKeyAsync(cancellationToken);
                 item.UserLibrary = new UserLibrary
                 {
                     UserId = order.UserId,
@@ -399,6 +401,7 @@ public sealed class VnPayService(
                     OrderItemId = item.Id,
                     AcquiredAt = nowUtc,
                     CreatedAt = nowUtc,
+                    LicenseKey = licenseKey,
                 };
                 db.UserLibraries.Add(item.UserLibrary);
             }
@@ -426,6 +429,20 @@ public sealed class VnPayService(
 
     private Task<bool> IsOwnedAsync(Guid userId, Guid gameId, CancellationToken cancellationToken) =>
         db.UserLibraries.AnyAsync(row => row.UserId == userId && row.GameId == gameId, cancellationToken);
+
+    private async Task<string> GenerateUniqueLicenseKeyAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var candidate = LicenseKeyGenerator.Generate();
+            if (!await db.UserLibraries.AnyAsync(row => row.LicenseKey == candidate, cancellationToken))
+            {
+                return candidate;
+            }
+        }
+
+        throw new ConflictException("Không thể cấp mã bản quyền duy nhất lúc này. Vui lòng thử lại.");
+    }
 
     private static VnPayConfirmResponse BuildConfirmResponse(
         Order order,

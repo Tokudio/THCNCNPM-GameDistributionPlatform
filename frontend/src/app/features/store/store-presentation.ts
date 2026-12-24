@@ -36,8 +36,13 @@ export function isSampleCover(value: string | null): boolean {
     /^\/store\/sample-games\/[a-z0-9]+(?:-[a-z0-9]+)*\.svg$/.test(value);
 }
 
+export function isUploadedGameMedia(value: string | null): boolean {
+  return value !== null && !/[\u0000-\u0020]/.test(value) &&
+    /^\/uploads\/games\/[a-f0-9-]{32,36}\.(?:jpg|jpeg|png|webp)$/i.test(value);
+}
+
 export function gameArtworkUrl(value: string | null): string | null {
-  return isSampleCover(value) ? value : publicWebUrl(value);
+  return isSampleCover(value) || isUploadedGameMedia(value) ? value : publicWebUrl(value);
 }
 
 export function toCards(games: StoreGame[], details: ReadonlyMap<string, StoreGameDetails | null | undefined>): StoreCardGame[] {

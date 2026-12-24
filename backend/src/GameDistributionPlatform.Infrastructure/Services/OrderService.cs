@@ -4,6 +4,7 @@ using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Orders;
 using GameDistributionPlatform.Application.Wallet;
+using GameDistributionPlatform.Domain.Common;
 using GameDistributionPlatform.Domain.Entities;
 using GameDistributionPlatform.Domain.Enums;
 using GameDistributionPlatform.Infrastructure.Data;
@@ -52,7 +53,7 @@ public sealed class OrderService(
             if (total == 0)
             {
                 // A zero-total claim has a paid order and ownership, with no payment record.
-                MarkPaid(order, item, now);
+                await MarkPaidAsync(order, item, now, cancellationToken);
                 notifications?.StageEntitlement(order, item, NotificationType.FreeClaim, now);
             }
 
@@ -262,7 +263,7 @@ public sealed class OrderService(
             if (success)
             {
                 await EnsureNotOwnedAsync(userId, item.GameId, cancellationToken);
-                db.UserLibraries.Add(MarkPaid(order, item, now));
+                db.UserLibraries.Add(await MarkPaidAsync(order, item, now, cancellationToken));
                 notifications?.StageEntitlement(order, item, NotificationType.MockPurchase, now);
             }
             else
@@ -332,7 +333,7 @@ public sealed class OrderService(
             var ledger = new WalletTransaction(walletId, operation.Id, WalletTransactionType.PurchaseDebit, order.TotalAmount,
                 posted.Before, posted.After, posted.Sequence, null, payment.Id, posted.UpdatedAtUtc);
             db.Payments.Add(payment);
-            db.UserLibraries.Add(MarkPaid(order, item, now));
+            db.UserLibraries.Add(await MarkPaidAsync(order, item, now, cancellationToken));
             db.WalletOperations.Add(operation);
             db.WalletTransactions.Add(ledger);
             return WalletOperationService.ToCheckoutReceipt(operation, order.Id, payment.Id, ledger.Id,
@@ -374,15 +375,31 @@ public sealed class OrderService(
             throw new GameAlreadyOwnedException();
     }
 
-    private static UserLibrary MarkPaid(Order order, OrderItem item, DateTime now)
+    private async Task<UserLibrary> MarkPaidAsync(Order order, OrderItem item, DateTime now, CancellationToken cancellationToken)
     {
         order.Status = OrderStatus.Paid;
         order.PaidAt = now;
         order.UpdatedAt = now;
+        var licenseKey = await GenerateUniqueLicenseKeyAsync(cancellationToken);
         return item.UserLibrary = new UserLibrary
         {
-            UserId = order.UserId, GameId = item.GameId, OrderItemId = item.Id, AcquiredAt = now, CreatedAt = now
+            UserId = order.UserId, GameId = item.GameId, OrderItemId = item.Id,
+            AcquiredAt = now, CreatedAt = now, LicenseKey = licenseKey
         };
+    }
+
+    private async Task<string> GenerateUniqueLicenseKeyAsync(CancellationToken cancellationToken)
+    {
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            var candidate = LicenseKeyGenerator.Generate();
+            if (!await db.UserLibraries.AnyAsync(ul => ul.LicenseKey == candidate, cancellationToken))
+            {
+                return candidate;
+            }
+        }
+
+        throw new ConflictException("Không thể cấp mã bản quyền duy nhất lúc này. Vui lòng thử lại.");
     }
 
     private IQueryable<Order> OrderDetails(Guid userId) => db.Orders.AsNoTracking()

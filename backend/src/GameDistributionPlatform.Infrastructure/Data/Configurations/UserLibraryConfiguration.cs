@@ -14,6 +14,14 @@ public class UserLibraryConfiguration : IEntityTypeConfiguration<UserLibrary>
         builder.Property(ul => ul.AcquiredAt)
             .IsRequired();
 
+        builder.Property(ul => ul.LicenseKey)
+            .HasMaxLength(32)
+            .IsRequired();
+
+        // Unique Index cho LicenseKey (Mỗi bản quyền game có một mã kích hoạt duy nhất)
+        builder.HasIndex(ul => ul.LicenseKey)
+            .IsUnique();
+
         // Khóa ngoại UserId đến ApplicationUser (Restrict)
         builder.HasOne<ApplicationUser>()
             .WithMany()

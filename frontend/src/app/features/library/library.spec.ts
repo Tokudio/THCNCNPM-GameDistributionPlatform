@@ -217,19 +217,19 @@ describe('Phase 8 User Library', () => {
     expect(view().querySelector('a[href="/store/games/' + gameId + '"]')).not.toBeNull();
   });
 
-  it('shows an archived game without a Store link and explains that a package is missing', async () => {
+  it('shows an archived game without a Store link while keeping direct download available', async () => {
     await open('/library/' + gameId);
     http.expectOne(base + '/' + gameId).flush({ ...detail, status: GameStatus.Archived });
-    await packageInfo();
+    await packageInfo(true);
     expect(view().querySelector('h1')?.textContent).toBe(detail.title);
     expect(view().textContent).toContain('Không còn bán trên cửa hàng');
     expect(view().textContent).toContain('8 GB RAM');
     expect(view().querySelector('a[href^="/store/games"]')).toBeNull();
-    expect(view().textContent).toContain('Game này chưa có tệp tải xuống.');
-    expect(view().querySelector('button.download')).toBeNull();
+    expect(view().textContent).not.toContain('Game này chưa có tệp tải xuống.');
+    expect(view().querySelector('button.download')).not.toBeNull();
   });
 
-  it('requests the archived game package as an authenticated Blob and releases the object URL', async () => {
+  it('requests the archived game package as an authenticated Blob and shows download started notice', async () => {
     await open('/library/' + gameId);
     http.expectOne(base + '/' + gameId).flush({ ...detail, status: GameStatus.Archived });
     await packageInfo(true);
@@ -247,8 +247,10 @@ describe('Phase 8 User Library', () => {
       expect(request.request.headers.get('Authorization')).toBe('Bearer library.fixture.signature');
       expect(request.request.responseType).toBe('blob');
       request.flush(new Blob(['fixture'], { type: 'application/zip' }));
+      render();
       expect(create).toHaveBeenCalledOnce();
       expect(clicked).toHaveBeenCalledOnce();
+      expect(view().textContent).toContain('Đã bắt đầu tải xuống trò chơi.');
       await vi.waitFor(() => expect(revoke).toHaveBeenCalledWith('blob:http://localhost/demo'));
     } finally {
       clicked.mockRestore();
@@ -256,15 +258,14 @@ describe('Phase 8 User Library', () => {
     }
   });
 
-  it('refreshes metadata and hides the button if the package disappears during download', async () => {
+  it('refreshes metadata and shows an error if download returns 404 (e.g. revoked ownership)', async () => {
     await open('/library/' + gameId);
     http.expectOne(base + '/' + gameId).flush(detail);
     await packageInfo(true);
     button('.download').click();
     http.expectOne(base + '/' + gameId + '/download').flush(null, { status: 404, statusText: 'Not Found' });
     await packageInfo();
-    expect(view().querySelector('button.download')).toBeNull();
-    expect(view().textContent).toContain('Game này chưa có tệp tải xuống.');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('không còn khả dụng');
   });
 
   it('cancels an in-flight download on logout and hides the old entitlement from the next account', async () => {
@@ -458,5 +459,22 @@ describe('Phase 8 User Library', () => {
     fresh.flush(page([detail]));
     render();
     expect(view().querySelector('.card')?.textContent).toContain(detail.title);
+  });
+
+  it('does not render License Key UI and provides Steam-style direct download + /orders shortcut', async () => {
+    await open('/library/' + gameId);
+    http.expectOne(base + '/' + gameId).flush(detail);
+    await packageInfo(true);
+
+    expect(view().querySelector('[data-testid="license-key"]')).toBeNull();
+    expect(view().textContent).not.toContain('Mã kích hoạt bản quyền');
+    expect(view().textContent).not.toContain('Hiện mã');
+    expect(view().textContent).not.toContain('Sao chép');
+    expect(view().textContent).not.toContain('Game này chưa có tệp tải xuống.');
+
+    const downloadBtn = view().querySelector<HTMLButtonElement>('button.download')!;
+    expect(downloadBtn).not.toBeNull();
+    expect(downloadBtn.textContent).toContain('Tải game');
+    expect(view().querySelector('a[href="/orders"]')?.textContent).toContain('Xem đơn hàng / Yêu cầu hoàn tiền');
   });
 });

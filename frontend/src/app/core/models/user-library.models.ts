@@ -25,6 +25,8 @@ export interface LibraryDownloadInfo {
   gameId: string;
   isOwned: boolean;
   isDownloadAvailable: boolean;
+  canDownload?: boolean;
+  hasCustomPackage?: boolean;
   fileName: string | null;
   fileSize: number | null;
   message: string | null;

@@ -20,7 +20,10 @@
 .sidebar a, .sidebar button { display: flex; align-items: center; gap: .8rem; min-height: 2.75rem; padding: .55rem .85rem;
   border: 0; border-left: .2rem solid transparent; border-radius: .65rem; background: transparent; color: var(--muted);
   font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
-.sidebar a span, .sidebar button span { min-width: 1rem; color: var(--store-cyan); }
+.sidebar a .nav-icon, .sidebar button span { min-width: 1rem; color: var(--store-cyan); }
+.sidebar a .nav-label { flex: 1; min-width: 0; color: inherit; }
+.sidebar .nav-badge { min-width: 1.4rem; padding: .1rem .45rem; border-radius: 999px; background: var(--danger);
+  color: #fff; font-size: .72rem; font-weight: 700; text-align: center; line-height: 1.3; }
 .sidebar a:hover, .sidebar button:hover, .sidebar a.active { background: var(--raised); color: var(--text); }
 .sidebar a.active { border-left-color: var(--accent); font-weight: 700; }
 .sidebar .account-links { border-top: 1px solid var(--border); padding-top: 1rem; }

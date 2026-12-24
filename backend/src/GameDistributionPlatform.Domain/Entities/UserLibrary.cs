@@ -13,4 +13,6 @@ public class UserLibrary : BaseEntity
     public OrderItem OrderItem { get; set; } = null!;
 
     public DateTime AcquiredAt { get; set; } = DateTime.UtcNow;
+
+    public string LicenseKey { get; set; } = LicenseKeyGenerator.Generate();
 }

@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, input, signal } from '@angular/core';
 import { MediaType, StoreGameDetails } from '../../../../core/models/game-store.models';
-import { publicWebUrl } from '../../store-presentation';
+import { gameArtworkUrl } from '../../store-presentation';
 import { GameArtwork } from '../game-artwork/game-artwork';
 
 @Component({
@@ -16,8 +16,8 @@ export class GameGallery {
   protected readonly images = computed(() => {
     const game = this.game();
     const media = game.media.filter(item => item.type === MediaType.Image)
-      .sort((a, b) => a.displayOrder - b.displayOrder).map(item => publicWebUrl(item.mediaUrl));
-    return [...new Set([publicWebUrl(game.bannerImageUrl), publicWebUrl(game.coverImageUrl), ...media]
+      .sort((a, b) => a.displayOrder - b.displayOrder).map(item => gameArtworkUrl(item.mediaUrl));
+    return [...new Set([gameArtworkUrl(game.bannerImageUrl), gameArtworkUrl(game.coverImageUrl), ...media]
       .filter((url): url is string => url !== null))];
   });
   protected readonly active = computed(() => {
@@ -28,7 +28,7 @@ export class GameGallery {
   });
   protected readonly bannerFallback = computed(() => {
     const { bannerImageUrl, coverImageUrl } = this.game();
-    return this.active() === publicWebUrl(bannerImageUrl) ? coverImageUrl : null;
+    return this.active() === gameArtworkUrl(bannerImageUrl) ? coverImageUrl : null;
   });
 
   protected select(image: string): void {

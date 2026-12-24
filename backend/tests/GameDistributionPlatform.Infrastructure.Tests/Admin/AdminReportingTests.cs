@@ -214,6 +214,45 @@ public sealed class AdminReportingTests
         Assert.Equal(PaymentStatus.Succeeded, Assert.Single(refreshed.Payments).Status);
     }
 
+    [Fact]
+    public void TopSellingGamesQueryTranslatesCleanlyToSqlServerSql()
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlServer("Server=tcp:127.0.0.1,1;Database=OfflineSqlTranslationCheck;Integrated Security=True")
+            .Options;
+        using var db = new AppDbContext(options);
+
+        var sql = AdminReportingService.BuildTopSellingGamesQuery(db).ToQueryString();
+
+        Assert.Contains("SELECT TOP(", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GROUP BY", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("ORDER BY", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("SUM(", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(30)]
+    public async Task EmptyDashboardAndRefundedOnlyOrdersReturnEmptyTopSellingGames(int days)
+    {
+        using var fixture = new SqliteAuthTestDb();
+        await using var db = fixture.CreateContext();
+        var user = new ApplicationUser { Id = Guid.NewGuid(), DisplayName = "Người mua" };
+        var game = new Game { Title = "Refunded Game", Slug = "refunded-game", Status = GameStatus.Published };
+        var refundedOrder = Order(user.Id, "REFUND-1", OrderStatus.Refunded, 200_000m, DateTime.UtcNow.AddDays(-1), PaymentStatus.Succeeded);
+        refundedOrder.Items.Add(new OrderItem { GameId = game.Id, GameTitle = game.Title, UnitPrice = 200_000m });
+        db.AddRange(user, game, refundedOrder);
+        await db.SaveChangesAsync();
+
+        await using var reader = fixture.CreateContext();
+        var result = await new AdminReportingService(reader).GetDashboardAsync(days, default);
+
+        Assert.Equal(days, result.RevenueDays);
+        Assert.NotNull(result.TopSellingGames);
+        Assert.Empty(result.TopSellingGames);
+        Assert.Empty(result.Revenue);
+    }
+
     private static Order Order(Guid userId, string code, OrderStatus status, decimal total, DateTime? paidAt,
         params PaymentStatus[] payments) => new()
     {

@@ -164,8 +164,11 @@ var demoPackages = isLocalEnvironment && !verifyOnly
     ? builder.Configuration.GetSection("GameDownloads:Packages").GetChildren()
         .ToDictionary(entry => entry.Key, entry => entry.Value ?? string.Empty)
     : new Dictionary<string, string>();
-builder.Services.AddSingleton<IGamePackageStorage>(
-    new LocalGamePackageStorage(builder.Environment.ContentRootPath, demoPackages));
+builder.Services.AddSingleton<IGamePackageStorage>(services =>
+    new LocalGamePackageStorage(
+        builder.Environment.ContentRootPath,
+        demoPackages,
+        services.GetRequiredService<IConfiguration>()["GameDownloads:PackagesDirectory"]));
 builder.Services.AddScoped<IAdminReportingService, AdminReportingService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
 builder.Services.AddScoped<ISupportChatNotifier, SignalRSupportChatNotifier>();
@@ -527,6 +530,33 @@ if (!isLocalEnvironment)
 
 if (localDemo is not null)
     LocalDemoHosting.UseAngularFiles(app);
+
+// Phục vụ ảnh trò chơi đã tải lên từ wwwroot/uploads với danh sách MIME an toàn.
+var uploadsRoot = Path.Combine(
+    string.IsNullOrWhiteSpace(app.Environment.WebRootPath)
+        ? Path.Combine(app.Environment.ContentRootPath, "wwwroot")
+        : app.Environment.WebRootPath,
+    "uploads");
+Directory.CreateDirectory(uploadsRoot);
+var uploadsProvider = new Microsoft.Extensions.FileProviders.PhysicalFileProvider(uploadsRoot);
+app.Lifetime.ApplicationStopped.Register(uploadsProvider.Dispose);
+var uploadContentTypes = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+uploadContentTypes.Mappings.Clear();
+uploadContentTypes.Mappings[".jpg"] = "image/jpeg";
+uploadContentTypes.Mappings[".jpeg"] = "image/jpeg";
+uploadContentTypes.Mappings[".png"] = "image/png";
+uploadContentTypes.Mappings[".webp"] = "image/webp";
+app.UseStaticFiles(new StaticFileOptions
+{
+    RequestPath = "/uploads",
+    FileProvider = uploadsProvider,
+    ContentTypeProvider = uploadContentTypes,
+    OnPrepareResponse = context =>
+    {
+        context.Context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+        context.Context.Response.Headers.CacheControl = "public,max-age=86400";
+    }
+});
 
 app.UseRouting();
 if (isLocalEnvironment)

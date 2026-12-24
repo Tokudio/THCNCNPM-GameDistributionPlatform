@@ -12,6 +12,12 @@ namespace GameDistributionPlatform.WebApi.Controllers;
 [Route("api/v1/admin/dashboard")]
 public sealed class AdminDashboardController(IAdminReportingService reports) : ControllerBase
 {
+    [HttpGet]
     [HttpGet("summary")]
-    public Task<DashboardSummaryResponse> GetSummary(CancellationToken cancellationToken) => reports.GetDashboardAsync(cancellationToken);
+    public Task<DashboardSummaryResponse> GetSummary([FromQuery] int days = 7, CancellationToken cancellationToken = default) =>
+        reports.GetDashboardAsync(days, cancellationToken);
+
+    [HttpGet("/api/v1/admin/pending-counts")]
+    public Task<AdminPendingCountsResponse> GetPendingCounts(CancellationToken cancellationToken = default) =>
+        reports.GetPendingCountsAsync(cancellationToken);
 }

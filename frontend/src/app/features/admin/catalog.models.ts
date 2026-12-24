@@ -36,6 +36,13 @@ export interface GameInput {
   media: GameMediaInput[];
 }
 
+export interface AdminGamePackageInfo {
+  hasCustomPackage: boolean;
+  fileName: string;
+  sizeBytes: number | null;
+  updatedAt: string | null;
+}
+
 export interface GameFilters {
   search: string;
   categoryId: string;

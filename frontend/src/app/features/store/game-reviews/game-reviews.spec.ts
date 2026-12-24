@@ -15,6 +15,7 @@ const review: Review = {
 
 describe('Game Reviews', () => {
   const session = signal<string | null>(null);
+  const currentUser = signal<{ id: string; email: string; displayName: string; roles: string[] } | null>(null);
   let http: HttpTestingController;
   const byUrl = (url: string) => http.expectOne(request => request.url === url);
   const mount = (ownership = 'owned') => {
@@ -34,9 +35,10 @@ describe('Game Reviews', () => {
 
   beforeEach(() => {
     session.set(null);
+    currentUser.set(null);
     TestBed.configureTestingModule({ providers: [
       provideHttpClient(), provideHttpClientTesting(), provideRouter([]),
-      { provide: AuthService, useValue: { getAccessToken: session } },
+      { provide: AuthService, useValue: { getAccessToken: session, currentUser } },
     ] });
     http = TestBed.inject(HttpTestingController);
   });
@@ -186,5 +188,62 @@ describe('Game Reviews', () => {
     expect(view.textContent).not.toContain('Đánh giá của bạn');
     flush(null, 0, '/api/v1/games/game-b/reviews');
     expect(view.textContent).toContain('Đăng nhập');
+  });
+
+  it('allows Admin to hide and restore reviews with moderation badge and reason', () => {
+    session.set('admin-token');
+    currentUser.set({ id: 'admin-1', email: 'admin@example.test', displayName: 'Admin', roles: ['Admin'] });
+    const fixture = mount('available');
+    const view = fixture.nativeElement as HTMLElement;
+    const otherReview: Review = { ...review, id: 'review-other', isMine: false };
+    byUrl(root).flush({ items: [otherReview], totalPages: 1 });
+    byUrl(root + '/summary').flush({ averageRating: 5, totalReviews: 1 });
+    byUrl(root + '/my').flush(null, { status: 204, statusText: 'No Content' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    const clickBtn = (text: string) => {
+      const btn = [...view.querySelectorAll<HTMLButtonElement>('button')].find(b => b.textContent?.trim() === text)!;
+      expect(btn).toBeTruthy();
+      btn.click();
+      TestBed.tick();
+      fixture.detectChanges();
+    };
+
+    clickBtn('Ẩn đánh giá');
+    const reasonInput = view.querySelector<HTMLInputElement>('.mod-form input')!;
+    reasonInput.value = 'Spam quảng cáo';
+    reasonInput.dispatchEvent(new Event('input', { bubbles: true }));
+    TestBed.tick();
+    clickBtn('Xác nhận ẩn');
+
+    const hideReq = http.expectOne({ method: 'POST', url: '/api/v1/admin/reviews/review-other/hide' });
+    expect(hideReq.request.body).toEqual({ reason: 'Spam quảng cáo' });
+    const hiddenReview: Review = { ...otherReview, isHidden: true, moderationNote: 'Spam quảng cáo' };
+    hideReq.flush(hiddenReview);
+    TestBed.tick();
+
+    byUrl(root).flush({ items: [hiddenReview], totalPages: 1 });
+    byUrl(root + '/summary').flush({ averageRating: 0, totalReviews: 0 });
+    byUrl(root + '/my').flush(null, { status: 204, statusText: 'No Content' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(view.textContent).toContain('Đã ẩn bởi quản trị viên');
+    expect(view.textContent).toContain('Spam quảng cáo');
+
+    clickBtn('Khôi phục');
+    const restoreReq = http.expectOne({ method: 'POST', url: '/api/v1/admin/reviews/review-other/restore' });
+    restoreReq.flush(otherReview);
+    TestBed.tick();
+
+    byUrl(root).flush({ items: [otherReview], totalPages: 1 });
+    byUrl(root + '/summary').flush({ averageRating: 5, totalReviews: 1 });
+    byUrl(root + '/my').flush(null, { status: 204, statusText: 'No Content' });
+    TestBed.tick();
+    fixture.detectChanges();
+
+    expect(view.textContent).not.toContain('Đã ẩn bởi quản trị viên');
+    expect(view.textContent).toContain('Ẩn đánh giá');
   });
 });

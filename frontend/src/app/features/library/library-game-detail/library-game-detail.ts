@@ -1,6 +1,6 @@
 import { DatePipe, DOCUMENT } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, computed, DestroyRef, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, inject, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, combineLatest, distinctUntilChanged, filter, finalize, map, of, startWith, Subject, switchMap, takeUntil } from 'rxjs';
@@ -13,7 +13,7 @@ import { storeError } from '../../store/store-presentation';
 import { acquiredTimestamp } from '../library-date';
 
 type Result = { kind: 'loading' | 'missing' } | { kind: 'ready'; game: GameDetail; userId: string | undefined } |
-  { kind: 'error'; message: string };
+{ kind: 'error'; message: string };
 type DownloadTarget = { userId: string; gameId: string };
 type PackageState = {
   target: DownloadTarget;
@@ -63,7 +63,7 @@ export class LibraryGameDetail {
   private readonly retryPackage = new Subject<void>();
   private readonly packageState = toSignal(combineLatest([this.targets, this.retryPackage.pipe(startWith(undefined))]).pipe(
     switchMap(([target]) => target ? this.library.downloadInfo(target.gameId).pipe(
-      map((info): PackageState => info.gameId === target.gameId && info.isOwned && (!info.isDownloadAvailable || info.fileName)
+      map((info): PackageState => info.gameId === target.gameId && info.isOwned
         ? { target, kind: 'ready', info } : { target, kind: 'error' }),
       catchError(() => of<PackageState>({ target, kind: 'error' })),
       startWith<PackageState>({ target, kind: 'loading' }),
@@ -75,10 +75,30 @@ export class LibraryGameDetail {
   });
   protected readonly downloading = signal(false);
   private readonly failure = signal<{ target: DownloadTarget; message: string } | null>(null);
+  private readonly success = signal<{ target: DownloadTarget; message: string } | null>(null);
   protected readonly downloadError = computed(() => {
     const failure = this.failure();
     return failure && sameTarget(failure.target, this.target()) ? failure.message : null;
   });
+  protected readonly downloadSuccess = computed(() => {
+    const notice = this.success();
+    return notice && sameTarget(notice.target, this.target()) ? notice.message : null;
+  });
+
+  constructor() {
+    effect(() => {
+      this.target();
+      this.failure.set(null);
+      this.success.set(null);
+    });
+  }
+
+  protected formatBytes(bytes: number | null | undefined): string {
+    if (bytes === null || bytes === undefined || bytes <= 0) return '';
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1).replace('.', ',')} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace('.', ',')} MB`;
+  }
 
   protected retry(): void { this.refresh.next(); }
 
@@ -86,12 +106,13 @@ export class LibraryGameDetail {
 
   protected download(): void {
     const target = this.target();
-    const info = this.packageStatus()?.info;
-    if (!target || !info?.isOwned || !info.isDownloadAvailable || info.gameId !== target.gameId ||
-        !info.fileName || this.downloading()) return;
+    const view = this.result();
+    if (!target || view.kind !== 'ready' || this.downloading()) return;
 
-    const fileName = info.fileName;
+    const info = this.packageStatus()?.info;
+    const fileName = info?.fileName || `${view.game.slug || 'game'}-GameVault.zip`;
     this.failure.set(null);
+    this.success.set(null);
     this.downloading.set(true);
     this.library.download(target.gameId).pipe(
       takeUntil(this.targets.pipe(filter(current => !sameTarget(current, target)))),
@@ -106,10 +127,12 @@ export class LibraryGameDetail {
         link.download = fileName;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 0);
+        this.success.set({ target, message: 'Đã bắt đầu tải xuống trò chơi.' });
       },
       error: (error: unknown) => {
         if (!sameTarget(this.target(), target)) return;
         if (error instanceof HttpErrorResponse && error.status === 404) {
+          this.failure.set({ target, message: 'Trò chơi không còn khả dụng để tải xuống trong thư viện của bạn.' });
           this.retryDownloadInfo();
         } else {
           this.failure.set({ target, message: 'Không tải được tệp. Vui lòng thử lại.' });

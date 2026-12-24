@@ -26,13 +26,15 @@ public sealed record LibraryGameDetailResponse(
     Guid GameId, string Title, string Slug, string? CoverImageUrl, GameStatus Status,
     DateTime AcquiredAt, IReadOnlyList<string> Categories, string? BannerImageUrl,
     string Description, string? Developer, string? Publisher, DateTime? ReleaseDate,
-    string? MinimumRequirements, string? RecommendedRequirements)
+    string? MinimumRequirements, string? RecommendedRequirements, string? LicenseKey = null)
 {
     public bool IsOwned => true;
 }
 
 public sealed record LibraryDownloadInfoResponse(
-    Guid GameId, bool IsDownloadAvailable, string? FileName, long? FileSize, string? Message)
+    Guid GameId, bool IsDownloadAvailable, string? FileName, long? FileSize, string? Message,
+    bool HasCustomPackage = false)
 {
     public bool IsOwned => true;
+    public bool CanDownload => IsDownloadAvailable;
 }

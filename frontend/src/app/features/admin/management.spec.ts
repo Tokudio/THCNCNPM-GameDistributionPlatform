@@ -12,6 +12,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { AdminOrderSummary, AdminUserSummary, DashboardSummary } from '../../core/models/admin.models';
 import { Page } from '../../core/models/game-store.models';
 import { OrderStatus, PaymentStatus } from '../../core/models/order.models';
+import { AdminPendingStore } from '../../core/services/admin-pending.store';
 
 const dashboardUrl = '/api/v1/admin/dashboard/summary';
 const ordersUrl = '/api/v1/admin/orders';
@@ -49,6 +50,7 @@ describe('Phase 9 admin management', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
@@ -299,5 +301,76 @@ describe('Phase 9 admin management', () => {
     render();
     expect(view().querySelector('table')).toBeNull();
     expect(view().textContent).not.toContain(order.customerEmail);
+  });
+
+  it('switches Dashboard chart between 7 and 30 days and displays pending work & top selling games', async () => {
+    await signIn();
+    await open('/admin');
+    get(dashboardUrl).flush({
+      ...empty,
+      pendingTopupsCount: 4,
+      pendingRefundsCount: 2,
+      openSupportConversationsCount: 5,
+      revenue: [{ currency: 'VND', amount: '500000' }],
+      dailyRevenue: [{ currency: 'VND', amount: '500000', date: '2026-11-23' }],
+      topSellingGames: [
+        { gameId: id, title: 'Star Forge', slug: 'star-forge', unitsSold: 12, totalRevenue: '2400000', currency: 'VND' },
+      ],
+      revenueDays: 7,
+    });
+    render();
+
+    expect(view().querySelector('[data-pending="refunds"]')?.textContent?.trim()).toBe('2');
+    expect(view().querySelector('[data-pending="topups"]')?.textContent?.trim()).toBe('4');
+    expect(view().querySelector('[data-pending="support"]')?.textContent?.trim()).toBe('5');
+    expect(view().textContent).toContain('Star Forge');
+    expect(view().textContent).toContain('12 lượt bán');
+    expect(view().textContent).toContain('2.400.000 ₫');
+
+    const btn30 = [...view().querySelectorAll<HTMLButtonElement>('.range-btn')]
+      .find(b => b.textContent?.trim() === '30 ngày')!;
+    btn30.click();
+    render();
+
+    const req30 = get(dashboardUrl);
+    expect(req30.request.params.get('days')).toBe('30');
+    req30.flush({
+      ...empty,
+      revenue: [{ currency: 'VND', amount: '500000' }],
+      revenueStartDate: '2026-10-26',
+      dailyRevenue: [{ currency: 'VND', amount: '500000', date: '2026-11-23' }],
+      revenueDays: 30,
+    });
+    render();
+    expect(view().querySelector('#revenue-title')?.textContent).toContain('Doanh thu 30 ngày');
+    expect(view().querySelectorAll('.chart meter').length).toBe(30);
+  });
+
+  it('promotes a user role on user-detail after confirmation and reloads', async () => {
+    await signIn();
+    await open('/admin/users/' + id);
+    const detail = { user, totalOrders: 1, ownedGames: 1 };
+    get(`${usersUrl}/${id}`).flush(detail);
+    render();
+
+    const roleDialog = view().querySelector<HTMLDialogElement>('dialog.role-dialog')!;
+    Object.defineProperties(roleDialog, {
+      showModal: { value: vi.fn(() => { roleDialog.open = true; }) },
+      close: { value: vi.fn(() => { roleDialog.open = false; }) },
+    });
+
+    button('.role-change').click();
+    render();
+    expect(roleDialog.open).toBe(true);
+    button('.role-dialog-actions .button-primary').click();
+
+    const putRole = http.expectOne({ url: `${usersUrl}/${id}/role`, method: 'PUT' });
+    expect(putRole.request.body).toEqual({ role: 'Admin' });
+    putRole.flush(null, { status: 204, statusText: 'No Content' });
+    get(`${usersUrl}/${id}`).flush({ ...detail, user: { ...user, roles: ['Admin'] } });
+    render();
+
+    expect(view().querySelector('.notice-success')?.textContent).toContain('Quản trị viên');
+    expect(button('.role-change').textContent).toContain('Hạ xuống Người dùng');
   });
 });

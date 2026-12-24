@@ -38,7 +38,7 @@
         <div>
           <dt>Vai trò</dt>
           <dd class="roles">
-            @for (role of user.roles; track role) { <span class="status">{{ role }}</span> }
+            @for (role of user.roles; track role) { <span class="status">{{ roleLabel(role) }}</span> }
             @empty { Chưa gán vai trò }
           </dd>
         </div>
@@ -57,8 +57,7 @@
       </button>
       <dialog #confirm aria-labelledby="confirm-title" aria-describedby="confirm-description">
         <h2 id="confirm-title">{{ user.isActive ? 'Xác nhận tạm khóa' : 'Xác nhận kích hoạt' }}</h2>
-        <p id="confirm-description">{{ user.isActive ? 'Tài khoản sẽ mất quyền truy cập từ yêu cầu tiếp theo.' : 'Tài
-          khoản sẽ được phép truy cập lại.' }}</p>
+        <p id="confirm-description">{{ user.isActive ? 'Tài khoản sẽ mất quyền truy cập từ yêu cầu tiếp theo.' : 'Tài khoản sẽ được phép truy cập lại.' }}</p>
         <div class="dialog-actions"><button type="button" class="button button-secondary" autofocus
             (click)="confirm.close()">Hủy</button>
           <button type="button" class="button button-primary" (click)="saveStatus(user, confirm)">Xác nhận</button>
@@ -66,19 +65,55 @@
       </dialog>
       } @else { <p class="muted">Bạn không thể tự tạm khóa tài khoản của mình.</p> }
     </section>
-    <section class="panel" aria-labelledby="usage-title">
-      <h2 id="usage-title">Hoạt động tài khoản</h2>
-      <dl>
-        <div>
-          <dt>Tổng đơn hàng</dt>
-          <dd>{{ record.totalOrders }}</dd>
-        </div>
-        <div>
-          <dt>Game sở hữu</dt>
-          <dd>{{ record.ownedGames }}</dd>
-        </div>
-      </dl>
-    </section>
+    <div class="side-stack">
+      <section class="panel" aria-labelledby="usage-title">
+        <h2 id="usage-title">Hoạt động tài khoản</h2>
+        <dl>
+          <div>
+            <dt>Tổng đơn hàng</dt>
+            <dd>{{ record.totalOrders }}</dd>
+          </div>
+          <div>
+            <dt>Game sở hữu</dt>
+            <dd>{{ record.ownedGames }}</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="panel" aria-labelledby="role-title">
+        <h2 id="role-title">Phân quyền tài khoản</h2>
+        <p class="muted">Chuyển đổi vai trò giữa Người dùng và Quản trị viên.</p>
+        @if (auth.currentUser()?.id !== user.id) {
+          <div class="role-actions">
+            @if (isAdminUser(user)) {
+              <button type="button" class="button button-secondary role-change" [disabled]="roleBusy()"
+                (click)="requestRoleChange(user, 'User', confirmRole)">
+                {{ roleBusy() ? 'Đang cập nhật…' : 'Hạ xuống Người dùng' }}
+              </button>
+            } @else {
+              <button type="button" class="button button-primary role-change" [disabled]="roleBusy()"
+                (click)="requestRoleChange(user, 'Admin', confirmRole)">
+                {{ roleBusy() ? 'Đang cập nhật…' : 'Nâng lên Quản trị viên' }}
+              </button>
+            }
+          </div>
+          <dialog #confirmRole class="role-dialog" aria-labelledby="role-confirm-title" aria-describedby="role-confirm-desc">
+            <h2 id="role-confirm-title">Xác nhận phân quyền</h2>
+            <p id="role-confirm-desc">
+              {{ pendingRole() === 'Admin'
+                ? 'Tài khoản này sẽ có toàn quyền truy cập khu vực Quản trị viên.'
+                : 'Tài khoản này sẽ bị thu hồi quyền Quản trị viên và chuyển về vai trò Người dùng.' }}
+            </p>
+            <div class="dialog-actions role-dialog-actions">
+              <button type="button" class="button button-secondary" (click)="confirmRole.close()">Hủy</button>
+              <button type="button" class="button button-primary" (click)="saveRole(user, confirmRole)">Xác nhận đổi vai trò</button>
+            </div>
+          </dialog>
+        } @else {
+          <p class="muted">Bạn không thể tự thay đổi quyền quản trị của chính mình.</p>
+        }
+      </section>
+    </div>
   </div>
   }
   }

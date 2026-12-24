@@ -81,15 +81,44 @@
   } @else {
     @let reviews = result.data;
     @for (review of reviews.items; track review.id) {
-      <article class="card">
-        <strong>{{ review.displayName }}</strong>
-        <span class="stars" [attr.aria-label]="review.rating + ' trên 5 sao'">{{ '★'.repeat(review.rating) }}</span>
+      <article class="card" [class.hidden-review]="review.isHidden">
+        <div class="review-head">
+          <div>
+            <strong>{{ review.displayName }}</strong>
+            <span class="stars" [attr.aria-label]="review.rating + ' trên 5 sao'">{{ '★'.repeat(review.rating) }}</span>
+          </div>
+          @if (review.isHidden) {
+            <span class="mod-badge">Đã ẩn bởi quản trị viên</span>
+          }
+        </div>
         @if (review.comment) { <p class="comment">{{ review.comment }}</p> }
-        <small>Ngày đánh giá <time [attr.datetime]="review.createdAtUtc">{{ review.createdAtUtc | date:'dd/MM/yyyy' }}</time>
+        @if (review.isHidden && review.moderationNote) {
+          <p class="mod-note">Lý do ẩn: {{ review.moderationNote }}</p>
+        }
+        <small>Ngày đánh giá <time [attr.datetime]="review.createdAtUtc">{{ review.createdAtUtc | date:'dd/MM/yyyy':'+0700' }}</time>
           @if (review.updatedAtUtc) {
-            · Đã chỉnh sửa <time [attr.datetime]="review.updatedAtUtc">{{ review.updatedAtUtc | date:'dd/MM/yyyy HH:mm' }}</time>
+            · Đã chỉnh sửa <time [attr.datetime]="review.updatedAtUtc">{{ review.updatedAtUtc | date:'dd/MM/yyyy HH:mm':'+0700' }}</time>
           }
         </small>
+        @if (isAdmin()) {
+          <div class="mod-actions">
+            @if (review.isHidden) {
+              <button class="button button-secondary mod-btn" type="button" [disabled]="busy()" (click)="restore(review)">Khôi phục</button>
+            } @else if (moderatingReviewId() === review.id) {
+              <div class="mod-form">
+                <input type="text" maxlength="300" placeholder="Lý do ẩn đánh giá (không bắt buộc)..."
+                  [ngModel]="moderationReason()" (ngModelChange)="moderationReason.set($event)"
+                  [disabled]="busy()" aria-label="Lý do ẩn đánh giá" />
+                <div class="actions">
+                  <button class="button button-primary mod-btn" type="button" [disabled]="busy()" (click)="confirmHide(review)">Xác nhận ẩn</button>
+                  <button class="button button-secondary mod-btn" type="button" [disabled]="busy()" (click)="cancelModeration()">Hủy</button>
+                </div>
+              </div>
+            } @else {
+              <button class="button button-secondary mod-btn" type="button" [disabled]="busy()" (click)="openModeration(review.id)">Ẩn đánh giá</button>
+            }
+          </div>
+        }
       </article>
     } @empty {
       @if (reviews.totalPages === 0) {

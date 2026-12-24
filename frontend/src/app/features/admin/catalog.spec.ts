@@ -8,6 +8,7 @@ import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
+import { AdminPendingStore } from '../../core/services/admin-pending.store';
 import { Category, GameDetails, GameStatus, GameSummary, Page } from './catalog.models';
 
 const gamesUrl = '/api/v1/admin/games';
@@ -37,6 +38,7 @@ describe('Admin catalog routes and forms', () => {
     sessionStorage.clear();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
+      { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
@@ -226,6 +228,7 @@ describe('Admin catalog routes and forms', () => {
     await vi.waitFor(() => expect(router.url).toBe('/admin/games/' + id + '/edit'));
     http.expectOne(gamesUrl + '/' + id).flush(record);
     http.expectOne(adminCategoryUrl).flush([category]);
+    http.expectOne(gamesUrl + '/' + id + '/package').flush({ hasCustomPackage: false, fileName: 'signal-tower-GameVault.zip', sizeBytes: null, updatedAt: null });
     harness.detectChanges();
     expect(view().textContent).toContain('Chỉnh sửa trò chơi');
   });
@@ -235,6 +238,7 @@ describe('Admin catalog routes and forms', () => {
     await open('/admin/games/' + id + '/edit');
     http.expectOne(gamesUrl + '/' + id).flush(record);
     http.expectOne(adminCategoryUrl).flush([category]);
+    http.expectOne(gamesUrl + '/' + id + '/package').flush({ hasCustomPackage: false, fileName: 'signal-tower-GameVault.zip', sizeBytes: null, updatedAt: null });
     harness.detectChanges();
     expect(view().querySelector<HTMLInputElement>('#game-title')?.value).toBe(record.title);
     expect(view().querySelector<HTMLInputElement>('.category-options input')?.checked).toBe(true);
@@ -445,6 +449,7 @@ describe('Admin catalog routes and forms', () => {
     await open('/admin/games/' + id + '/edit');
     http.expectOne(gamesUrl + '/' + id).flush(record);
     http.expectOne(adminCategoryUrl).flush([category]);
+    http.expectOne(gamesUrl + '/' + id + '/package').flush({ hasCustomPackage: false, fileName: 'signal-tower-GameVault.zip', sizeBytes: null, updatedAt: null });
     harness.detectChanges();
     enter('#game-title', 'Previous game edit');
     submit();
@@ -454,6 +459,7 @@ describe('Admin catalog routes and forms', () => {
     await open('/admin/games/' + nextId + '/edit');
     http.expectOne(gamesUrl + '/' + nextId).flush({ ...record, id: nextId, title: 'Current game' });
     http.expectOne(adminCategoryUrl).flush([category]);
+    http.expectOne(gamesUrl + '/' + nextId + '/package').flush({ hasCustomPackage: false, fileName: 'signal-tower-GameVault.zip', sizeBytes: null, updatedAt: null });
     previousSave.flush({ detail: 'Old edit conflict.' }, { status: 409, statusText: 'Conflict' });
     harness.detectChanges();
 
@@ -521,5 +527,88 @@ describe('Admin catalog routes and forms', () => {
     http.expectOne(adminCategoryUrl).flush([category]);
     harness.detectChanges();
     expect(view().textContent).toContain('Đã tạo danh mục mới.');
+  });
+
+  it('uploads a game cover image directly on game-form and renders live preview', async () => {
+    await signIn();
+    await open('/admin/games/new');
+    http.expectOne(adminCategoryUrl).flush([]);
+    harness.detectChanges();
+
+    const fileInputs = view().querySelectorAll<HTMLInputElement>('input[type="file"]');
+    const coverInput = fileInputs[0]!;
+
+    // Rejects invalid file extension client-side without HTTP call
+    const badFile = new File(['<svg/>'], 'bad.svg', { type: 'image/svg+xml' });
+    Object.defineProperty(coverInput, 'files', { value: [badFile], configurable: true });
+    coverInput.dispatchEvent(new Event('change', { bubbles: true }));
+    harness.detectChanges();
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('JPG, PNG hoặc WebP');
+    http.expectNone({ method: 'POST', url: gamesUrl + '/media' });
+
+    // Accepts valid PNG file and sets uploaded URL + preview img
+    const pngFile = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'cover.png', { type: 'image/png' });
+    Object.defineProperty(coverInput, 'files', { value: [pngFile], configurable: true });
+    coverInput.dispatchEvent(new Event('change', { bubbles: true }));
+    harness.detectChanges();
+
+    const uploadReq = http.expectOne({ method: 'POST', url: gamesUrl + '/media' });
+    const uploadedPath = '/uploads/games/0123456789abcdef0123456789abcdef.png';
+    uploadReq.flush({ url: uploadedPath });
+    harness.detectChanges();
+
+    expect(view().querySelector<HTMLInputElement>('#cover-url')?.value).toBe(uploadedPath);
+    expect(view().querySelector('.image-preview img')?.getAttribute('src')).toBe(uploadedPath);
+  });
+
+  it('uploads and deletes a custom .zip game package on edit game-form', async () => {
+    await signIn();
+    await open('/admin/games/' + id + '/edit');
+    http.expectOne(gamesUrl + '/' + id).flush(record);
+    http.expectOne(adminCategoryUrl).flush([category]);
+    http.expectOne(gamesUrl + '/' + id + '/package').flush({
+      hasCustomPackage: false,
+      fileName: 'signal-tower-GameVault.zip',
+      sizeBytes: null,
+      updatedAt: null,
+    });
+    harness.detectChanges();
+
+    expect(view().textContent).toContain('Gói mặc định GameVault');
+
+    const pkgInput = view().querySelector<HTMLInputElement>('#game-package-file')!;
+    const badFile = new File(['exe'], 'installer.exe', { type: 'application/octet-stream' });
+    Object.defineProperty(pkgInput, 'files', { value: [badFile], configurable: true });
+    pkgInput.dispatchEvent(new Event('change', { bubbles: true }));
+    harness.detectChanges();
+    expect(view().textContent).toContain('định dạng .zip');
+    http.expectNone({ method: 'POST', url: gamesUrl + '/' + id + '/package' });
+
+    const zipFile = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], 'game.zip', { type: 'application/zip' });
+    Object.defineProperty(pkgInput, 'files', { value: [zipFile], configurable: true });
+    pkgInput.dispatchEvent(new Event('change', { bubbles: true }));
+    harness.detectChanges();
+
+    const uploadReq = http.expectOne({ method: 'POST', url: gamesUrl + '/' + id + '/package' });
+    uploadReq.flush({
+      hasCustomPackage: true,
+      fileName: 'signal-tower-GameVault.zip',
+      sizeBytes: 2048,
+      updatedAt: '2026-12-24T02:00:00Z',
+    });
+    harness.detectChanges();
+    expect(view().textContent).toContain('Gói tùy chỉnh');
+    expect(view().textContent).toContain('2,0 KB');
+
+    click('Xóa tệp');
+    const delReq = http.expectOne({ method: 'DELETE', url: gamesUrl + '/' + id + '/package' });
+    delReq.flush({
+      hasCustomPackage: false,
+      fileName: 'signal-tower-GameVault.zip',
+      sizeBytes: null,
+      updatedAt: null,
+    });
+    harness.detectChanges();
+    expect(view().textContent).toContain('Gói mặc định GameVault');
   });
 });

@@ -14,6 +14,7 @@ import { OrderStatus, OrderSummary, PaymentMethod, PaymentStatus } from '../../c
 import { RefundRequest, RefundRequestStatus } from '../../core/models/refund.models';
 import { WalletTransactionType } from '../../core/models/wallet.models';
 import { OwnedGamesStore } from '../../core/services/owned-games-store';
+import { AdminPendingStore } from '../../core/services/admin-pending.store';
 import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { transactionLabel } from '../wallet/wallet-presentation';
 
@@ -164,6 +165,14 @@ describe('Game Refund Request UI flows', () => {
             ensureLoaded: () => undefined,
             refreshIfLoaded: ownedRefreshSpy,
             isOwned: () => false,
+          },
+        },
+        {
+          provide: AdminPendingStore,
+          useValue: {
+            counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }),
+            refresh: () => undefined,
+            setCounts: () => undefined,
           },
         },
       ],

@@ -59,12 +59,15 @@ export class GameReviews {
     ({ scope, page }) => this.api.list(scope.game, page),
   );
   protected readonly signedIn = computed(() => !!this.scope().session);
+  protected readonly isAdmin = computed(() => this.auth.currentUser?.()?.roles.includes('Admin') === true);
   protected readonly login = computed(() => loginUrl(this.router, '/store/games/' + this.gameId()));
   protected readonly rating = signal(0);
   protected readonly comment = signal('');
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
   protected readonly message = signal('');
+  protected readonly moderatingReviewId = signal<string | null>(null);
+  protected readonly moderationReason = signal('');
   protected readonly stars = [1, 2, 3, 4, 5];
   protected readonly canSubmit = computed(() => this.stars.includes(this.rating()) && this.comment().length <= 1000 && !this.busy());
 
@@ -99,7 +102,30 @@ export class GameReviews {
     this.rating.set(0);
     this.comment.set('');
     this.editing.set(false);
+    this.moderatingReviewId.set(null);
+    this.moderationReason.set('');
     this.message.set('');
+  }
+
+  protected openModeration(reviewId: string): void {
+    this.moderatingReviewId.set(reviewId);
+    this.moderationReason.set('');
+    this.message.set('');
+  }
+
+  protected cancelModeration(): void {
+    this.moderatingReviewId.set(null);
+    this.moderationReason.set('');
+  }
+
+  protected confirmHide(review: Review): void {
+    if (!this.isAdmin() || this.busy()) return;
+    this.mutate(() => this.api.hideReview(review.id, this.moderationReason()));
+  }
+
+  protected restore(review: Review): void {
+    if (!this.isAdmin() || this.busy()) return;
+    this.mutate(() => this.api.restoreReview(review.id));
   }
 
   protected save(review: Review | null): void {

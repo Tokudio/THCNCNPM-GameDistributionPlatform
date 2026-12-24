@@ -41,7 +41,8 @@ public sealed class UserLibraryService(AppDbContext db) : IUserLibraryService
                 row.Game.GameCategories.Where(link => link.Category.IsActive)
                     .OrderBy(link => link.Category.Name).ThenBy(link => link.CategoryId).Select(link => link.Category.Name).ToArray(),
                 row.Game.BannerImageUrl, row.Game.Description, row.Game.Developer, row.Game.Publisher,
-                row.Game.ReleaseDate, row.Game.MinimumRequirements, row.Game.RecommendedRequirements))
+                row.Game.ReleaseDate, row.Game.MinimumRequirements, row.Game.RecommendedRequirements,
+                row.Ownership.LicenseKey))
             .AsSingleQuery().SingleOrDefaultAsync(cancellationToken)
             ?? throw new NotFoundException("Game was not found in your library.") { Code = "library_game_not_found" };
     }

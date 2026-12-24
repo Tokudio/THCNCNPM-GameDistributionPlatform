@@ -40,26 +40,29 @@
             @if (game.releaseDate) { <div><dt>Ngày phát hành</dt><dd>{{ game.releaseDate.slice(0, 10) | date: 'dd/MM/yyyy' }}</dd></div> }
           </dl>
           @let package = packageStatus();
-          @if (package?.info?.isDownloadAvailable) {
-            <button class="button button-primary download" type="button" [disabled]="downloading()" (click)="download()">
-              {{ downloading() ? 'Đang tải…' : 'Tải game' }}
-            </button>
-          } @else if (package?.kind === 'ready') {
-            <p class="download-feedback" role="status">Game này chưa có tệp tải xuống.</p>
-          } @else if (package?.kind === 'error') {
-            <p class="download-feedback" role="alert">Không kiểm tra được tệp tải xuống.</p>
-            <button class="button button-secondary" type="button" (click)="retryDownloadInfo()">Thử lại</button>
-          } @else {
-            <p class="download-feedback" role="status">Đang kiểm tra tệp tải xuống…</p>
+          @let sizeLabel = formatBytes(package?.info?.fileSize);
+          <button class="button button-primary download" type="button" [disabled]="downloading()" (click)="download()">
+            <svg class="download-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+              stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span>{{ downloading() ? 'Đang tải xuống…' : 'Tải game' }}</span>
+            @if (!downloading() && sizeLabel) {
+              <span class="package-size">({{ sizeLabel }})</span>
+            }
+          </button>
+          @if (downloadSuccess(); as successMsg) {
+            <p class="download-feedback download-success" role="status">{{ successMsg }}</p>
           }
           @if (downloadError(); as message) {
-            <p class="download-feedback" role="alert">{{ message }}</p>
+            <p class="download-feedback download-error" role="alert">{{ message }}</p>
           }
           @if (game.status === published) {
-            <a class="button" [class.button-primary]="!package?.info?.isDownloadAvailable"
-              [class.button-secondary]="package?.info?.isDownloadAvailable"
-              [routerLink]="['/store/games', game.gameId]">Xem trên Cửa hàng</a>
+            <a class="button button-secondary" [routerLink]="['/store/games', game.gameId]">Xem trên Cửa hàng</a>
           }
+          <a class="button button-secondary" routerLink="/orders">Xem đơn hàng / Yêu cầu hoàn tiền</a>
           <a class="button button-secondary" routerLink="/library">Quay lại Thư viện</a>
         </section>
       </div>

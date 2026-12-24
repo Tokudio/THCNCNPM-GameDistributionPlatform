@@ -23,10 +23,12 @@ public sealed class LibraryController(IUserLibraryService library, IGameDownload
         library.GetMyGameAsync(UserId(), gameId, cancellationToken);
 
     [HttpGet("{gameId:guid}/download-info")]
+    [HttpGet("/api/v1/library/{gameId:guid}/download-info")]
     public Task<LibraryDownloadInfoResponse> GetDownloadInfo(Guid gameId, CancellationToken cancellationToken) =>
         downloads.GetInfoAsync(UserId(), gameId, cancellationToken);
 
     [HttpGet("{gameId:guid}/download")]
+    [HttpGet("/api/v1/library/{gameId:guid}/download")]
     [Produces("application/zip")]
     public async Task<IActionResult> Download(Guid gameId, CancellationToken cancellationToken)
     {

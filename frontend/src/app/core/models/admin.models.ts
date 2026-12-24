@@ -43,6 +43,21 @@ interface Revenue {
   amount: string;
 }
 
+export interface AdminPendingCounts {
+  pendingTopupsCount: number;
+  pendingRefundsCount: number;
+  openSupportConversationsCount: number;
+}
+
+export interface AdminTopSellingGame {
+  gameId: string;
+  title: string;
+  slug: string;
+  unitsSold: number;
+  totalRevenue: string;
+  currency: string;
+}
+
 export interface DashboardSummary {
   games: { total: number; published: number; draft: number; archived: number };
   totalCategories: number;
@@ -54,6 +69,11 @@ export interface DashboardSummary {
   recentOrders: Pick<AdminOrderSummary, 'id' | 'orderCode' | 'status' | 'createdAt' | 'currency' | 'totalAmount'>[];
   unverifiedPaidOrders: number;
   revenueOrdersMissingPaidAt: number;
+  pendingTopupsCount?: number;
+  pendingRefundsCount?: number;
+  openSupportConversationsCount?: number;
+  topSellingGames?: AdminTopSellingGame[];
+  revenueDays?: number;
 }
 
 export interface AdminUserSummary {

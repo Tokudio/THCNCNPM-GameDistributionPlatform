@@ -4,6 +4,11 @@
     "secure": false,
     "changeOrigin": true
   },
+  "/uploads/**": {
+    "target": "https://localhost:7255",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/hubs/**": {
     "target": "https://localhost:7255",
     "secure": false,
