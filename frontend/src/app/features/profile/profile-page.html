@@ -1,32 +1,138 @@
 @if (auth.currentUser(); as user) {
-  <header class="profile-heading"><h1 id="page-title">My profile</h1></header>
+  <header class="profile-heading">
+    <h1 id="page-title">Hồ sơ của tôi</h1>
+    <p class="subtitle">Quản lý thông tin tài khoản và bảo mật trên GameVault.</p>
+  </header>
+
   <div class="profile-grid">
-    <section class="profile-panel identity" aria-label="Profile overview">
+    <section class="profile-panel identity" aria-label="Tổng quan tài khoản">
       <div class="avatar" aria-hidden="true">{{ user.displayName.slice(0, 1).toUpperCase() }}</div>
       <h2>{{ user.displayName }}</h2>
+      <p class="identity-email">{{ user.email }}</p>
+      <div class="identity-roles">
+        @for (role of user.roles; track role) {
+          <span class="role">{{ role === 'Admin' ? 'Quản trị viên' : 'Người dùng' }}</span>
+        }
+      </div>
       <div class="profile-actions">
-        <a class="button button-primary" routerLink="/library">My Library</a>
+        <a class="button button-primary" routerLink="/library">Thư viện của tôi</a>
         <a class="button button-secondary" routerLink="/orders">Lịch sử đơn hàng</a>
-        <a class="button button-secondary" routerLink="/store/games">Explore the Store</a>
-        <button class="button button-secondary" type="button" (click)="logout()">Log out</button>
+        <a class="button button-secondary" routerLink="/wallet">Ví của tôi</a>
+        <a class="button button-secondary" routerLink="/store/games">Khám phá cửa hàng</a>
+        @if (user.roles.includes('Admin')) {
+          <a class="button button-secondary" routerLink="/admin">Trang quản trị</a>
+        }
+        <button class="button button-secondary" type="button" (click)="logout()">Đăng xuất</button>
       </div>
     </section>
-    <section class="profile-panel" aria-labelledby="account-title">
-      <h2 id="account-title">Account information</h2>
-      <dl class="profile-details">
-        <div><dt>Display name</dt><dd>{{ user.displayName }}</dd></div>
-        <div><dt>Email address</dt><dd>{{ user.email }}</dd></div>
-        <div><dt>Roles</dt>
-          <dd>
-            @for (role of user.roles; track role) { <span class="role">{{ role }}</span> }
-            @empty { No roles assigned. }
-          </dd>
-        </div>
-      </dl>
-      <p class="read-only">Account settings are read-only.</p>
-      @if (user.roles.includes('Admin')) {
-        <a class="button button-secondary" routerLink="/admin">Administrator access</a>
-      }
-    </section>
+
+    <div class="settings-column">
+      <section class="profile-panel" aria-labelledby="account-title">
+        <h2 id="account-title">Thông tin cá nhân</h2>
+        <dl class="profile-details">
+          <div>
+            <dt>Địa chỉ email</dt>
+            <dd>{{ user.email }}</dd>
+          </div>
+          <div>
+            <dt>Vai trò</dt>
+            <dd>
+              @for (role of user.roles; track role) {
+                <span class="role">{{ role === 'Admin' ? 'Quản trị viên' : 'Người dùng' }}</span>
+              } @empty {
+                Chưa gán vai trò.
+              }
+            </dd>
+          </div>
+        </dl>
+
+        @if (profileNotice(); as notice) {
+          <p class="notice" [class.notice-success]="notice.kind === 'success'" [class.notice-error]="notice.kind === 'error'"
+            [attr.role]="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.text }}</p>
+        }
+
+        <form class="settings-form" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+          <div class="field">
+            <label for="profile-display-name">Tên hiển thị</label>
+            <input id="profile-display-name" type="text" formControlName="displayName" maxlength="50" required
+              [attr.aria-invalid]="displayNameError ? 'true' : null"
+              [attr.aria-describedby]="displayNameError ? 'display-name-error' : 'display-name-hint'" />
+            @if (displayNameError) {
+              <small id="display-name-error" class="field-error" role="alert">{{ displayNameError }}</small>
+            } @else {
+              <small id="display-name-hint" class="field-hint">Từ 2 đến 50 ký tự. Tên mới sẽ hiển thị ngay trên cửa hàng và đánh giá.</small>
+            }
+          </div>
+          <div class="form-actions">
+            <button type="submit" class="button button-primary" [disabled]="savingProfile() || profileForm.invalid">
+              {{ savingProfile() ? 'Đang lưu…' : 'Lưu thay đổi' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section class="profile-panel" aria-labelledby="password-title">
+        <h2 id="password-title">Đổi mật khẩu</h2>
+        <p class="section-hint">{{ passwordHint }}</p>
+
+        @if (passwordNotice(); as notice) {
+          <p class="notice" [class.notice-success]="notice.kind === 'success'" [class.notice-error]="notice.kind === 'error'"
+            [attr.role]="notice.kind === 'error' ? 'alert' : 'status'">{{ notice.text }}</p>
+        }
+
+        <form class="settings-form" [formGroup]="passwordForm" (ngSubmit)="savePassword()" novalidate>
+          <div class="field">
+            <label for="current-password">Mật khẩu hiện tại</label>
+            <div class="password-wrap">
+              <input id="current-password" [type]="showCurrent() ? 'text' : 'password'" formControlName="currentPassword"
+                autocomplete="current-password" required
+                [attr.aria-invalid]="currentPasswordError ? 'true' : null" />
+              <button type="button" class="toggle-btn" (click)="showCurrent.set(!showCurrent())">
+                {{ showCurrent() ? 'Ẩn' : 'Hiện' }}
+              </button>
+            </div>
+            @if (currentPasswordError) {
+              <small class="field-error" role="alert">{{ currentPasswordError }}</small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="new-password">Mật khẩu mới</label>
+            <div class="password-wrap">
+              <input id="new-password" [type]="showNew() ? 'text' : 'password'" formControlName="newPassword"
+                autocomplete="new-password" required
+                [attr.aria-invalid]="newPasswordError ? 'true' : null" />
+              <button type="button" class="toggle-btn" (click)="showNew.set(!showNew())">
+                {{ showNew() ? 'Ẩn' : 'Hiện' }}
+              </button>
+            </div>
+            @if (newPasswordError) {
+              <small class="field-error" role="alert">{{ newPasswordError }}</small>
+            }
+          </div>
+
+          <div class="field">
+            <label for="confirm-new-password">Xác nhận mật khẩu mới</label>
+            <div class="password-wrap">
+              <input id="confirm-new-password" [type]="showConfirm() ? 'text' : 'password'" formControlName="confirmNewPassword"
+                autocomplete="new-password" required
+                [attr.aria-invalid]="confirmPasswordError ? 'true' : null" />
+              <button type="button" class="toggle-btn" (click)="showConfirm.set(!showConfirm())">
+                {{ showConfirm() ? 'Ẩn' : 'Hiện' }}
+              </button>
+            </div>
+            @if (confirmPasswordError) {
+              <small class="field-error" role="alert">{{ confirmPasswordError }}</small>
+            }
+          </div>
+
+          <div class="form-actions">
+            <button type="submit" class="button button-primary" [disabled]="savingPassword() || passwordForm.invalid">
+              {{ savingPassword() ? 'Đang cập nhật…' : 'Đổi mật khẩu' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    </div>
   </div>
 }

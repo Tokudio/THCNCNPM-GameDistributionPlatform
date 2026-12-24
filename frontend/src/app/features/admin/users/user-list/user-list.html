@@ -25,7 +25,7 @@
           <table role="table" aria-label="Danh sách người dùng">
             <thead role="rowgroup"><tr role="row">
               <th scope="col" role="columnheader">Người dùng</th><th scope="col" role="columnheader">Email</th><th scope="col" role="columnheader">Vai trò</th>
-              <th scope="col" role="columnheader">Trạng thái</th><th scope="col" role="columnheader">Ngày tạo (UTC)</th><th scope="col" role="columnheader">Thao tác</th>
+              <th scope="col" role="columnheader">Trạng thái</th><th scope="col" role="columnheader">Ngày tạo</th><th scope="col" role="columnheader">Thao tác</th>
             </tr></thead>
             <tbody role="rowgroup">
               @for (user of page.items; track user.id) {
@@ -38,7 +38,7 @@
                     @empty { <span class="muted">Chưa gán vai trò</span> }
                   </div></td>
                   <td role="cell" data-label="Trạng thái"><span class="status" [class.positive]="user.isActive" [class.negative]="!user.isActive">{{ statusLabel(user.isActive) }}</span></td>
-                  <td role="cell" data-label="Ngày tạo (UTC)"><time [attr.datetime]="user.createdAt">{{ user.createdAt | date:'dd/MM/yyyy':'UTC' }}</time></td>
+                  <td role="cell" data-label="Ngày tạo"><time [attr.datetime]="user.createdAt">{{ user.createdAt | date:'dd/MM/yyyy':'+0700' }}</time></td>
                   <td role="cell" data-label="Thao tác"><a class="link" [routerLink]="['/admin/users', user.id]"
                     [attr.aria-label]="'Xem tài khoản ' + (user.displayName || user.email || user.id)">Xem chi tiết</a></td>
                 </tr>

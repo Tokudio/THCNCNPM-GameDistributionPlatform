@@ -48,7 +48,7 @@ export class LibraryGameDetail {
       return this.library.get(id).pipe(
         map(game => ({ kind: 'ready', game, userId }) as const),
         catchError(error => of<Result>(isLibraryGameNotFound(error)
-          ? { kind: 'missing' } : { kind: 'error', message: storeError(error) })),
+          ? { kind: 'missing' } : { kind: 'error', message: storeError(error, true) })),
         startWith<Result>({ kind: 'loading' }),
       );
     }),

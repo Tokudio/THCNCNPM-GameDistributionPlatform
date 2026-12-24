@@ -41,7 +41,7 @@ export class MyLibrary {
   protected readonly result = toSignal(combineLatest([this.query, this.refresh.pipe(startWith(undefined))]).pipe(
     switchMap(([query]) => this.library.list(query.search, query.page).pipe(
       map(data => ({ kind: 'ready', data, query }) as const),
-      catchError(error => of<Result>({ kind: 'error', message: storeError(error) })),
+      catchError(error => of<Result>({ kind: 'error', message: storeError(error, true) })),
       startWith<Result>({ kind: 'loading' }),
     )),
   ), { requireSync: true });

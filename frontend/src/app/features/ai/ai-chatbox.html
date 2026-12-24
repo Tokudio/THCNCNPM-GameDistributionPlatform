@@ -20,7 +20,9 @@
       <h2 id="chat-title">Trợ lý AI GameVault</h2>
       <p class="header-sub"><span class="online-dot" aria-hidden="true"></span>Tìm game &amp; giải đáp 24/7</p>
     </div>
-    <a class="support-link" routerLink="/support" (click)="panel.close()">Chat với Admin</a>
+    <a class="support-link" [routerLink]="isAdmin() ? '/admin/support' : '/support'" (click)="panel.close()">
+      {{ isAdmin() ? 'Quản lý hỗ trợ' : 'Chat với Admin' }}
+    </a>
     <button type="button" class="close" aria-label="Đóng trợ lý" (click)="panel.close()">×</button>
   </header>
 

@@ -34,7 +34,7 @@
       }
       <div class="visuals">
         <section class="panel" aria-labelledby="revenue-title">
-          <div class="visual-heading"><div><h2 id="revenue-title">Doanh thu 7 ngày</h2><p class="muted">Theo ngày thanh toán, UTC</p></div>
+          <div class="visual-heading"><div><h2 id="revenue-title">Doanh thu 7 ngày</h2><p class="muted">Theo ngày thanh toán</p></div>
             @if (data.revenue.length > 1) {
               <label>Tiền tệ <select #currency (change)="selectedCurrency.set(currency.value)">
                 @for (row of data.revenue; track row.currency) { <option [value]="row.currency" [selected]="row.currency === chart()?.currency">{{ row.currency }}</option> }
@@ -46,9 +46,9 @@
               <ol class="chart" [attr.aria-label]="'Doanh thu theo ngày, ' + series.currency">
                 @for (point of series.points; track point.date) {
                   <li><div class="chart-track"><meter min="0" max="1000" [value]="point.height"
-                    [attr.aria-label]="((point.date + 'T00:00:00Z') | date:'dd/MM/yyyy':'UTC') + ' ' + money(point.amount, series.currency)"
+                    [attr.aria-label]="((point.date + 'T00:00:00Z') | date:'dd/MM/yyyy':'+0700') + ' ' + money(point.amount, series.currency)"
                     [attr.title]="money(point.amount, series.currency)"></meter></div>
-                    <time [attr.datetime]="point.date">{{ (point.date + 'T00:00:00Z') | date:'dd/MM':'UTC' }}</time></li>
+                    <time [attr.datetime]="point.date">{{ (point.date + 'T00:00:00Z') | date:'dd/MM':'+0700' }}</time></li>
                 }
               </ol>
             } @else { <p class="chart-empty muted">Chưa có dữ liệu doanh thu trong khoảng này.</p> }
@@ -69,7 +69,7 @@
               <li><a class="link code" [routerLink]="['/admin/orders', order.id]">{{ order.orderCode }}</a>
                 <span [class]="'status ' + statusTone(order.status)">{{ statusLabel(order.status) }}</span>
                 <strong>{{ money(order.totalAmount, order.currency) }}</strong>
-                <time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'UTC' }}</time></li>
+                <time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></li>
             }
           </ul>
         } @else { <p class="muted">Chưa có đơn hàng.</p> }

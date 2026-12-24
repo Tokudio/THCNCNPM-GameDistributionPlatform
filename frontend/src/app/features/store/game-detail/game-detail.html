@@ -1,21 +1,21 @@
 @let detail = state();
 @if (detail.kind === 'loading') {
-  <p class="state" role="status">Loading game details…</p>
+  <p class="state" role="status">Đang tải thông tin trò chơi…</p>
 } @else if (detail.kind === 'missing') {
-  <section class="state" aria-labelledby="missing-title"><h1 id="missing-title">Game not found</h1>
-    <p>This game is unavailable in the public store.</p>
-    <a class="button button-primary" routerLink="/store/games">Browse games</a>
+  <section class="state" aria-labelledby="missing-title"><h1 id="missing-title">Không tìm thấy trò chơi</h1>
+    <p>Trò chơi này hiện không còn khả dụng trên cửa hàng.</p>
+    <a class="button button-primary" routerLink="/store/games">Khám phá trò chơi</a>
   </section>
 } @else if (detail.kind === 'error') {
   <div class="state"><p role="alert">{{ detail.message }}</p>
-    <button type="button" class="button button-secondary" (click)="retry()">Retry</button>
+    <button type="button" class="button button-secondary" (click)="retry()">Thử lại</button>
   </div>
 } @else if (detail.kind === 'ready') {
   @let game = detail.game;
   @let pricing = price(game);
   <header class="detail-heading">
-    <nav aria-label="Breadcrumb" class="breadcrumb">
-      <a routerLink="/store/games">Store</a>
+    <nav aria-label="Đường dẫn" class="breadcrumb">
+      <a routerLink="/store/games">Cửa hàng</a>
       @if (game.categories[0]; as category) {
         <span aria-hidden="true">/</span><a routerLink="/store/games" [queryParams]="{ category: category.id }">{{ category.name }}</a>
       }
@@ -26,10 +26,10 @@
   </header>
   <div class="detail-layout">
     <app-game-gallery [game]="game" />
-    <aside class="price-card" aria-label="Game price and information">
-      <app-game-artwork class="cover" [source]="game.coverImageUrl" [alternate]="game.bannerImageUrl" [alt]="'Cover art for ' + game.title" />
+    <aside class="price-card" aria-label="Giá bán và thông tin trò chơi">
+      <app-game-artwork class="cover" [source]="game.coverImageUrl" [alternate]="game.bannerImageUrl" [alt]="'Ảnh bìa ' + game.title" />
       @if (game.categories.length) {
-        <ul class="pills" aria-label="Game categories">
+        <ul class="pills" aria-label="Thể loại trò chơi">
           @for (category of game.categories; track category.id) {
             <li><a routerLink="/store/games" [queryParams]="{ category: category.id }">{{ category.name }}</a></li>
           }
@@ -37,37 +37,37 @@
       }
       <div class="price">
         @if (pricing.original; as original) { <del>{{ original }}</del> <span class="discount">−{{ pricing.discount }}%</span> }
-        <strong [class.free]="pricing.free">{{ pricing.final }}</strong>
+        <strong [class.free]="pricing.free">{{ pricing.free ? 'Miễn phí' : pricing.final }}</strong>
       </div>
       @let feedback = checkoutFeedback(game.id);
       @let ownershipStatus = ownership();
       <button type="button" class="button button-primary buy" [disabled]="!game.mockPaymentAvailable || purchasing() || ownershipStatus !== 'available'"
         (click)="buy(game)">
-        @if (purchasing()) { Creating order… }
-        @else if (ownershipStatus === 'owned') { Owned }
-        @else if (ownershipStatus === 'checking') { Checking ownership… }
-        @else if (ownershipStatus === 'sign-in-required') { Sign-in required }
-        @else if (ownershipStatus === 'unavailable') { Ownership unavailable }
-        @else if (!game.mockPaymentAvailable) { Buy game · Payment unavailable }
-        @else if (pricing.free) { Claim game }
-        @else { Buy game }
+        @if (purchasing()) { Đang tạo đơn hàng… }
+        @else if (ownershipStatus === 'owned') { Đã sở hữu }
+        @else if (ownershipStatus === 'checking') { Đang kiểm tra sở hữu… }
+        @else if (ownershipStatus === 'sign-in-required') { Cần đăng nhập }
+        @else if (ownershipStatus === 'unavailable') { Chưa xác minh sở hữu }
+        @else if (!game.mockPaymentAvailable) { Mua ngay · Tạm ngừng thanh toán }
+        @else if (pricing.free) { Nhận miễn phí }
+        @else { Mua ngay }
       </button>
       @if (ownershipStatus === 'owned') {
-        <a class="button button-secondary buy" [routerLink]="['/library', game.id]">View in My Library</a>
+        <a class="button button-secondary buy" [routerLink]="['/library', game.id]">Xem trong Thư viện</a>
       } @else if (ownershipStatus === 'sign-in-required') {
-        <a class="button button-secondary buy" [routerLink]="signInLink(game.id)">Sign in to check ownership</a>
+        <a class="button button-secondary buy" [routerLink]="signInLink(game.id)">Đăng nhập để kiểm tra sở hữu</a>
       } @else if (ownershipStatus === 'unavailable') {
-        <p role="alert">{{ feedback?.owned ? 'We could not load the library details for this game.' : 'We could not check ownership.' }}</p>
-        <button class="button button-secondary" type="button" (click)="retryOwnership()">Retry ownership check</button>
+        <p role="alert">{{ feedback?.owned ? 'Không thể tải thông tin thư viện cho trò chơi này.' : 'Không thể kiểm tra trạng thái sở hữu.' }}</p>
+        <button class="button button-secondary" type="button" (click)="retryOwnership()">Thử kiểm tra lại</button>
       }
-      <app-wishlist-button class="detail-wishlist" [gameId]="game.id" [gameTitle]="game.title" />
-      @if (purchasing()) { <p role="status">Creating your order…</p> }
+      <app-wishlist-button class="detail-wishlist" [gameId]="game.id" [gameTitle]="game.title" [vietnamese]="true" />
+      @if (purchasing()) { <p role="status">Đang tạo đơn hàng của bạn…</p> }
       @if (feedback) { <p role="alert">{{ feedback.message }}</p> }
       @if (game.developer || game.publisher || game.releaseDate) {
         <dl>
-          @if (game.developer) { <div><dt>Developer</dt><dd>{{ game.developer }}</dd></div> }
-          @if (game.publisher) { <div><dt>Publisher</dt><dd>{{ game.publisher }}</dd></div> }
-          @if (game.releaseDate) { <div><dt>Release date</dt><dd>{{ game.releaseDate.slice(0, 10) | date: 'd MMM y' }}</dd></div> }
+          @if (game.developer) { <div><dt>Nhà phát triển</dt><dd>{{ game.developer }}</dd></div> }
+          @if (game.publisher) { <div><dt>Nhà phát hành</dt><dd>{{ game.publisher }}</dd></div> }
+          @if (game.releaseDate) { <div><dt>Ngày phát hành</dt><dd>{{ game.releaseDate.slice(0, 10) | date: 'dd/MM/yyyy' }}</dd></div> }
         </dl>
       }
     </aside>
@@ -75,7 +75,7 @@
   @let videos = videoLinks(game);
   @if (game.description || videos.length) {
     <section class="detail-section" aria-labelledby="about-title">
-      <h2 id="about-title">About this game</h2>
+      <h2 id="about-title">Giới thiệu trò chơi</h2>
       @if (game.description) { <p class="description">{{ game.description }}</p> }
       @if (videos.length) { <ul class="video-links">
         @for (video of videos; track video.url) {
@@ -86,13 +86,13 @@
   }
   @if (game.minimumRequirements || game.recommendedRequirements) {
     <section class="detail-section" aria-labelledby="requirements-title">
-      <h2 id="requirements-title">System requirements</h2>
+      <h2 id="requirements-title">Cấu hình yêu cầu</h2>
       <div class="requirements">
         @if (game.minimumRequirements) {
-          <div><h3>Minimum</h3><p>{{ game.minimumRequirements }}</p></div>
+          <div><h3>Tối thiểu</h3><p>{{ game.minimumRequirements }}</p></div>
         }
         @if (game.recommendedRequirements) {
-          <div><h3>Recommended</h3><p>{{ game.recommendedRequirements }}</p></div>
+          <div><h3>Đề nghị</h3><p>{{ game.recommendedRequirements }}</p></div>
         }
       </div>
     </section>

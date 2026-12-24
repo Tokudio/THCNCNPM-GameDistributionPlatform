@@ -31,7 +31,7 @@ describe('App', () => {
     expect(compiled.querySelector('main router-outlet')).not.toBeNull();
   });
 
-  it('keeps the shared header Vietnamese on Home, Catalog and an untranslated store page', async () => {
+  it('keeps the shared header and store shell Vietnamese on Home, Catalog and Game Detail', async () => {
     const router = TestBed.inject(Router);
     const http = TestBed.inject(HttpTestingController);
     router.resetConfig(routes);
@@ -64,8 +64,8 @@ describe('App', () => {
     await router.navigateByUrl('/store/games/' + gameId);
     http.expectOne('/api/v1/games/' + gameId).flush({}, { status: 404, statusText: 'Not Found' });
     fixture.detectChanges();
-    expect(host.querySelector('.store-shell')?.hasAttribute('lang')).toBe(false);
-    expect(host.querySelector('.skip-link')?.textContent?.trim()).toBe('Skip to main content');
+    expect(host.querySelector('.store-shell')?.getAttribute('lang')).toBe('vi');
+    expect(host.querySelector('.skip-link')?.textContent?.trim()).toBe('Đến nội dung chính');
     expect(host.querySelector('.store-header')?.getAttribute('lang')).toBe('vi');
     expect(host.querySelector('.store-nav a')?.textContent?.trim()).toBe('Trang chủ');
     http.verify();

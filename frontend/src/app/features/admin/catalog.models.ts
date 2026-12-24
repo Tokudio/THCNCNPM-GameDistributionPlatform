@@ -4,9 +4,9 @@ export { GameSort, GameStatus, MediaType };
 export type { Category, GameDetails, GameSummary, Page } from '../../core/models/game-store.models';
 
 export const gameStatusLabels: Record<GameStatus, string> = {
-  [GameStatus.Draft]: 'Draft',
-  [GameStatus.Published]: 'Published',
-  [GameStatus.Archived]: 'Archived',
+  [GameStatus.Draft]: 'Bản nháp',
+  [GameStatus.Published]: 'Đang phát hành',
+  [GameStatus.Archived]: 'Đã lưu trữ',
 };
 
 export type CategoryInput = Omit<Category, 'id' | 'isDefault'>;

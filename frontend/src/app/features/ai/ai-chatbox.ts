@@ -4,6 +4,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { finalize, TimeoutError } from 'rxjs';
+import { AuthService } from '../../core/auth/auth.service';
 import { AiChatApiService, ChatHistoryTurn, ChatReply, ChatSource, MAX_CHAT_HISTORY_TURNS } from './ai-chat-api.service';
 
 interface ChatTurn {
@@ -35,7 +36,9 @@ const gameRoute = /^\/store\/games\/[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 })
 export class AiChatbox {
   private readonly api = inject(AiChatApiService);
+  private readonly auth = inject(AuthService);
   private readonly destroyRef = inject(DestroyRef);
+  protected readonly isAdmin = computed(() => this.auth.currentUser()?.roles.includes('Admin') === true);
   protected readonly turns = signal<ChatTurn[]>([]);
   protected readonly question = signal('');
   protected readonly busy = signal(false);

@@ -114,7 +114,7 @@ describe('Authentication routes and forms', () => {
     await waitForUrl('/profile?from=login');
     expect(page().textContent).toContain('New Player');
     expect(page().textContent).toContain(login.email);
-    expect(page().querySelector('.role')?.textContent).toContain('User');
+    expect(page().querySelector('.role')?.textContent).toContain('Người dùng');
   });
 
   it.each(['login', 'register'] as const)('reports throttling on %s without retrying or authenticating', async action => {
@@ -251,7 +251,7 @@ describe('Authentication routes and forms', () => {
   });
 
   it.each([
-    { roles: ['User'], destination: '/access-denied', heading: 'Access denied' },
+    { roles: ['User'], destination: '/access-denied', heading: 'Không có quyền truy cập' },
     { roles: ['Admin'], destination: '/admin', heading: 'Tổng quan hệ thống' },
   ])('uses freshly fetched roles to navigate to $destination', async ({ roles, destination, heading }) => {
     await authenticate();
@@ -369,5 +369,98 @@ describe('Authentication routes and forms', () => {
 
     expect(page().textContent).toContain('Đặt lại mật khẩu thành công');
     expect(page().querySelector('a[href="/login"]')?.textContent).toContain('Quay lại đăng nhập');
+  });
+
+  it('updates display name on /profile and refreshes the authenticated user session', async () => {
+    await authenticate();
+    await harness.navigateByUrl('/profile');
+    harness.detectChanges();
+
+    const input = page().querySelector<HTMLInputElement>('#profile-display-name')!;
+    expect(input.value).toBe('New Player');
+    enter({ 'profile-display-name': 'A' });
+    const forms = [...page().querySelectorAll<HTMLFormElement>('form.settings-form')];
+    const saveProfileBtn = forms[0]!.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    expect(saveProfileBtn.disabled).toBe(true);
+    expect(page().querySelector('#display-name-error')?.textContent).toContain('ít nhất 2 ký tự');
+
+    enter({ 'profile-display-name': 'GameVault Pro' });
+    expect(saveProfileBtn.disabled).toBe(false);
+    forms[0]!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+
+    const updateReq = http.expectOne({ method: 'PUT', url: AUTH_API.profile });
+    expect(updateReq.request.body).toEqual({ displayName: 'GameVault Pro', rememberMe: false });
+    expect(updateReq.request.headers.get('Authorization')).toBe('Bearer test.header.signature');
+    const updatedToken = {
+      accessToken: 'refreshed.profile.signature',
+      tokenType: 'Bearer',
+      expiresAt: new Date(Date.now() + 120_000).toISOString(),
+    };
+    updateReq.flush({
+      user: { ...user, displayName: 'GameVault Pro' },
+      token: updatedToken,
+      message: 'Cập nhật tên hiển thị thành công.',
+    });
+    harness.detectChanges();
+
+    expect(TestBed.inject(AuthService).currentUser()?.displayName).toBe('GameVault Pro');
+    expect(TestBed.inject(AuthService).getAccessToken()).toBe('refreshed.profile.signature');
+    expect(page().textContent).toContain('Cập nhật tên hiển thị thành công.');
+  });
+
+  it('changes password on /profile, validates mismatch/errors, resets form and updates JWT', async () => {
+    await authenticate();
+    await harness.navigateByUrl('/profile');
+    harness.detectChanges();
+
+    const forms = [...page().querySelectorAll<HTMLFormElement>('form.settings-form')];
+    const passwordForm = forms[1]!;
+    const submitPw = passwordForm.querySelector<HTMLButtonElement>('button[type=submit]')!;
+
+    enter({
+      'current-password': 'WrongPassword!1',
+      'new-password': 'NewStrongPass!9',
+      'confirm-new-password': 'Different!9',
+    });
+    expect(submitPw.disabled).toBe(true);
+    expect(passwordForm.textContent).toContain('Mật khẩu xác nhận không khớp');
+
+    enter({ 'confirm-new-password': 'NewStrongPass!9' });
+    expect(submitPw.disabled).toBe(false);
+    passwordForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+
+    const wrongReq = http.expectOne({ method: 'POST', url: AUTH_API.changePassword });
+    expect(wrongReq.request.body).toEqual({
+      currentPassword: 'WrongPassword!1',
+      newPassword: 'NewStrongPass!9',
+      rememberMe: false,
+    });
+    wrongReq.flush({ detail: 'Mật khẩu hiện tại không đúng.' }, { status: 400, statusText: 'Bad Request' });
+    harness.detectChanges();
+    expect(page().querySelector('[role=alert]')?.textContent).toContain('Mật khẩu hiện tại không đúng.');
+
+    enter({ 'current-password': login.password });
+    passwordForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    harness.detectChanges();
+
+    const okReq = http.expectOne({ method: 'POST', url: AUTH_API.changePassword });
+    okReq.flush({
+      user,
+      token: {
+        accessToken: 'post.password.signature',
+        tokenType: 'Bearer',
+        expiresAt: new Date(Date.now() + 120_000).toISOString(),
+      },
+      message: 'Đổi mật khẩu thành công.',
+    });
+    harness.detectChanges();
+
+    expect(TestBed.inject(AuthService).getAccessToken()).toBe('post.password.signature');
+    expect(page().textContent).toContain('Đổi mật khẩu thành công.');
+    expect(page().querySelector<HTMLInputElement>('#current-password')?.value).toBe('');
+    expect(page().querySelector<HTMLInputElement>('#new-password')?.value).toBe('');
+    expect(page().querySelector<HTMLInputElement>('#confirm-new-password')?.value).toBe('');
   });
 });

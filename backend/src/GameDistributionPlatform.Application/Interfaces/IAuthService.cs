@@ -15,4 +15,14 @@ public interface IAuthService
     Task<UserInfoResponse?> GetCurrentUserAsync(
         Guid userId,
         CancellationToken cancellationToken = default);
+
+    Task<ProfileSessionResponse> UpdateProfileAsync(
+        Guid userId,
+        UpdateProfileRequest request,
+        CancellationToken cancellationToken = default);
+
+    Task<ProfileSessionResponse> ChangePasswordAsync(
+        Guid userId,
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken = default);
 }

@@ -45,12 +45,20 @@ export interface GameDetails<Price = number> extends GameSummary<Price> {
   mockPaymentAvailable?: boolean;
 }
 
+export interface GameCatalogSummary {
+  total: number;
+  published: number;
+  free: number;
+  draftOrArchived: number;
+}
+
 export interface Page<T> {
   pageNumber: number;
   pageSize: number;
   totalCount: number;
   totalPages: number;
   items: T[];
+  summary?: GameCatalogSummary;
 }
 
 export interface StoreQuery {

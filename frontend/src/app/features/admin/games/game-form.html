@@ -1,127 +1,127 @@
 <section class="admin-page" aria-labelledby="page-title">
   <header class="page-heading">
-    <h1 id="page-title">{{ gameId() ? 'Edit game' : 'Add game' }}</h1>
-    <a class="button button-secondary" routerLink="/admin/games">Back to games</a>
+    <h1 id="page-title">{{ gameId() ? 'Chỉnh sửa trò chơi' : 'Thêm trò chơi' }}</h1>
+    <a class="button button-secondary" routerLink="/admin/games">Quay lại danh sách</a>
   </header>
   @if (loading()) {
-    <p class="muted" role="status">Loading game form…</p>
+    <p class="muted" role="status">Đang tải biểu mẫu trò chơi…</p>
   } @else if (loadError()) {
     <p class="notice notice-error" role="alert">{{ loadError() }}</p>
-    <button type="button" class="button button-secondary" (click)="retry()">Retry</button>
+    <button type="button" class="button button-secondary" (click)="retry()">Thử lại</button>
   } @else {
     @if (error()) { <p class="notice notice-error" role="alert">{{ error() }}</p> }
     @if (notice()) { <p class="notice notice-success" role="status">{{ notice() }}</p> }
     @if (game(); as record) {
       <section class="panel status-panel" aria-labelledby="status-title">
         <div>
-          <h2 id="status-title">Visibility</h2>
-          <span class="muted">Current status {{ statusLabels[record.status] }}</span>
+          <h2 id="status-title">Trạng thái hiển thị</h2>
+          <span class="muted">Trạng thái hiện tại: {{ statusLabels[record.status] }}</span>
         </div>
         @let selectedStatus = confirmation();
         @if (selectedStatus !== null) {
-          <div role="group" aria-label="Confirm status change">
-            <p>Change status to {{ statusLabels[selectedStatus] }}? The game will be {{ selectedStatus === status.Published ? 'visible' : 'hidden' }} in the public catalog.</p>
+          <div role="group" aria-label="Xác nhận thay đổi trạng thái">
+            <p>Đổi trạng thái sang {{ statusLabels[selectedStatus] }}? Trò chơi sẽ {{ selectedStatus === status.Published ? 'hiển thị công khai' : 'ẩn' }} trên cửa hàng.</p>
             <div class="actions">
-              <button type="button" class="button button-primary" [disabled]="saving()" (click)="applyStatus()">Confirm status change</button>
-              <button type="button" class="button button-quiet" (click)="confirmation.set(null)">Cancel</button>
+              <button type="button" class="button button-primary" [disabled]="saving()" (click)="applyStatus()">Xác nhận đổi trạng thái</button>
+              <button type="button" class="button button-quiet" (click)="confirmation.set(null)">Hủy</button>
             </div>
           </div>
         } @else {
           <fieldset class="actions" [disabled]="saving() || form.dirty">
-            <label for="next-status">Change status</label>
+            <label for="next-status">Đổi trạng thái</label>
             <select id="next-status" [formControl]="nextStatus">
-              <option [ngValue]="status.Draft">Draft</option>
-              <option [ngValue]="status.Published">Published</option>
-              <option [ngValue]="status.Archived">Archived</option>
+              <option [ngValue]="status.Draft">Bản nháp</option>
+              <option [ngValue]="status.Published">Đang phát hành</option>
+              <option [ngValue]="status.Archived">Đã lưu trữ</option>
             </select>
-            <button type="button" class="button button-secondary" [disabled]="nextStatus.value === record.status" (click)="requestStatusChange()">Review change</button>
+            <button type="button" class="button button-secondary" [disabled]="nextStatus.value === record.status" (click)="requestStatusChange()">Xem trước thay đổi</button>
           </fieldset>
-          @if (form.dirty) { <small>Save your edits before changing visibility.</small> }
+          @if (form.dirty) { <small>Hãy lưu thay đổi nội dung trước khi đổi trạng thái hiển thị.</small> }
         }
       </section>
     } @else {
-      <p class="muted">New games are saved as drafts.</p>
+      <p class="muted">Trò chơi mới sẽ được lưu ở trạng thái bản nháp.</p>
     }
 
     <form [formGroup]="form" (ngSubmit)="save()" [attr.aria-busy]="saving()" novalidate>
       <fieldset class="form-stack" [disabled]="saving() || confirmation() !== null">
         <section class="panel" aria-labelledby="details-title">
-          <h2 id="details-title">Game details</h2>
+          <h2 id="details-title">Thông tin trò chơi</h2>
           <div class="form-grid">
             <div class="field">
-              @let titleError = fieldError(form.controls.title, 'Title');
-              <label for="game-title">Title</label>
+              @let titleError = fieldError(form.controls.title, 'Tên trò chơi');
+              <label for="game-title">Tên trò chơi</label>
               <input id="game-title" formControlName="title" maxlength="200" required
                 [attr.aria-invalid]="titleError ? 'true' : null" [attr.aria-describedby]="titleError ? 'title-error' : null" />
               @if (titleError) { <small id="title-error" class="field-error">{{ titleError }}</small> }
             </div>
             <div class="field">
-              @let slugError = fieldError(form.controls.slug, 'Slug', 'Use lowercase letters and digits separated by single hyphens.');
-              <label for="game-slug">Slug</label>
+              @let slugError = fieldError(form.controls.slug, 'Đường dẫn (Slug)', 'Chỉ dùng chữ thường, chữ số và dấu gạch ngang đơn.');
+              <label for="game-slug">Đường dẫn (Slug)</label>
               <input id="game-slug" formControlName="slug" maxlength="200" required
                 [attr.aria-invalid]="slugError ? 'true' : null" [attr.aria-describedby]="slugError ? 'slug-error' : 'slug-help'" />
               @if (slugError) { <small id="slug-error" class="field-error">{{ slugError }}</small> }
-              @else { <small id="slug-help">Use lowercase letters, digits and hyphens.</small> }
+              @else { <small id="slug-help">Chỉ dùng chữ thường, chữ số và dấu gạch ngang.</small> }
             </div>
             <div class="field full">
-              @let descriptionError = fieldError(form.controls.description, 'Description');
-              <label for="game-description">Description</label>
+              @let descriptionError = fieldError(form.controls.description, 'Mô tả');
+              <label for="game-description">Mô tả</label>
               <textarea id="game-description" formControlName="description" rows="4" required
                 [attr.aria-invalid]="descriptionError ? 'true' : null" [attr.aria-describedby]="descriptionError ? 'description-error' : null"></textarea>
               @if (descriptionError) { <small id="description-error" class="field-error">{{ descriptionError }}</small> }
             </div>
             <div class="field">
               @let priceMessage = priceError;
-              <label for="game-price">Price</label>
+              <label for="game-price">Giá bán</label>
               <input id="game-price" type="number" min="0" step="0.01" formControlName="price" required
                 [attr.aria-invalid]="priceMessage ? 'true' : null" [attr.aria-describedby]="priceMessage ? 'price-error' : null" />
               @if (priceMessage) { <small id="price-error" class="field-error">{{ priceMessage }}</small> }
             </div>
             <div class="field">
-              @let currencyError = fieldError(form.controls.currency, 'Currency code', 'Enter a three-letter currency code such as VND.');
-              <label for="game-currency">Currency code</label>
+              @let currencyError = fieldError(form.controls.currency, 'Mã tiền tệ', 'Nhập mã tiền tệ gồm 3 chữ cái, ví dụ VND.');
+              <label for="game-currency">Mã tiền tệ</label>
               <input id="game-currency" formControlName="currency" maxlength="3" required
                 [attr.aria-invalid]="currencyError ? 'true' : null" [attr.aria-describedby]="currencyError ? 'currency-error' : null" />
               @if (currencyError) { <small id="currency-error" class="field-error">{{ currencyError }}</small> }
             </div>
             <div class="field">
-              @let discountError = fieldError(form.controls.discountPercent, 'Discount', 'Enter a whole number from 0 to 100.');
-              <label for="game-discount">Discount (%)</label>
+              @let discountError = fieldError(form.controls.discountPercent, 'Giảm giá', 'Nhập số nguyên từ 0 đến 100.');
+              <label for="game-discount">Giảm giá (%)</label>
               <input id="game-discount" type="number" min="0" max="100" step="1" formControlName="discountPercent" required
                 [attr.aria-invalid]="discountError ? 'true' : null" [attr.aria-describedby]="discountError ? 'discount-error' : null" />
               @if (discountError) { <small id="discount-error" class="field-error">{{ discountError }}</small> }
             </div>
             <div class="field">
-              @let dateError = fieldError(form.controls.releaseDate, 'Release date', 'Enter a valid release date with a year from 0001 to 9999.');
-              <label for="release-date">Release date</label>
+              @let dateError = fieldError(form.controls.releaseDate, 'Ngày phát hành', 'Nhập ngày phát hành hợp lệ.');
+              <label for="release-date">Ngày phát hành</label>
               <input id="release-date" type="date" formControlName="releaseDate"
                 [attr.aria-invalid]="dateError ? 'true' : null" [attr.aria-describedby]="dateError ? 'date-error' : null" />
               @if (dateError) { <small id="date-error" class="field-error">{{ dateError }}</small> }
             </div>
             <div class="field">
-              @let developerError = fieldError(form.controls.developer, 'Developer');
-              <label for="developer">Developer</label>
+              @let developerError = fieldError(form.controls.developer, 'Nhà phát triển');
+              <label for="developer">Nhà phát triển</label>
               <input id="developer" formControlName="developer" maxlength="100"
                 [attr.aria-invalid]="developerError ? 'true' : null" [attr.aria-describedby]="developerError ? 'developer-error' : null" />
               @if (developerError) { <small id="developer-error" class="field-error">{{ developerError }}</small> }
             </div>
             <div class="field">
-              @let publisherError = fieldError(form.controls.publisher, 'Publisher');
-              <label for="publisher">Publisher</label>
+              @let publisherError = fieldError(form.controls.publisher, 'Nhà phát hành');
+              <label for="publisher">Nhà phát hành</label>
               <input id="publisher" formControlName="publisher" maxlength="100"
                 [attr.aria-invalid]="publisherError ? 'true' : null" [attr.aria-describedby]="publisherError ? 'publisher-error' : null" />
               @if (publisherError) { <small id="publisher-error" class="field-error">{{ publisherError }}</small> }
             </div>
             <div class="field">
-              @let minimumError = fieldError(form.controls.minimumRequirements, 'Minimum requirements');
-              <label for="minimum-requirements">Minimum requirements</label>
+              @let minimumError = fieldError(form.controls.minimumRequirements, 'Cấu hình tối thiểu');
+              <label for="minimum-requirements">Cấu hình tối thiểu</label>
               <textarea id="minimum-requirements" formControlName="minimumRequirements" rows="3"
                 [attr.aria-invalid]="minimumError ? 'true' : null" [attr.aria-describedby]="minimumError ? 'minimum-error' : null"></textarea>
               @if (minimumError) { <small id="minimum-error" class="field-error">{{ minimumError }}</small> }
             </div>
             <div class="field">
-              @let recommendedError = fieldError(form.controls.recommendedRequirements, 'Recommended requirements');
-              <label for="recommended-requirements">Recommended requirements</label>
+              @let recommendedError = fieldError(form.controls.recommendedRequirements, 'Cấu hình đề nghị');
+              <label for="recommended-requirements">Cấu hình đề nghị</label>
               <textarea id="recommended-requirements" formControlName="recommendedRequirements" rows="3"
                 [attr.aria-invalid]="recommendedError ? 'true' : null" [attr.aria-describedby]="recommendedError ? 'recommended-error' : null"></textarea>
               @if (recommendedError) { <small id="recommended-error" class="field-error">{{ recommendedError }}</small> }
@@ -129,82 +129,82 @@
           </div>
         </section>
         <section class="panel" aria-labelledby="categories-title">
-          <h2 id="categories-title">Categories</h2>
+          <h2 id="categories-title">Thể loại</h2>
           <div class="category-options" role="group" aria-labelledby="categories-title"
             [attr.aria-invalid]="categoryError ? 'true' : null" [attr.aria-describedby]="categoryError ? 'category-error' : null">
             @for (category of categories(); track category.id) {
               <label><input type="checkbox" #selected [checked]="form.controls.categoryIds.value.includes(category.id)"
-                (change)="toggleCategory(category.id, selected.checked)" /> {{ category.name }}{{ category.isActive ? '' : ' (inactive)' }}</label>
+                (change)="toggleCategory(category.id, selected.checked)" /> {{ category.name }}{{ category.isActive ? '' : ' (đang ẩn)' }}</label>
             } @empty {
-              <p class="muted">No categories are available.</p>
+              <p class="muted">Chưa có thể loại nào.</p>
             }
           </div>
           @if (categoryError) { <p id="category-error" class="field-error" role="alert">{{ categoryError }}</p> }
         </section>
         <section class="panel" aria-labelledby="media-title">
-          <h2 id="media-title">Media</h2>
+          <h2 id="media-title">Hình ảnh &amp; Video</h2>
           <div class="form-grid">
             <div class="field">
-              @let coverError = fieldError(form.controls.coverImageUrl, 'Cover image URL');
-              <label for="cover-url">Cover image URL</label>
+              @let coverError = fieldError(form.controls.coverImageUrl, 'URL ảnh bìa');
+              <label for="cover-url">URL ảnh bìa</label>
               <input id="cover-url" type="text" inputmode="url" formControlName="coverImageUrl" maxlength="500"
                 [attr.aria-invalid]="coverError ? 'true' : null" [attr.aria-describedby]="coverError ? 'cover-error' : 'media-help'" />
               @if (coverError) { <small id="cover-error" class="field-error">{{ coverError }}</small> }
             </div>
             <div class="field">
-              @let bannerError = fieldError(form.controls.bannerImageUrl, 'Banner image URL');
-              <label for="banner-url">Banner image URL</label>
+              @let bannerError = fieldError(form.controls.bannerImageUrl, 'URL ảnh banner');
+              <label for="banner-url">URL ảnh banner</label>
               <input id="banner-url" type="url" formControlName="bannerImageUrl" maxlength="500"
                 [attr.aria-invalid]="bannerError ? 'true' : null" [attr.aria-describedby]="bannerError ? 'banner-error' : 'media-help'" />
               @if (bannerError) { <small id="banner-error" class="field-error">{{ bannerError }}</small> }
             </div>
             <div class="field full">
-              @let trailerError = fieldError(form.controls.trailerUrl, 'Trailer URL');
-              <label for="trailer-url">Trailer URL</label>
+              @let trailerError = fieldError(form.controls.trailerUrl, 'URL trailer');
+              <label for="trailer-url">URL trailer</label>
               <input id="trailer-url" type="url" formControlName="trailerUrl" maxlength="500"
                 [attr.aria-invalid]="trailerError ? 'true' : null" [attr.aria-describedby]="trailerError ? 'trailer-error' : 'media-help'" />
               @if (trailerError) { <small id="trailer-error" class="field-error">{{ trailerError }}</small> }
             </div>
           </div>
-          <small id="media-help">Use absolute HTTP or HTTPS URLs.</small>
+          <small id="media-help">Sử dụng đường dẫn HTTP hoặc HTTPS đầy đủ.</small>
           @for (item of media.controls; track item; let index = $index) {
-            @let rowError = fieldError(item, 'Media item');
+            @let rowError = fieldError(item, 'Mục media');
             <fieldset class="media-row" [formGroup]="item" [attr.aria-describedby]="rowError ? 'media-row-error-' + index : null">
-              <legend>Media item {{ index + 1 }}</legend>
+              <legend>Mục media {{ index + 1 }}</legend>
               <div class="field">
                 @let urlError = mediaUrlError(item, index);
-                <label [for]="'media-url-' + index">URL</label>
+                <label [for]="'media-url-' + index">Đường dẫn (URL)</label>
                 <input [id]="'media-url-' + index" type="url" formControlName="mediaUrl" maxlength="500" required
                   [attr.aria-invalid]="urlError ? 'true' : null" [attr.aria-describedby]="urlError ? 'media-url-error-' + index : 'media-help'" />
                 @if (urlError) { <small [id]="'media-url-error-' + index" class="field-error">{{ urlError }}</small> }
               </div>
               <div class="field">
-                @let typeError = fieldError(item.controls.type, 'Media type', 'Choose Image or Video.');
-                <label [for]="'media-type-' + index">Type</label>
+                @let typeError = fieldError(item.controls.type, 'Loại media', 'Chọn Ảnh hoặc Video.');
+                <label [for]="'media-type-' + index">Loại</label>
                 <select [id]="'media-type-' + index" formControlName="type"
                   [attr.aria-invalid]="typeError ? 'true' : null" [attr.aria-describedby]="typeError ? 'media-type-error-' + index : null">
-                  <option [ngValue]="mediaType.Image">Image</option>
+                  <option [ngValue]="mediaType.Image">Ảnh</option>
                   <option [ngValue]="mediaType.Video">Video</option>
                 </select>
                 @if (typeError) { <small [id]="'media-type-error-' + index" class="field-error">{{ typeError }}</small> }
               </div>
               <div class="field">
-                @let orderError = fieldError(item.controls.displayOrder, 'Display order', 'Enter a whole number from 0 to 2,147,483,647.');
-                <label [for]="'media-order-' + index">Order</label>
+                @let orderError = fieldError(item.controls.displayOrder, 'Thứ tự hiển thị', 'Nhập số nguyên từ 0 đến 2.147.483.647.');
+                <label [for]="'media-order-' + index">Thứ tự</label>
                 <input [id]="'media-order-' + index" type="number" min="0" max="2147483647" step="1" formControlName="displayOrder" required
                   [attr.aria-invalid]="orderError ? 'true' : null" [attr.aria-describedby]="orderError ? 'media-order-error-' + index : null" />
                 @if (orderError) { <small [id]="'media-order-error-' + index" class="field-error">{{ orderError }}</small> }
               </div>
-              <button type="button" class="button button-quiet" (click)="removeMedia(index)" [attr.aria-label]="'Remove media item ' + (index + 1)">Remove</button>
+              <button type="button" class="button button-quiet" (click)="removeMedia(index)" [attr.aria-label]="'Xóa mục media ' + (index + 1)">Xóa</button>
               @if (rowError) { <small [id]="'media-row-error-' + index" class="field-error full">{{ rowError }}</small> }
             </fieldset>
           }
           @if (mediaError) { <p class="field-error" role="alert">{{ mediaError }}</p> }
-          <button type="button" class="button button-secondary add-media" (click)="addMedia()" [disabled]="media.length >= 100">Add media URL</button>
+          <button type="button" class="button button-secondary add-media" (click)="addMedia()" [disabled]="media.length >= 100">+ Thêm URL media</button>
         </section>
         <div class="actions">
-          <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">{{ saving() ? 'Working…' : gameId() ? 'Save changes' : 'Create draft' }}</button>
-          <a class="button button-quiet" routerLink="/admin/games">Cancel</a>
+          <button type="submit" class="button button-primary" [disabled]="form.invalid || saving()">{{ saving() ? 'Đang xử lý…' : gameId() ? 'Lưu thay đổi' : 'Tạo bản nháp' }}</button>
+          <a class="button button-quiet" routerLink="/admin/games">Hủy</a>
         </div>
       </fieldset>
     </form>

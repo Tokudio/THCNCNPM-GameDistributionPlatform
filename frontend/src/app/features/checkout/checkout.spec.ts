@@ -154,7 +154,7 @@ describe('Phase 7 checkout', () => {
     http.expectOne(libraryGameUrl).flush({ gameId, isOwned: true });
     render();
     expect(view().querySelector<HTMLButtonElement>('.buy')?.disabled).toBe(true);
-    expect(view().querySelector('.buy')?.textContent).toContain('Owned');
+    expect(view().querySelector('.buy')?.textContent).toContain('Đã sở hữu');
     expect(view().querySelector(`a[href="/library/${gameId}"]`)).not.toBeNull();
   });
 
@@ -299,7 +299,7 @@ describe('Phase 7 checkout', () => {
     http.expectOne(gameUrl).flush({ ...game, price: 0 });
     render();
     await confirmGameIsUnowned();
-    expect(view().querySelector('.buy')?.textContent).toContain('Claim game');
+    expect(view().querySelector('.buy')?.textContent).toContain('Nhận miễn phí');
     click('.buy');
     const free = { ...paid, totalAmount: '0.00', paymentStatus: null };
     http.expectOne(base).flush(free);

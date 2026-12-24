@@ -28,7 +28,7 @@
           <table role="table" aria-label="Danh sách đơn hàng">
             <thead role="rowgroup"><tr role="row">
               <th scope="col" role="columnheader">Mã đơn</th><th scope="col" role="columnheader">Khách hàng</th><th scope="col" role="columnheader">Tổng tiền</th>
-              <th scope="col" role="columnheader">Đơn hàng</th><th scope="col" role="columnheader">Thanh toán</th><th scope="col" role="columnheader">Ngày tạo (UTC)</th>
+              <th scope="col" role="columnheader">Đơn hàng</th><th scope="col" role="columnheader">Thanh toán</th><th scope="col" role="columnheader">Ngày tạo</th>
               <th scope="col" role="columnheader">Thao tác</th>
             </tr></thead>
             <tbody role="rowgroup">
@@ -40,7 +40,7 @@
                   <td role="cell" data-label="Tổng tiền"><strong>{{ money(order.totalAmount, order.currency) }}</strong></td>
                   <td role="cell" data-label="Đơn hàng"><span [class]="'status ' + orderTone(order.status)">{{ orderLabel(order.status) }}</span></td>
                   <td role="cell" data-label="Thanh toán"><span [class]="'status ' + paymentTone(order.paymentStatus)">{{ paymentLabel(order.paymentStatus) }}</span></td>
-                  <td role="cell" data-label="Ngày tạo (UTC)"><time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'UTC' }}</time></td>
+                  <td role="cell" data-label="Ngày tạo"><time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></td>
                   <td role="cell" data-label="Thao tác"><a class="link" [routerLink]="['/admin/orders', order.id]"
                     [attr.aria-label]="'Xem đơn ' + order.orderCode">Xem chi tiết</a></td>
                 </tr>

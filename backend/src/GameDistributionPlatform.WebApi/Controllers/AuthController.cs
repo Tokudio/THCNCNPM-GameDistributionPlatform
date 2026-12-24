@@ -83,5 +83,38 @@ public class AuthController : ControllerBase
 
         return Ok(user);
     }
+
+    [Authorize]
+    [HttpPut("profile")]
+    public async Task<ActionResult<ProfileSessionResponse>> UpdateProfile(
+        [FromBody] UpdateProfileRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetAuthenticatedUserId();
+        var result = await _authService.UpdateProfileAsync(userId, request, cancellationToken);
+        return Ok(result);
+    }
+
+    [Authorize]
+    [HttpPost("change-password")]
+    public async Task<ActionResult<ProfileSessionResponse>> ChangePassword(
+        [FromBody] ChangePasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetAuthenticatedUserId();
+        var result = await _authService.ChangePasswordAsync(userId, request, cancellationToken);
+        return Ok(result);
+    }
+
+    private Guid GetAuthenticatedUserId()
+    {
+        var userIdString = User.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? User.FindFirst("sub")?.Value;
+        if (string.IsNullOrWhiteSpace(userIdString) || !Guid.TryParse(userIdString, out var userId))
+        {
+            throw new UnauthorizedException("Phiên đăng nhập không hợp lệ.");
+        }
+
+        return userId;
+    }
 }
 

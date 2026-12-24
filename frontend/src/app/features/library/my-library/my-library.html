@@ -1,19 +1,19 @@
 <header class="heading">
-  <h1>My game library</h1>
-  <p>Your games, your adventures. All in one place.</p>
+  <h1>Thư viện trò chơi của tôi</h1>
+  <p>Tất cả trò chơi bạn đã sở hữu, tập trung tại một nơi.</p>
 </header>
 @if (auth.currentUser()) {
   <div class="library-search" role="search">
     <span aria-hidden="true">⌕</span>
-    <input type="search" [formControl]="search" maxlength="200" aria-label="Search owned games" placeholder="Search owned games..." />
+    <input type="search" [formControl]="search" maxlength="200" aria-label="Tìm trò chơi đã sở hữu" placeholder="Tìm trò chơi trong thư viện..." />
   </div>
   @let state = result();
-  <section aria-label="Owned games" [attr.aria-busy]="state.kind === 'loading'">
+  <section aria-label="Trò chơi đã sở hữu" [attr.aria-busy]="state.kind === 'loading'">
     @switch (state.kind) {
-      @case ('loading') { <p class="state" role="status">Loading your library…</p> }
+      @case ('loading') { <p class="state" role="status">Đang tải thư viện của bạn…</p> }
       @case ('error') {
         <div class="state"><p role="alert">{{ state.message }}</p>
-          <button type="button" class="button button-secondary" (click)="retry()">Retry</button>
+          <button type="button" class="button button-secondary" (click)="retry()">Thử lại</button>
         </div>
       }
       @case ('ready') {
@@ -24,26 +24,26 @@
             }
           </ul>
           @if (state.data.totalPages > 1) {
-            <nav class="paging" aria-label="Library pages">
+            <nav class="paging" aria-label="Phân trang thư viện">
               <button type="button" class="button button-secondary" [disabled]="state.data.pageNumber <= 1"
-                (click)="changePage(state.data.pageNumber - 1, state.query)">Previous</button>
-              <span aria-live="polite">Page {{ state.data.pageNumber }} of {{ state.data.totalPages }}</span>
+                (click)="changePage(state.data.pageNumber - 1, state.query)">Trang trước</button>
+              <span aria-live="polite">Trang {{ state.data.pageNumber }} / {{ state.data.totalPages }}</span>
               <button type="button" class="button button-secondary" [disabled]="state.data.pageNumber >= state.data.totalPages || state.data.pageNumber >= 1000000"
-                (click)="changePage(state.data.pageNumber + 1, state.query)">Next</button>
+                (click)="changePage(state.data.pageNumber + 1, state.query)">Trang sau</button>
             </nav>
           }
         } @else {
           <div class="empty">
             <span class="empty-icon" aria-hidden="true">▣</span>
             @if (state.data.totalCount > 0) {
-              <h2>This page is empty</h2>
-              <button type="button" class="button button-primary" (click)="changePage(1, state.query)">Return to first page</button>
+              <h2>Trang này chưa có trò chơi</h2>
+              <button type="button" class="button button-primary" (click)="changePage(1, state.query)">Về trang đầu</button>
             } @else if (state.query.search) {
-              <h2>No games match your search</h2><p>Try another game title or clear your search.</p>
-              <button type="button" class="button button-primary" (click)="clearSearch()">Clear search</button>
+              <h2>Không tìm thấy trò chơi phù hợp</h2><p>Hãy thử từ khóa khác hoặc xóa bộ lọc tìm kiếm.</p>
+              <button type="button" class="button button-primary" (click)="clearSearch()">Xóa tìm kiếm</button>
             } @else {
-              <h2>Your library is waiting</h2><p>Games you own will appear here after purchase.</p>
-              <a class="button button-primary" routerLink="/store/games">Explore the Store</a>
+              <h2>Thư viện của bạn đang trống</h2><p>Các trò chơi sau khi mua hoặc nhận miễn phí sẽ hiển thị tại đây.</p>
+              <a class="button button-primary" routerLink="/store/games">Khám phá cửa hàng</a>
             }
           </div>
         }

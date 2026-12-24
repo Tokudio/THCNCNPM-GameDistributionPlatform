@@ -7,7 +7,7 @@ import { NotificationBell } from '../../../notifications/notification-bell';
 import { money } from '../../../wallet/wallet-presentation';
 
 const headerText = {
-  brand: 'Trang chủ Game Distribution',
+  brand: 'Trang chủ GameVault',
   menu: 'Điều hướng',
   navigation: 'Điều hướng cửa hàng',
   home: 'Trang chủ',

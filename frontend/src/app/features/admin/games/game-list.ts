@@ -59,6 +59,15 @@ export class GameList {
     if (current.loading || 'error' in current) {
       return { total: 0, published: 0, free: 0, draftOrArchived: 0, ready: false };
     }
+    if (current.page.summary) {
+      return {
+        total: current.page.summary.total,
+        published: current.page.summary.published,
+        free: current.page.summary.free,
+        draftOrArchived: current.page.summary.draftOrArchived,
+        ready: true,
+      };
+    }
     const items = current.page.items;
     const published = items.filter(game => game.status === GameStatus.Published).length;
     const free = items.filter(game => this.finalPrice(game) === 0).length;

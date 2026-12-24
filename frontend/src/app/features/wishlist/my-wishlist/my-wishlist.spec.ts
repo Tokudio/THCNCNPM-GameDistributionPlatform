@@ -79,7 +79,7 @@ describe('My Wishlist', () => {
 
   it('shows loading, published summaries and safe unavailable placeholders with Remove', async () => {
     await open();
-    expect(view().querySelector('[role="status"]')?.textContent).toContain('Loading your wishlist');
+    expect(view().querySelector('[role="status"]')?.textContent).toContain('Đang tải danh sách yêu thích');
     list().flush(page([item, unavailable]));
     render();
     const opened = view().querySelector(`a[href="/store/games/${item.gameId}"]`)!;
@@ -88,8 +88,8 @@ describe('My Wishlist', () => {
     expect(opened.textContent).toContain('−50%');
     expect(opened.querySelector('img')).toBeTruthy();
     expect(view().querySelector(`a[href="/store/games/${unavailable.gameId}"]`)).toBeNull();
-    expect(view().textContent).toContain('Game no longer available');
-    expect(view().querySelector('[aria-label="Remove the unavailable game from your wishlist"]')).not.toBeNull();
+    expect(view().textContent).toContain('Trò chơi không còn khả dụng');
+    expect(view().querySelector('[aria-label="Xóa trò chơi không khả dụng khỏi danh sách yêu thích"]')).not.toBeNull();
   });
 
   it('shows an error, permits retry and renders the empty state', async () => {
@@ -97,47 +97,47 @@ describe('My Wishlist', () => {
     list().flush({}, { status: 503, statusText: 'Unavailable' });
     render();
     expect(view().querySelector('[role="alert"]')).not.toBeNull();
-    button('Retry').click();
+    button('Thử lại').click();
     render();
     list().flush(page([]));
     render();
-    expect(view().textContent).toContain('Your wishlist is empty');
+    expect(view().textContent).toContain('Danh sách yêu thích đang trống');
   });
 
   it('removes an unavailable item and re-queries the same page', async () => {
     await open();
     list().flush(page([unavailable]));
     render();
-    button('Remove').click();
+    button('Xóa').click();
     http.expectOne({ method: 'DELETE', url: `${base}/${unavailable.gameId}` })
       .flush(null, { status: 204, statusText: 'No Content' });
     render();
     list().flush(page([]));
     render();
-    expect(view().textContent).toContain('Your wishlist is empty');
+    expect(view().textContent).toContain('Danh sách yêu thích đang trống');
   });
 
   it('paginates both ways and corrects the page after deleting its last item', async () => {
     await open();
     list().flush(page([item], 1, 13));
     render();
-    expect(button('Previous').disabled).toBe(true);
-    button('Next').click();
+    expect(button('Trang trước').disabled).toBe(true);
+    button('Trang sau').click();
     render();
     list(2).flush(page([unavailable], 2, 13));
     render();
-    expect(button('Next').disabled).toBe(true);
+    expect(button('Trang sau').disabled).toBe(true);
     expect(document.activeElement).toBe(view().querySelector('h1'));
-    button('Previous').click();
+    button('Trang trước').click();
     render();
     list().flush(page([item], 1, 13));
     render();
     expect(document.activeElement).toBe(view().querySelector('h1'));
-    button('Next').click();
+    button('Trang sau').click();
     render();
     list(2).flush(page([unavailable], 2, 13));
     render();
-    button('Remove').click();
+    button('Xóa').click();
     http.expectOne({ method: 'DELETE', url: `${base}/${unavailable.gameId}` })
       .flush(null, { status: 204, statusText: 'No Content' });
     render();
@@ -146,7 +146,7 @@ describe('My Wishlist', () => {
     list().flush(page([item], 1, 12));
     render();
     expect(view().textContent).toContain('Signal Tower');
-    expect(view().querySelector('nav[aria-label="Wishlist pages"]')).toBeNull();
+    expect(view().querySelector('nav[aria-label="Phân trang danh sách yêu thích"]')).toBeNull();
     http.expectNone(req => req.url === base);
   });
 
@@ -167,7 +167,7 @@ describe('My Wishlist', () => {
     list().flush(page([unavailable]));
     render();
     if (!pending.cancelled) pending.flush(null, { status: 204, statusText: 'No Content' });
-    expect(view().textContent).toContain('Game no longer available');
+    expect(view().textContent).toContain('Trò chơi không còn khả dụng');
     expect(view().textContent).not.toContain('Signal Tower');
     http.expectNone(req => req.url === base);
   });
@@ -184,7 +184,7 @@ describe('My Wishlist', () => {
     expect(view().textContent).not.toContain('Signal Tower');
     list().flush(page([unavailable]));
     render();
-    expect(view().textContent).toContain('Game no longer available');
+    expect(view().textContent).toContain('Trò chơi không còn khả dụng');
     expect(view().textContent).not.toContain('Signal Tower');
   });
 
@@ -193,7 +193,7 @@ describe('My Wishlist', () => {
     await open();
     list().flush(page(last ? [item, after, unavailable] : [item, unavailable, after]));
     render();
-    const remove = view().querySelector<HTMLButtonElement>('button[aria-label="Remove the unavailable game from your wishlist"]')!;
+    const remove = view().querySelector<HTMLButtonElement>('button[aria-label="Xóa trò chơi không khả dụng khỏi danh sách yêu thích"]')!;
     remove.focus();
     remove.click();
     http.expectOne({ method: 'DELETE', url: `${base}/${unavailable.gameId}` })
@@ -201,15 +201,15 @@ describe('My Wishlist', () => {
     render();
     list().flush(page([item, after]));
     render();
-    expect(document.activeElement).toBe(view().querySelector('button[aria-label="Remove After from your wishlist"]'));
+    expect(document.activeElement).toBe(view().querySelector('button[aria-label="Xóa After khỏi danh sách yêu thích"]'));
   });
 
   it('recovers an empty page 2 with a still-positive count and restores context focus', async () => {
     await open();
     list().flush(page([item], 1, 13));
     render();
-    button('Next').focus();
-    button('Next').click();
+    button('Trang sau').focus();
+    button('Trang sau').click();
     render();
     list(2).flush(page([], 2, 13));
     render();
@@ -223,9 +223,9 @@ describe('My Wishlist', () => {
     await open();
     list().flush(page([], 1, 1));
     render();
-    expect(view().textContent).not.toContain('Your wishlist is empty');
+    expect(view().textContent).not.toContain('Danh sách yêu thích đang trống');
     expect(view().querySelector('[role="alert"]')).not.toBeNull();
-    expect(button('Retry')).toBeTruthy();
+    expect(button('Thử lại')).toBeTruthy();
     http.expectNone(req => req.url === base);
   });
 
@@ -233,14 +233,14 @@ describe('My Wishlist', () => {
     await open();
     list().flush(page([item]));
     render();
-    button('Remove').focus();
-    button('Remove').click();
+    button('Xóa').focus();
+    button('Xóa').click();
     http.expectOne({ method: 'DELETE', url: `${base}/${item.gameId}` })
       .flush(null, { status: 204, statusText: 'No Content' });
     render();
     list().flush(page([]));
     render();
-    expect(view().textContent).toContain('Your wishlist is empty');
+    expect(view().textContent).toContain('Danh sách yêu thích đang trống');
     expect(document.activeElement).toBe(view().querySelector('h1'));
   });
 
@@ -248,16 +248,16 @@ describe('My Wishlist', () => {
     await open();
     list().flush(page([item], 1, 25));
     render();
-    button('Next').click();
+    button('Trang sau').click();
     render();
     list(2).flush(page([item], 2, 25));
     render();
-    button('Next').click();
+    button('Trang sau').click();
     render();
     list(3).flush(page([unavailable], 3, 25));
     render();
-    button('Remove').focus();
-    button('Remove').click();
+    button('Xóa').focus();
+    button('Xóa').click();
     http.expectOne({ method: 'DELETE', url: `${base}/${unavailable.gameId}` })
       .flush(null, { status: 204, statusText: 'No Content' });
     render();
@@ -265,7 +265,7 @@ describe('My Wishlist', () => {
     render();
     list(2).flush(page([item], 2, 24));
     render();
-    expect(view().textContent).toContain('Page 2 of 2');
+    expect(view().textContent).toContain('Trang 2 / 2');
     expect(document.activeElement).toBe(view().querySelector('h1'));
     http.expectNone(req => req.url === base);
   });
@@ -274,22 +274,22 @@ describe('My Wishlist', () => {
     await open();
     list().flush(page([item], 1, 25));
     render();
-    button('Next').click();
+    button('Trang sau').click();
     render();
     list(2).flush(page([item], 2, 25));
     render();
-    button('Next').focus();
-    button('Next').click();
+    button('Trang sau').focus();
+    button('Trang sau').click();
     render();
     list(3).flush(page([], 3, 25));
     render();
     list(2).flush(page([], 2, 25));
     render();
-    expect(view().querySelector('[role="alert"]')?.textContent).toContain('changed while loading');
-    expect(document.activeElement).toBe(button('Retry'));
+    expect(view().querySelector('[role="alert"]')?.textContent).toContain('đã thay đổi trong lúc tải');
+    expect(document.activeElement).toBe(button('Thử lại'));
     render();
     http.expectNone(req => req.url === base);
-    button('Retry').click();
+    button('Thử lại').click();
     render();
     list(3).flush(page([unavailable], 3, 25));
     render();
@@ -300,7 +300,7 @@ describe('My Wishlist', () => {
     await open();
     list().flush(page([item], 1, 13));
     render();
-    button('Next').click();
+    button('Trang sau').click();
     render();
     const old = list(2);
     auth.logout();
@@ -311,7 +311,7 @@ describe('My Wishlist', () => {
     render();
     list().flush(page([unavailable]));
     render();
-    expect(view().textContent).toContain('Game no longer available');
+    expect(view().textContent).toContain('Trò chơi không còn khả dụng');
     expect(view().textContent).not.toContain('Signal Tower');
   });
 
@@ -332,11 +332,11 @@ describe('My Wishlist', () => {
       render();
       expect(document.activeElement).toBe(link);
       expect(view().querySelector('[role="status"]')).toBeTruthy();
-      expect(button('Retry')).toBeTruthy();
+      expect(button('Thử lại')).toBeTruthy();
       document.dispatchEvent(new Event('visibilitychange'));
       list().flush(page([item]));
       render();
-      expect(view().textContent).not.toContain('Game no longer available');
+      expect(view().textContent).not.toContain('Trò chơi không còn khả dụng');
       expect(document.activeElement).toBe(link);
       http.expectNone(req => req.url === base);
     } finally {

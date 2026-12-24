@@ -32,6 +32,14 @@ export const guestGuard: CanActivateFn = () => {
   return auth.hasVerifiedSession() ? router.createUrlTree(['/profile']) : true;
 };
 
+export const userSupportGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  return auth.currentUser()?.roles.includes('Admin')
+    ? router.createUrlTree(['/admin/support'])
+    : true;
+};
+
 export function roleGuard(role: string): CanActivateFn {
   return (_route, state) => {
     const auth = inject(AuthService);

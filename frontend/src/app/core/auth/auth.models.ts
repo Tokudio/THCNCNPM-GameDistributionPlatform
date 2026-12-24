@@ -35,3 +35,20 @@ export interface UserInfoResponse {
   displayName: string;
   roles: string[];
 }
+
+export interface UpdateProfileRequest {
+  displayName: string;
+  rememberMe?: boolean;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  rememberMe?: boolean;
+}
+
+export interface ProfileSessionResponse {
+  user: UserInfoResponse;
+  token: AuthResponse;
+  message: string;
+}

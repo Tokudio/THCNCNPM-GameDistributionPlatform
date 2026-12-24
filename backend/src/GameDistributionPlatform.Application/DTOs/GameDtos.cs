@@ -21,8 +21,18 @@ public sealed record GameResponse(
     public bool? MockPaymentAvailable { get; init; }
 }
 
+public sealed record GameCatalogSummary(
+    int Total,
+    int Published,
+    int Free,
+    int DraftOrArchived);
+
 public sealed record PageResponse<T>(
-    int PageNumber, int PageSize, int TotalCount, int TotalPages, IReadOnlyList<T> Items);
+    int PageNumber, int PageSize, int TotalCount, int TotalPages, IReadOnlyList<T> Items)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public GameCatalogSummary? Summary { get; init; }
+}
 
 public enum GameSort { Newest, Title, PriceAsc, PriceDesc }
 

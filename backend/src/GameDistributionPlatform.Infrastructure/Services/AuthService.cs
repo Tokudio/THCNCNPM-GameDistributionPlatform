@@ -181,6 +181,110 @@ public sealed class AuthService : IAuthService
         };
     }
 
+    public async Task<ProfileSessionResponse> UpdateProfileAsync(
+        Guid userId,
+        UpdateProfileRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var displayName = request.DisplayName?.Trim() ?? string.Empty;
+        if (displayName.Length is < 2 or > 50)
+        {
+            throw new BadRequestException("Tên hiển thị phải từ 2 đến 50 ký tự.");
+        }
+
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        cancellationToken.ThrowIfCancellationRequested();
+        if (user == null || !user.IsActive)
+        {
+            throw new UnauthorizedException("Tài khoản không tồn tại hoặc đã bị tạm khóa.");
+        }
+
+        user.DisplayName = displayName;
+        var updateResult = await _userManager.UpdateAsync(user);
+        if (!updateResult.Succeeded)
+        {
+            throw new BadRequestException("Không thể cập nhật tên hiển thị lúc này. Vui lòng thử lại.");
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var userInfo = new UserInfoResponse
+        {
+            Id = user.Id,
+            Email = user.Email!,
+            DisplayName = user.DisplayName,
+            Roles = roles.ToList()
+        };
+
+        var token = request.RememberMe
+            ? _jwtService.GenerateToken(userInfo, rememberMe: true)
+            : _jwtService.GenerateToken(userInfo);
+
+        return new ProfileSessionResponse(userInfo, token, "Cập nhật tên hiển thị thành công.");
+    }
+
+    public async Task<ProfileSessionResponse> ChangePasswordAsync(
+        Guid userId,
+        ChangePasswordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (string.IsNullOrEmpty(request.CurrentPassword))
+        {
+            throw new BadRequestException("Vui lòng nhập mật khẩu hiện tại.");
+        }
+
+        var newPassword = request.NewPassword ?? string.Empty;
+        if (newPassword.Length < 8
+            || !newPassword.Any(char.IsUpper)
+            || !newPassword.Any(char.IsLower)
+            || !newPassword.Any(char.IsDigit)
+            || !newPassword.Any(ch => !char.IsLetterOrDigit(ch)))
+        {
+            throw new BadRequestException(
+                "Mật khẩu mới phải có tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt.");
+        }
+
+        if (string.Equals(request.CurrentPassword, newPassword, StringComparison.Ordinal))
+        {
+            throw new BadRequestException("Mật khẩu mới phải khác mật khẩu hiện tại.");
+        }
+
+        var user = await _userManager.FindByIdAsync(userId.ToString());
+        cancellationToken.ThrowIfCancellationRequested();
+        if (user == null || !user.IsActive)
+        {
+            throw new UnauthorizedException("Tài khoản không tồn tại hoặc đã bị tạm khóa.");
+        }
+
+        var result = await _userManager.ChangePasswordAsync(user, request.CurrentPassword, newPassword);
+        if (!result.Succeeded)
+        {
+            if (result.Errors.Any(e => string.Equals(e.Code, "PasswordMismatch", StringComparison.OrdinalIgnoreCase)))
+            {
+                throw new BadRequestException("Mật khẩu hiện tại không đúng.");
+            }
+
+            throw new BadRequestException(
+                "Mật khẩu mới không đáp ứng yêu cầu bảo mật (tối thiểu 8 ký tự, gồm chữ hoa, chữ thường, chữ số và ký tự đặc biệt).");
+        }
+
+        var roles = await _userManager.GetRolesAsync(user);
+        var userInfo = new UserInfoResponse
+        {
+            Id = user.Id,
+            Email = user.Email!,
+            DisplayName = user.DisplayName,
+            Roles = roles.ToList()
+        };
+
+        var token = request.RememberMe
+            ? _jwtService.GenerateToken(userInfo, rememberMe: true)
+            : _jwtService.GenerateToken(userInfo);
+
+        return new ProfileSessionResponse(userInfo, token, "Đổi mật khẩu thành công.");
+    }
+
     private async Task SafeRollbackAsync(IDbContextTransaction transaction)
     {
         try

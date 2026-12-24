@@ -274,20 +274,44 @@ describe('Live Support Chat (User & Admin)', () => {
     expect(view().querySelector('.unread-badge')?.textContent?.trim()).toBe('3');
   });
 
-  it('exposes support links in StoreHeader, StoreFooter, AiChatbox, and AdminLayout', async () => {
+  it('redirects Admin from /support directly to /admin/support without creating a user conversation', async () => {
+    await signIn(['Admin']);
+    const nav = RouterTestingHarness.create('/support');
+    const roleCheck = await vi.waitFor(() => http.expectOne(AUTH_API.me));
+    roleCheck.flush({ id: adminId, email: 'admin@example.test', displayName: 'Vault Admin', roles: ['Admin'] });
+    harness = await nav;
+    render();
+
+    expect(TestBed.inject(Router).url).toBe('/admin/support');
+    http.expectNone('/api/v1/support/conversation');
+    const listReq = await vi.waitFor(() => http.expectOne(req => req.url === '/api/v1/admin/support/conversations'));
+    listReq.flush({ pageNumber: 1, pageSize: 50, totalCount: 0, totalPages: 0, items: [] });
+  });
+
+  it('exposes role-appropriate support links in StoreHeader, StoreFooter, AiChatbox, and AdminLayout', async () => {
+    await signIn(['User']);
+
+    const userHeader = TestBed.createComponent(StoreHeader);
+    userHeader.detectChanges();
+    expect(userHeader.nativeElement.querySelector('a[href="/support"]')?.textContent).toContain('Hỗ trợ');
+
+    const userAi = TestBed.createComponent(AiChatbox);
+    userAi.detectChanges();
+    expect(userAi.nativeElement.querySelector('a[href="/support"]')?.textContent).toContain('Chat với Admin');
+
     await signIn(['Admin']);
 
-    const header = TestBed.createComponent(StoreHeader);
-    header.detectChanges();
-    expect(header.nativeElement.querySelector('a[href="/support"]')?.textContent).toContain('Hỗ trợ');
+    const adminHeader = TestBed.createComponent(StoreHeader);
+    adminHeader.detectChanges();
+    expect(adminHeader.nativeElement.querySelector('a[href="/admin/support"]')?.textContent).toContain('Hỗ trợ');
 
     const footer = TestBed.createComponent(StoreFooter);
     footer.detectChanges();
     expect(footer.nativeElement.querySelector('a[href="/support"]')?.textContent).toContain('Hỗ trợ');
 
-    const aiBox = TestBed.createComponent(AiChatbox);
-    aiBox.detectChanges();
-    expect(aiBox.nativeElement.querySelector('a[href="/support"]')?.textContent).toContain('Chat với Admin');
+    const adminAi = TestBed.createComponent(AiChatbox);
+    adminAi.detectChanges();
+    expect(adminAi.nativeElement.querySelector('a[href="/admin/support"]')?.textContent).toContain('Quản lý hỗ trợ');
 
     const adminLayout = TestBed.createComponent(AdminLayout);
     adminLayout.detectChanges();

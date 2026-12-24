@@ -133,13 +133,13 @@ export class MyWishlist {
       filter(isCurrent),
       map((page): Result => {
         if (!page.items.length && page.totalCount > 0) {
-          return { kind: 'error', message: 'Your wishlist changed while loading. Try again.' };
+          return { kind: 'error', message: 'Danh sách yêu thích đã thay đổi trong lúc tải. Vui lòng thử lại.' };
         }
         this.position = { session, page: page.totalCount === 0 ? 1 : page.pageNumber };
         this.wishlist.rememberPage(session, page.items);
         return { kind: 'ready', page };
       }),
-      catchError(error => of<Result>({ kind: 'error', message: storeError(error) })),
+      catchError(error => of<Result>({ kind: 'error', message: storeError(error, true) })),
     );
   }
 }

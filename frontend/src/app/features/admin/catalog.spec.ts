@@ -129,6 +129,21 @@ describe('Admin catalog routes and forms', () => {
     expect(view().querySelectorAll('.thumb app-game-artwork').length).toBe(2);
   });
 
+  it('uses backend summary counts for KPI cards across paginated game results', async () => {
+    await signIn();
+    await open('/admin/games');
+    const list = gameListRequest();
+    http.expectOne(adminCategoryUrl).flush([category]);
+    list.flush({
+      ...gamePage([record], 1, 3),
+      totalCount: 25,
+      summary: { total: 25, published: 18, free: 4, draftOrArchived: 7 },
+    });
+    harness.detectChanges();
+    const values = [...view().querySelectorAll('.kpi-card strong')].map(el => el.textContent?.trim());
+    expect(values).toEqual(['25', '18', '4', '7']);
+  });
+
   it('applies filters, resets filters, requests the next page and displays the empty state', async () => {
     await signIn();
     await open('/admin/games');
@@ -158,7 +173,7 @@ describe('Admin catalog routes and forms', () => {
   });
 
   it.each([
-    [401, 'Phiên đăng nhập quản trị đã kết thúc'], [403, 'The Admin role is required'],
+    [401, 'Phiên đăng nhập quản trị đã kết thúc'], [403, 'yêu cầu quyền Quản trị viên'],
   ])('handles API status %s on game list', async (status, message) => {
     await signIn();
     await open('/admin/games');
@@ -194,10 +209,10 @@ describe('Admin catalog routes and forms', () => {
     enter('#game-price', '14.50');
     view().querySelector<HTMLInputElement>('.category-options input')!.click();
     harness.detectChanges();
-    click('Add media URL');
+    click('+ Thêm URL media');
     enter('#media-url-0', 'https://example.com/screenshot.webp');
     expect(createDraftButton().disabled).toBe(false);
-    click('Create draft');
+    click('Tạo bản nháp');
 
     const create = http.expectOne({ method: 'POST', url: gamesUrl });
     expect(create.request.body).toMatchObject({
@@ -212,7 +227,7 @@ describe('Admin catalog routes and forms', () => {
     http.expectOne(gamesUrl + '/' + id).flush(record);
     http.expectOne(adminCategoryUrl).flush([category]);
     harness.detectChanges();
-    expect(view().textContent).toContain('Edit game');
+    expect(view().textContent).toContain('Chỉnh sửa trò chơi');
   });
 
   it('loads and updates an existing game, then confirms and patches its status', async () => {
@@ -231,22 +246,22 @@ describe('Admin catalog routes and forms', () => {
     const updated = { ...record, title: 'Signal Tower II' };
     update.flush(updated);
     harness.detectChanges();
-    expect(view().textContent).toContain('Game updated.');
+    expect(view().textContent).toContain('Đã cập nhật trò chơi thành công.');
 
     const target = view().querySelector<HTMLSelectElement>('#next-status')!;
-    expect(target.selectedOptions[0]?.text).toBe('Draft');
-    target.selectedIndex = Array.from(target.options).findIndex(option => option.text === 'Published');
+    expect(target.selectedOptions[0]?.text).toBe('Bản nháp');
+    target.selectedIndex = Array.from(target.options).findIndex(option => option.text === 'Đang phát hành');
     target.dispatchEvent(new Event('change', { bubbles: true }));
     harness.detectChanges();
-    click('Review change');
+    click('Xem trước thay đổi');
     http.expectNone(gamesUrl + '/' + id + '/status');
-    click('Confirm status change');
+    click('Xác nhận đổi trạng thái');
     const status = http.expectOne({ method: 'PATCH', url: gamesUrl + '/' + id + '/status' });
     expect(status.request.body).toEqual({ status: GameStatus.Published });
     status.flush({ ...updated, status: GameStatus.Published });
     harness.detectChanges();
-    expect(view().textContent).toContain('Current status Published');
-    expect(view().querySelector<HTMLSelectElement>('#next-status')?.selectedOptions[0]?.text).toBe('Published');
+    expect(view().textContent).toContain('Trạng thái hiện tại: Đang phát hành');
+    expect(view().querySelector<HTMLSelectElement>('#next-status')?.selectedOptions[0]?.text).toBe('Đang phát hành');
   });
 
   it('disables save when the game price can lose cents in the browser', async () => {
@@ -260,7 +275,7 @@ describe('Admin catalog routes and forms', () => {
     enter('#game-price', '70368744177664.01');
 
     expect(view().querySelector<HTMLButtonElement>('button[type=submit]')?.disabled).toBe(true);
-    expect(view().querySelector('#price-error')?.textContent).toContain('preserve cent precision');
+    expect(view().querySelector('#price-error')?.textContent).toContain('phần thập phân');
     submit();
     http.expectNone({ method: 'POST', url: gamesUrl });
   });
@@ -271,9 +286,10 @@ describe('Admin catalog routes and forms', () => {
     http.expectOne(adminCategoryUrl).flush([]);
     harness.detectChanges();
 
-    for (const field of ['title', 'slug', 'description', 'price']) {
-      expect(view().querySelector(`#${field}-error`)?.textContent).toContain('is required');
+    for (const field of ['title', 'slug', 'description']) {
+      expect(view().querySelector(`#${field}-error`)?.textContent).toContain('là bắt buộc');
     }
+    expect(view().querySelector('#price-error')?.textContent).toContain('Vui lòng nhập giá bán');
     expect(createDraftButton().disabled).toBe(true);
 
     enter('#game-title', '   ');
@@ -283,13 +299,13 @@ describe('Admin catalog routes and forms', () => {
     enter('#game-currency', 'V1');
     enter('#game-discount', '1.5');
 
-    expect(view().querySelector('#title-error')?.textContent).toContain('is required');
-    expect(view().querySelector('#description-error')?.textContent).toContain('is required');
-    expect(view().querySelector('#slug-error')?.textContent).toContain('single hyphens');
-    expect(view().querySelector('#price-error')?.textContent).toContain('two decimal places');
+    expect(view().querySelector('#title-error')?.textContent).toContain('là bắt buộc');
+    expect(view().querySelector('#description-error')?.textContent).toContain('là bắt buộc');
+    expect(view().querySelector('#slug-error')?.textContent).toContain('gạch ngang đơn');
+    expect(view().querySelector('#price-error')?.textContent).toContain('2 chữ số thập phân');
     expect(view().querySelector('#game-price')?.getAttribute('aria-describedby')).toBe('price-error');
-    expect(view().querySelector('#currency-error')?.textContent).toContain('three-letter');
-    expect(view().querySelector('#discount-error')?.textContent).toContain('whole number');
+    expect(view().querySelector('#currency-error')?.textContent).toContain('3 chữ cái');
+    expect(view().querySelector('#discount-error')?.textContent).toContain('số nguyên');
     submit();
     http.expectNone({ method: 'POST', url: gamesUrl });
   });
@@ -304,26 +320,26 @@ describe('Admin catalog routes and forms', () => {
     enter('#banner-url', 'https://user:pass@example.com/banner.png');
     enter('#trailer-url', '/trailer');
     for (const field of ['cover', 'banner', 'trailer']) {
-      expect(view().querySelector(`#${field}-error`)?.textContent).toContain('absolute HTTP or HTTPS URL');
+      expect(view().querySelector(`#${field}-error`)?.textContent).toContain('HTTP hoặc HTTPS đầy đủ');
       enter(`#${field}-url`, '');
     }
 
-    click('Add media URL');
-    expect(view().querySelector('#media-url-error-0')?.textContent).toContain('Media URL is required');
+    click('+ Thêm URL media');
+    expect(view().querySelector('#media-url-error-0')?.textContent).toContain('Đường dẫn media là bắt buộc');
     expect(createDraftButton().disabled).toBe(true);
     enter('#media-url-0', 'https://EXAMPLE.com/screenshot.webp');
     enter('#media-order-0', '1.5');
-    expect(view().querySelector('#media-order-error-0')?.textContent).toContain('whole number');
+    expect(view().querySelector('#media-order-error-0')?.textContent).toContain('số nguyên');
     enter('#media-order-0', '1');
     expect(createDraftButton().disabled).toBe(false);
 
-    click('Add media URL');
+    click('+ Thêm URL media');
     enter('#media-url-1', 'https://example.com/screenshot.webp');
-    expect(view().querySelector('#media-url-error-1')?.textContent).toContain('already listed');
+    expect(view().querySelector('#media-url-error-1')?.textContent).toContain('đã tồn tại');
     expect(createDraftButton().disabled).toBe(true);
     submit();
     http.expectNone({ method: 'POST', url: gamesUrl });
-    click('Remove media item 2');
+    click('Xóa mục media 2');
     expect(createDraftButton().disabled).toBe(false);
   });
 
@@ -336,7 +352,7 @@ describe('Admin catalog routes and forms', () => {
     const checkbox = view().querySelector<HTMLInputElement>('.category-options input')!;
     checkbox.click();
     harness.detectChanges();
-    expect(view().querySelector('#category-error')?.textContent).toContain('valid categories');
+    expect(view().querySelector('#category-error')?.textContent).toContain('thể loại hợp lệ');
     expect(createDraftButton().disabled).toBe(true);
     submit();
     http.expectNone({ method: 'POST', url: gamesUrl });
@@ -353,9 +369,9 @@ describe('Admin catalog routes and forms', () => {
     enterDraftDetails();
     const checkbox = view().querySelector<HTMLInputElement>('.category-options input')!;
     checkbox.click();
-    click('Add media URL');
+    click('+ Thêm URL media');
     enter('#media-url-0', 'https://example.com/screenshot.webp');
-    click('Create draft');
+    click('Tạo bản nháp');
     http.expectOne({ method: 'POST', url: gamesUrl }).flush({
       errors: {
         Price: ['Enter a valid price.'],
@@ -377,12 +393,12 @@ describe('Admin catalog routes and forms', () => {
     expect(createDraftButton().disabled).toBe(false);
 
     checkbox.click();
-    click('Create draft');
+    click('Tạo bản nháp');
     http.expectOne({ method: 'POST', url: gamesUrl }).flush(
       { detail: 'One or more selected categories do not exist.' }, { status: 400, statusText: 'Bad Request' },
     );
     harness.detectChanges();
-    expect(view().querySelector('#category-error')?.textContent).toContain('categories do not exist');
+    expect(view().querySelector('#category-error')?.textContent).toContain('thể loại đã chọn không tồn tại');
   });
 
   it('submits a valid free draft and distinguishes a duplicate slug from other conflicts', async () => {
@@ -393,7 +409,7 @@ describe('Admin catalog routes and forms', () => {
     enterDraftDetails('0');
     enter('#game-currency', 'vnd');
     expect(createDraftButton().disabled).toBe(false);
-    click('Create draft');
+    click('Tạo bản nháp');
 
     const request = http.expectOne({ method: 'POST', url: gamesUrl });
     expect(request.request.body).toMatchObject({
@@ -402,12 +418,12 @@ describe('Admin catalog routes and forms', () => {
     });
     request.flush({ detail: 'This game slug is already in use.' }, { status: 409, statusText: 'Conflict' });
     harness.detectChanges();
-    expect(view().querySelector('#slug-error')?.textContent).toContain('slug is already in use');
+    expect(view().querySelector('#slug-error')?.textContent).toContain('đã được sử dụng');
     expect(createDraftButton().disabled).toBe(true);
     enter('#game-slug', 'different-slug');
     expect(createDraftButton().disabled).toBe(false);
 
-    click('Create draft');
+    click('Tạo bản nháp');
     http.expectOne({ method: 'POST', url: gamesUrl }).flush(
       { detail: 'The catalog changed during this operation.' }, { status: 409, statusText: 'Conflict' },
     );
@@ -415,12 +431,12 @@ describe('Admin catalog routes and forms', () => {
     expect(view().querySelector('#slug-error')).toBeNull();
     expect(view().querySelector('[role=alert]')?.textContent).toContain('The catalog changed');
 
-    click('Create draft');
+    click('Tạo bản nháp');
     http.expectOne({ method: 'POST', url: gamesUrl }).flush(
       { detail: 'Internal persistence details.' }, { status: 500, statusText: 'Server Error' },
     );
     harness.detectChanges();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('The server could not save the game');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('Máy chủ không thể lưu trò chơi');
     expect(view().textContent).not.toContain('Internal persistence details');
   });
 
@@ -476,7 +492,7 @@ describe('Admin catalog routes and forms', () => {
     expect(update.request.body.name).toBe('New name');
     update.flush({}, { status: 404, statusText: 'Not found' });
     harness.detectChanges();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('could not be found');
+    expect(view().querySelector('[role=alert]')?.textContent).toContain('Không tìm thấy mục này');
 
     click('Xóa Puzzle');
     http.expectNone(req => req.method === 'DELETE');

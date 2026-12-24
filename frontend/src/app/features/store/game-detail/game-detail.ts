@@ -48,7 +48,7 @@ export class GameDetail {
       map(game => ({ kind: 'ready', game }) as const),
       catchError((error: unknown) => of<DetailState>(
         error instanceof HttpErrorResponse && error.status === 404
-          ? { kind: 'missing' } : { kind: 'error', message: storeError(error) },
+          ? { kind: 'missing' } : { kind: 'error', message: storeError(error, true) },
       )),
       startWith<DetailState>({ kind: 'loading' }),
     )),
@@ -95,7 +95,7 @@ export class GameDetail {
     const urls = game.media.filter(item => item.type === MediaType.Video)
       .sort((a, b) => a.displayOrder - b.displayOrder).map(item => publicWebUrl(item.mediaUrl));
     return [...new Set([trailer, ...urls].filter((url): url is string => url !== null))]
-      .map((url, index) => ({ url, label: url === trailer ? 'Watch trailer' : `Watch video ${trailer ? index : index + 1}` }));
+      .map((url, index) => ({ url, label: url === trailer ? 'Xem trailer' : `Xem video ${trailer ? index : index + 1}` }));
   }
 
   protected retry(): void { this.refresh.next(); }

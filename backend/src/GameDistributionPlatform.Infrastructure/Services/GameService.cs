@@ -38,25 +38,61 @@ public sealed class GameService(AppDbContext db) : IGameService
             games = games.Where(game => game.GameCategories.Any(link =>
                 link.CategoryId == categoryId && (includeInactiveCategories || link.Category.IsActive)));
         }
+        var sqlite = db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite";
         if (query.MinPrice is decimal minPrice)
         {
-            games = games.Where(game => game.Price >= minPrice);
+            if (sqlite)
+            {
+                var minDouble = (double)minPrice;
+                games = games.Where(game => Math.Round((double)game.Price * (100 - game.DiscountPercent) / 100.0, 2) >= minDouble);
+            }
+            else
+            {
+                games = games.Where(game => Math.Round(game.Price * (100 - game.DiscountPercent) / 100m, 2) >= minPrice);
+            }
         }
         if (query.MaxPrice is decimal maxPrice)
         {
-            games = games.Where(game => game.Price <= maxPrice);
+            if (sqlite)
+            {
+                var maxDouble = (double)maxPrice;
+                games = games.Where(game => Math.Round((double)game.Price * (100 - game.DiscountPercent) / 100.0, 2) <= maxDouble);
+            }
+            else
+            {
+                games = games.Where(game => Math.Round(game.Price * (100 - game.DiscountPercent) / 100m, 2) <= maxPrice);
+            }
         }
 
         var count = await games.CountAsync(cancellationToken);
+        GameCatalogSummary? summary = null;
+        if (includeInactiveCategories)
+        {
+            var stats = await games
+                .GroupBy(_ => 1)
+                .Select(group => new
+                {
+                    Published = group.Count(game => game.Status == GameStatus.Published),
+                    Free = group.Count(game => game.Price == 0 || game.DiscountPercent == 100),
+                    DraftOrArchived = group.Count(game => game.Status == GameStatus.Draft || game.Status == GameStatus.Archived)
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+
+            summary = new GameCatalogSummary(
+                count,
+                stats?.Published ?? 0,
+                stats?.Free ?? 0,
+                stats?.DraftOrArchived ?? 0);
+        }
+
         // SQLite stores EF Core decimal values as text and needs a numeric projection for ORDER BY.
-        var sqlite = db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite";
         var ordered = query.Sort switch
         {
             GameSort.Title => games.OrderBy(game => game.Title),
-            GameSort.PriceAsc when sqlite => games.OrderBy(game => (double)game.Price),
-            GameSort.PriceDesc when sqlite => games.OrderByDescending(game => (double)game.Price),
-            GameSort.PriceAsc => games.OrderBy(game => game.Price),
-            GameSort.PriceDesc => games.OrderByDescending(game => game.Price),
+            GameSort.PriceAsc when sqlite => games.OrderBy(game => Math.Round((double)game.Price * (100 - game.DiscountPercent) / 100.0, 2)),
+            GameSort.PriceDesc when sqlite => games.OrderByDescending(game => Math.Round((double)game.Price * (100 - game.DiscountPercent) / 100.0, 2)),
+            GameSort.PriceAsc => games.OrderBy(game => Math.Round(game.Price * (100 - game.DiscountPercent) / 100m, 2)),
+            GameSort.PriceDesc => games.OrderByDescending(game => Math.Round(game.Price * (100 - game.DiscountPercent) / 100m, 2)),
             _ => games.OrderByDescending(game => game.CreatedAt)
         };
 
@@ -68,7 +104,10 @@ public sealed class GameService(AppDbContext db) : IGameService
             .ToListAsync(cancellationToken);
 
         return new PageResponse<GameSummaryResponse>(query.PageNumber, query.PageSize, count,
-            (int)Math.Ceiling((decimal)count / query.PageSize), items);
+            (int)Math.Ceiling((decimal)count / query.PageSize), items)
+        {
+            Summary = summary
+        };
     }
 
     public async Task<GameResponse> GetByIdAsync(Guid id, bool includeUnpublished, CancellationToken cancellationToken)

@@ -3,7 +3,7 @@
   <div class="header-content" [class.has-notifications]="!!auth.currentUser()">
     <a #brand class="wordmark" routerLink="/store" [attr.aria-label]="labels.brand" (click)="closeNavigation()">
       <span class="mark" aria-hidden="true"><img src="store/brand-mark.svg" alt="" width="40" height="37" /><b>G</b></span>
-      <span>GAME <small>DISTRIBUTION</small></span>
+      <span>GAME<small>VAULT</small></span>
     </a>
     <button #menu type="button" class="button button-secondary menu-button"
       [attr.aria-label]="labels.menu" [attr.aria-expanded]="open()" aria-controls="store-navigation" (click)="toggleNavigation()">
@@ -45,7 +45,7 @@
               <li><a class="button button-quiet account-item" routerLink="/orders" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.orders }}</a></li>
               <li><a class="button button-quiet account-item" routerLink="/wishlist" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.wishlist }}</a></li>
               <li><a class="button button-quiet account-item" routerLink="/wallet" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.wallet }}</a></li>
-              <li><a class="button button-quiet account-item" routerLink="/support" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.support }}</a></li>
+              <li><a class="button button-quiet account-item" [routerLink]="user.roles.includes('Admin') ? '/admin/support' : '/support'" routerLinkActive="active" ariaCurrentWhenActive="page" (click)="selectNavigation(menu, accountTrigger)">{{ labels.support }}</a></li>
               <li class="account-sign-out"><button type="button" class="button button-quiet account-item" (click)="closeNavigation(brand); signOut.emit()">{{ labels.signOut }}</button></li>
             </ul>
           </div>

@@ -162,36 +162,36 @@ export class GameForm {
 
   protected get priceError(): string {
     const price = this.form.controls.price;
-    if (price.hasError('pricePrecision')) return 'This price is too large to preserve cent precision in the browser.';
-    if (price.hasError('required')) return 'Price is required. Enter 0 for a free game.';
-    return this.fieldError(price, 'Price', 'Enter a nonnegative price with up to two decimal places.');
+    if (price.hasError('pricePrecision')) return 'Giá quá lớn để giữ chính xác phần thập phân trên trình duyệt.';
+    if (price.hasError('required')) return 'Vui lòng nhập giá bán (nhập 0 cho trò chơi miễn phí).';
+    return this.fieldError(price, 'Giá bán', 'Nhập giá không âm với tối đa 2 chữ số thập phân.');
   }
 
   protected get categoryError(): string {
-    return this.fieldError(this.form.controls.categoryIds, 'Categories',
-      'Select distinct, valid categories.', 'Select up to 100 categories.');
+    return this.fieldError(this.form.controls.categoryIds, 'Thể loại',
+      'Chọn các thể loại hợp lệ và không trùng lặp.', 'Chọn tối đa 100 thể loại.');
   }
 
   protected get mediaError(): string {
     const server = this.media.getError('server');
     if (typeof server === 'string') return server;
-    return this.media.hasError('maxlength') ? 'Add up to 100 media items.' : '';
+    return this.media.hasError('maxlength') ? 'Chỉ thêm tối đa 100 mục media.' : '';
   }
 
   protected fieldError(control: AbstractControl, label: string, invalid = '', tooLong = ''): string {
     const errors = control.errors;
     if (!errors) return '';
     if (typeof errors['server'] === 'string') return errors['server'];
-    if (errors['required']) return `${label} is required.`;
-    if (errors['maxlength']) return tooLong || `${label} must be at most ${errors['maxlength'].requiredLength} characters.`;
-    if (errors['webUrl']) return 'Enter an absolute HTTP or HTTPS URL without credentials.';
+    if (errors['required']) return `${label} là bắt buộc.`;
+    if (errors['maxlength']) return tooLong || `${label} tối đa ${errors['maxlength'].requiredLength} ký tự.`;
+    if (errors['webUrl']) return 'Nhập đường dẫn HTTP hoặc HTTPS đầy đủ và không chứa thông tin đăng nhập.';
     return invalid;
   }
 
   protected mediaUrlError(item: ReturnType<typeof mediaForm>, index: number): string {
     const errors: Set<number> | null = this.media.getError('duplicateMedia');
-    return this.fieldError(item.controls.mediaUrl, 'Media URL') ||
-      (errors?.has(index) ? 'This URL is already listed for this media type.' : '');
+    return this.fieldError(item.controls.mediaUrl, 'Đường dẫn media') ||
+      (errors?.has(index) ? 'Đường dẫn này đã tồn tại cho cùng loại media.' : '');
   }
 
   protected toggleCategory(id: string, checked: boolean): void {
@@ -242,7 +242,7 @@ export class GameForm {
         if (this.gameId() !== id) return;
         if (id) {
           this.loadForm(game);
-          this.notice.set('Game updated.');
+          this.notice.set('Đã cập nhật trò chơi thành công.');
         } else {
           void this.router.navigate(['/admin/games', game.id, 'edit'], { replaceUrl: true });
         }
@@ -274,20 +274,20 @@ export class GameForm {
       }
 
       if (error.status === 409 && body?.detail === 'This game slug is already in use.') {
-        this.form.controls.slug.setErrors({ server: body.detail });
+        this.form.controls.slug.setErrors({ server: 'Đường dẫn (slug) này đã được sử dụng.' });
         mapped = true;
       }
       if (error.status === 400 && body?.detail === 'One or more selected categories do not exist.') {
-        this.form.controls.categoryIds.setErrors({ server: body.detail });
+        this.form.controls.categoryIds.setErrors({ server: 'Một hoặc nhiều thể loại đã chọn không tồn tại.' });
         mapped = true;
       }
       if (mapped) {
-        this.error.set(unmapped.join(' ') || 'Check the highlighted fields and try again.');
+        this.error.set(unmapped.join(' ') || 'Vui lòng kiểm tra các trường được đánh dấu và thử lại.');
         return;
       }
     }
     if (error instanceof HttpErrorResponse && error.status >= 500) {
-      this.error.set('The server could not save the game. Try again.');
+      this.error.set('Máy chủ không thể lưu trò chơi lúc này. Vui lòng thử lại.');
       return;
     }
     this.error.set(catalogError(error));
@@ -313,7 +313,7 @@ export class GameForm {
         if (this.gameId() !== updated.id) return;
         this.game.set(updated);
         this.nextStatus.setValue(updated.status);
-        this.notice.set(`Status updated to ${this.statusLabels[updated.status]}.`);
+        this.notice.set(`Đã cập nhật trạng thái thành ${this.statusLabels[updated.status]}.`);
       },
       error: error => {
         if (this.gameId() === game.id) this.error.set(catalogError(error));

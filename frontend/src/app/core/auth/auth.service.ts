@@ -5,7 +5,10 @@ import {
   catchError, defer, finalize, firstValueFrom, map, Observable, switchMap, tap, throwError, timeout,
 } from 'rxjs';
 import { AUTH_API, REQUIRES_AUTH } from './auth-api';
-import { AuthResponse, LoginRequest, PasswordResetMessageResponse, RegisterRequest, ResetPasswordRequest, UserInfoResponse } from './auth.models';
+import {
+  AuthResponse, ChangePasswordRequest, LoginRequest, PasswordResetMessageResponse,
+  ProfileSessionResponse, RegisterRequest, ResetPasswordRequest, UpdateProfileRequest, UserInfoResponse,
+} from './auth.models';
 
 interface Session {
   credentials: AuthResponse;
@@ -29,6 +32,7 @@ export class AuthService {
   private readonly notice = signal<string | null>(null);
   private expirationTimer: ReturnType<typeof setTimeout> | undefined;
   private revision = 0;
+  private persistentSession = false;
 
   readonly currentUser = this.user.asReadonly();
   readonly sessionNotice = this.notice.asReadonly();
@@ -88,6 +92,7 @@ export class AuthService {
             return throwError(() => new Error(VERIFICATION_FAILED));
           }
 
+          this.persistentSession = rememberMe;
           this.writeStorage(null);
           this.startSession(session);
           return this.getCurrentUser().pipe(
@@ -145,6 +150,38 @@ export class AuthService {
 
   logout(): void {
     this.clearSession();
+  }
+
+  updateProfile(displayName: string): Observable<ProfileSessionResponse> {
+    const context = new HttpContext().set(REQUIRES_AUTH, true);
+    const body: UpdateProfileRequest = { displayName: displayName.trim(), rememberMe: this.persistentSession };
+    return this.http.put<ProfileSessionResponse>(AUTH_API.profile, body, { context }).pipe(
+      timeout(REQUEST_TIMEOUT),
+      tap(response => this.applyProfileSession(response)),
+    );
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Observable<ProfileSessionResponse> {
+    const context = new HttpContext().set(REQUIRES_AUTH, true);
+    const body: ChangePasswordRequest = { currentPassword, newPassword, rememberMe: this.persistentSession };
+    return this.http.post<ProfileSessionResponse>(AUTH_API.changePassword, body, { context }).pipe(
+      timeout(REQUEST_TIMEOUT),
+      tap(response => this.applyProfileSession(response)),
+    );
+  }
+
+  private applyProfileSession(response: ProfileSessionResponse): void {
+    if (response.user) {
+      this.user.set(response.user);
+    }
+    const parsed = this.parseSession(response.token);
+    if (parsed && parsed.expiresAt > Date.now()) {
+      this.notice.set(null);
+      this.session.set(parsed);
+      clearTimeout(this.expirationTimer);
+      this.scheduleExpiration(parsed);
+      this.writeStorage(parsed.credentials, this.persistentSession);
+    }
   }
 
   private activeSession(): Session | null {
@@ -206,10 +243,15 @@ export class AuthService {
       const view = this.document.defaultView;
       const sessionValue = view?.sessionStorage.getItem(SESSION_KEY);
       if (sessionValue) {
+        this.persistentSession = false;
         return this.parseSession(JSON.parse(sessionValue));
       }
       const persistentValue = view?.localStorage.getItem(SESSION_KEY);
-      return persistentValue ? this.parseSession(JSON.parse(persistentValue)) : null;
+      if (persistentValue) {
+        this.persistentSession = true;
+        return this.parseSession(JSON.parse(persistentValue));
+      }
+      return null;
     } catch {
       return null;
     }

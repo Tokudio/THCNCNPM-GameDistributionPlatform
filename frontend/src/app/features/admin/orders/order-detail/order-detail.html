@@ -2,7 +2,7 @@
   <nav class="breadcrumbs" aria-label="Đường dẫn"><a class="link" routerLink="/admin/orders">← Đơn hàng</a></nav>
   @let state = detail.state();
   <header class="page-heading"><div><h1 id="order-title">{{ state.kind === 'ready' ? 'Đơn ' + state.data.order.orderCode : 'Chi tiết đơn hàng' }}</h1>
-    @if (state.kind === 'ready') { <p>Tạo lúc {{ state.data.order.createdAt | date:'HH:mm dd/MM/yyyy':'UTC' }} UTC</p> }</div></header>
+    @if (state.kind === 'ready') { <p>Tạo lúc {{ state.data.order.createdAt | date:'HH:mm dd/MM/yyyy':'+0700' }}</p> }</div></header>
 
   @switch (state.kind) {
     @case ('loading') { <p class="panel state" role="status">Đang tải chi tiết đơn hàng…</p> }
@@ -34,7 +34,7 @@
             <div><dt>Email</dt><dd>{{ order.customerEmail || 'Chưa có email' }}</dd></div>
             <div><dt>Đơn hàng</dt><dd><span [class]="'status ' + orderTone(order.status)">{{ orderLabel(order.status) }}</span></dd></div>
             <div><dt>Thanh toán</dt><dd><span [class]="'status ' + paymentTone(order.paymentStatus)">{{ paymentLabel(order.paymentStatus) }}</span></dd></div>
-            @if (data.paidAt) { <div><dt>Đã thanh toán</dt><dd>{{ data.paidAt | date:'HH:mm dd/MM/yyyy':'UTC' }} UTC</dd></div> }
+            @if (data.paidAt) { <div><dt>Đã thanh toán</dt><dd>{{ data.paidAt | date:'HH:mm dd/MM/yyyy':'+0700' }}</dd></div> }
             <div><dt>ID đơn hàng</dt><dd>{{ order.id }}</dd></div>
           </dl>
         </section>
@@ -47,7 +47,7 @@
               <li><strong>Lần {{ payment.attemptNumber }}</strong><span>{{ methodLabel(payment.method) }}</span>
                 <span [class]="'status ' + paymentTone(payment.status)">{{ paymentLabel(payment.status) }}</span>
                 <strong>{{ money(payment.amount, payment.currency) }}</strong>
-                <time [attr.datetime]="payment.completedAt ?? payment.createdAt">{{ (payment.completedAt ?? payment.createdAt) | date:'HH:mm dd/MM/yyyy':'UTC' }} UTC</time></li>
+                <time [attr.datetime]="payment.completedAt ?? payment.createdAt">{{ (payment.completedAt ?? payment.createdAt) | date:'HH:mm dd/MM/yyyy':'+0700' }}</time></li>
             }
           </ol>
         } @else { <p class="muted">Chưa có giao dịch thanh toán.</p> }

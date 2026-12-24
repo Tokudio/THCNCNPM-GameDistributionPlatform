@@ -1,10 +1,10 @@
 <section class="account-card" aria-labelledby="page-title">
   @if (query()?.get('reason') === 'unavailable') {
-    <h1 id="page-title">Couldn’t verify access</h1>
-    <p>Try again once your connection is available.</p>
+    <h1 id="page-title">Không thể xác minh quyền truy cập</h1>
+    <p>Vui lòng thử lại khi kết nối mạng ổn định.</p>
   } @else {
-    <h1 id="page-title">Access denied</h1>
-    <p>The Admin role is required to view this page.</p>
+    <h1 id="page-title">Không có quyền truy cập</h1>
+    <p>Trang này yêu cầu tài khoản có vai trò Quản trị viên (Admin).</p>
   }
-  <a class="button button-secondary" routerLink="/profile">Back to profile</a>
+  <a class="button button-secondary" routerLink="/profile">Quay lại hồ sơ</a>
 </section>

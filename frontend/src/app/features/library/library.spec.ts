@@ -112,7 +112,7 @@ describe('Phase 8 User Library', () => {
 
   it('requests an authenticated page and renders owned cards, acquisition dates and fallback art', async () => {
     await open('/library');
-    expect(view().querySelector('[role=status]')?.textContent).toContain('Loading');
+    expect(view().querySelector('[role=status]')?.textContent).toContain('Đang tải');
     const request = list();
     expect(request.request.headers.get('Authorization')).toBe('Bearer library.fixture.signature');
     expect(request.request.params.get('pageSize')).toBe('12');
@@ -120,8 +120,8 @@ describe('Phase 8 User Library', () => {
     render();
     const card = view().querySelector('.card')!;
     expect(card.getAttribute('href')).toBe('/library/' + gameId);
-    expect(card.textContent).toContain('Owned');
-    expect(card.textContent).toContain('25 Nov 2026');
+    expect(card.textContent).toContain('Đã sở hữu');
+    expect(card.textContent).toContain('25/11/2026');
     expect(card.querySelector('img')?.getAttribute('alt')).toContain(detail.title);
     card.querySelector('img')!.dispatchEvent(new Event('error'));
     render();
@@ -133,7 +133,7 @@ describe('Phase 8 User Library', () => {
     await open('/library');
     list().flush(page());
     render();
-    expect(view().textContent).toContain('Your library is waiting');
+    expect(view().textContent).toContain('Thư viện của bạn đang trống');
     expect(view().querySelector('.empty a')?.getAttribute('href')).toBe('/store/games');
 
     enterSearch('  quiet  ');
@@ -142,8 +142,8 @@ describe('Phase 8 User Library', () => {
     expect(request.request.params.get('pageNumber')).toBe('1');
     request.flush(page());
     render();
-    expect(view().textContent).toContain('No games match your search');
-    expect(view().textContent).not.toContain('Your library is waiting');
+    expect(view().textContent).toContain('Không tìm thấy trò chơi phù hợp');
+    expect(view().textContent).not.toContain('Thư viện của bạn đang trống');
 
     button('.empty button').click();
     const cleared = await vi.waitFor(list);
@@ -184,7 +184,7 @@ describe('Phase 8 User Library', () => {
     list().flush('', { status: 503, statusText: 'Unavailable' });
     render();
     expect(view().querySelector('[role=alert]')).not.toBeNull();
-    expect(view().textContent).not.toContain('Your library is waiting');
+    expect(view().textContent).not.toContain('Thư viện của bạn đang trống');
     button('.state button').click();
     const pending = list();
     await harness.navigateByUrl('/profile');
@@ -205,10 +205,11 @@ describe('Phase 8 User Library', () => {
   });
 
   it.each([
-    ['2026-11-25T00:15:00', '25 Nov 2026'],
-    ['2026-11-25T00:15:00Z', '25 Nov 2026'],
-    ['2026-11-25T00:15:00+07:00', '24 Nov 2026'],
-  ])('renders the actual acquired instant in UTC for %s', async (timestamp, expected) => {
+    ['2026-11-25T00:15:00', '25/11/2026'],
+    ['2026-11-24T17:15:00Z', '25/11/2026'],
+    ['2026-11-24T16:59:00Z', '24/11/2026'],
+    ['2026-11-25T00:15:00+07:00', '25/11/2026'],
+  ])('renders the actual acquired instant in Vietnam timezone (+0700) for %s', async (timestamp, expected) => {
     await open('/library/' + gameId);
     http.expectOne(base + '/' + gameId).flush({ ...detail, acquiredAt: timestamp });
     await packageInfo();
@@ -221,7 +222,7 @@ describe('Phase 8 User Library', () => {
     http.expectOne(base + '/' + gameId).flush({ ...detail, status: GameStatus.Archived });
     await packageInfo();
     expect(view().querySelector('h1')?.textContent).toBe(detail.title);
-    expect(view().textContent).toContain('No longer available on the Store');
+    expect(view().textContent).toContain('Không còn bán trên cửa hàng');
     expect(view().textContent).toContain('8 GB RAM');
     expect(view().querySelector('a[href^="/store/games"]')).toBeNull();
     expect(view().textContent).toContain('Game này chưa có tệp tải xuống.');
@@ -286,7 +287,7 @@ describe('Phase 8 User Library', () => {
     await open('/library/' + gameId);
     http.expectOne(base + '/' + gameId).flush(libraryGameMissing, { status: 404, statusText: 'Not Found' });
     render();
-    expect(view().querySelector('h1')?.textContent).toContain('Game not found in your library');
+    expect(view().querySelector('h1')?.textContent).toContain('Không tìm thấy trò chơi trong thư viện');
     http.expectNone(req => req.url.startsWith('/api/v1/games') || req.url.startsWith('/api/v1/admin'));
   });
 
@@ -294,7 +295,7 @@ describe('Phase 8 User Library', () => {
     await open('/library/' + gameId);
     http.expectOne(base + '/' + gameId).flush(null, { status: 404, statusText: 'Not Found' });
     render();
-    expect(view().textContent).not.toContain('Game not found in your library');
+    expect(view().textContent).not.toContain('Không tìm thấy trò chơi trong thư viện');
     expect(view().querySelector('[role=alert]')).not.toBeNull();
 
     button('.state button').click();
@@ -322,11 +323,12 @@ describe('Phase 8 User Library', () => {
     expect(view().querySelector('h1')?.textContent).toBe(detail.title);
   });
 
-  it('uses the verified profile, exposes Library navigation and logs out through the current auth service', async () => {
+  it('uses the verified profile, exposes Library navigation and self-service forms, and logs out through the current auth service', async () => {
     await open('/profile');
     expect(view().textContent).toContain('Player One');
     expect(view().textContent).toContain('player@example.test');
-    expect(view().textContent).toContain('Account settings are read-only');
+    expect(view().textContent).toContain('Lưu thay đổi');
+    expect(view().textContent).toContain('Đổi mật khẩu');
     expect(view().querySelector('a[href="/library"]')).not.toBeNull();
     button('.profile-actions button').click();
     await vi.waitFor(() => expect(router.url).toBe('/login'));
@@ -363,7 +365,7 @@ describe('Phase 8 User Library', () => {
     const ownership = await vi.waitFor(() => http.expectOne(base + '/' + gameId));
     ownership.flush(detail);
     render();
-    expect(button('.buy').textContent).toContain('Owned');
+    expect(button('.buy').textContent).toContain('Đã sở hữu');
     expect(button('.buy').disabled).toBe(true);
     button('.buy').click();
     http.expectNone('/api/v1/orders');
@@ -386,9 +388,9 @@ describe('Phase 8 User Library', () => {
     render();
     expect(TestBed.inject(AuthService).currentUser()).toBeNull();
     expect(button('.buy').disabled).toBe(true);
-    expect(view().textContent).not.toContain('Buy game');
+    expect(view().textContent).not.toContain('Mua ngay');
     const signIn = view().querySelector<HTMLAnchorElement>('a[href^="/login?"]');
-    expect(signIn?.textContent).toContain('Sign in');
+    expect(signIn?.textContent).toContain('Đăng nhập');
     expect(router.parseUrl(signIn!.getAttribute('href')!).queryParams['returnUrl']).toBe('/store/games/' + gameId);
     http.expectNone('/api/v1/orders');
   });
@@ -410,14 +412,14 @@ describe('Phase 8 User Library', () => {
     else ownership.flush('', { status, statusText: 'Unavailable' });
     render();
     expect(button('.buy').disabled).toBe(true);
-    expect(button('.buy').textContent).toContain('Ownership unavailable');
+    expect(button('.buy').textContent).toContain('Chưa xác minh sở hữu');
     button('.buy').click();
     http.expectNone('/api/v1/orders');
     button('.price-card button.button-secondary').click();
     http.expectOne(base + '/' + gameId).flush(libraryGameMissing, { status: 404, statusText: 'Not Found' });
     render();
     expect(button('.buy').disabled).toBe(false);
-    expect(button('.buy').textContent).toContain('Buy game');
+    expect(button('.buy').textContent).toContain('Mua ngay');
   });
 
   it('cancels the previous game ownership request when the Store Detail route changes', async () => {

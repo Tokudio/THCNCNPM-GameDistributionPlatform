@@ -432,19 +432,19 @@ describe('Public Store', () => {
 
   it('shows published details, ordered images, trailer, exact price and a disabled Phase 7 CTA', async () => {
     await open(`/store/games/${game.id}`);
-    expect(view().textContent).toContain('Loading game details');
+    expect(view().textContent).toContain('Đang tải thông tin trò chơi');
     detail().flush(game);
     render();
     expect(view().querySelector('h1')?.textContent).toBe(game.title);
-    expect(view().textContent).toContain('21 Nov 2026');
+    expect(view().textContent).toContain('21/11/2026');
     expect(view().textContent).toContain('8 GB RAM');
-    expect(view().textContent).not.toContain('Recommended');
+    expect(view().textContent).not.toContain('Đề nghị');
     expect(view().querySelector('.price')?.textContent).toContain('459.000 ₫');
     expect(view().querySelector('.price')?.textContent).toContain('344.250 ₫');
     expect(button('.buy').disabled).toBe(true);
     expect(view().querySelector('.video-links a')?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(view().querySelectorAll('.video-links a')).toHaveLength(2);
-    const third = button('[aria-label="Show image 3"]');
+    const third = button('[aria-label="Xem ảnh 3"]');
     third.click();
     render();
     const active = () => view().querySelector('.main-art img')!;
@@ -462,11 +462,11 @@ describe('Public Store', () => {
     expect(request.request.headers.has('Authorization')).toBe(false);
     request.flush({ ...game, status: GameStatus.Archived });
     render();
-    expect(view().textContent).toContain('Game not found');
+    expect(view().textContent).toContain('Không tìm thấy trò chơi');
     await harness.navigateByUrl('/store/games/missing');
     http.expectOne(`${games}/missing`).flush('', { status: 404, statusText: 'Not Found' });
     render();
-    expect(view().textContent).toContain('Game not found');
+    expect(view().textContent).toContain('Không tìm thấy trò chơi');
   });
 
   it('isolates detail membership across route IDs and leaves checkout, claim, and Library unchanged', async () => {
@@ -491,12 +491,12 @@ describe('Public Store', () => {
       { code: 'library_game_not_found' }, { status: 404, statusText: 'Not Found' });
     current.flush({ code: 'wishlist_item_not_found' }, { status: 404, statusText: 'Not Found' });
     render();
-    expect(button('.buy').textContent).toContain('Claim game');
+    expect(button('.buy').textContent).toContain('Nhận miễn phí');
     button('app-wishlist-button button').click();
     http.expectOne({ method: 'POST', url: endpoint }).flush({ gameId: free.id, addedAt: '2026-12-09T01:00:00Z' });
     render();
     expect(button('app-wishlist-button button').getAttribute('aria-pressed')).toBe('true');
-    expect(button('.buy').textContent).toContain('Claim game');
+    expect(button('.buy').textContent).toContain('Nhận miễn phí');
     button('app-wishlist-button button').click();
     http.expectOne({ method: 'DELETE', url: endpoint }).flush(null, { status: 204, statusText: 'No Content' });
     render();
@@ -531,7 +531,7 @@ describe('Public Store', () => {
     await open(`/store/games/${game.id}`);
     detail().flush({ ...game, releaseDate });
     render();
-    expect(view().querySelector('.price-card dl div:last-child dd')?.textContent).toBe('21 Nov 2026');
+    expect(view().querySelector('.price-card dl div:last-child dd')?.textContent).toBe('21/11/2026');
   });
 
   it('gives the compact navigation toggle an accessible name with its visible label hidden', () => {
