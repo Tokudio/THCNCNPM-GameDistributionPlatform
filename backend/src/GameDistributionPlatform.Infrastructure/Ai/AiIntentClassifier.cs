@@ -14,7 +14,9 @@ internal enum AiIntent
     GuidanceRegister,
     GuidanceLogin,
     GuidancePasswordReset,
+    GuidanceChangePassword,
     GuidanceProfile,
+    GuidanceTheme,
     GuidanceWishlist,
     GuidanceNotifications,
     GuidancePaymentMethods,
@@ -23,6 +25,7 @@ internal enum AiIntent
     GuidanceOrders,
     GuidanceRefund,
     GuidanceSupport,
+    GuidanceDownload,
     GuidanceLibrary,
     GuidanceReviews,
     PrivacyOtherUserData,
@@ -287,6 +290,18 @@ internal static partial class AiIntentClassifier
             return true;
         }
 
+        if (DownloadGuidancePattern().IsMatch(text))
+        {
+            intent = AiIntent.GuidanceDownload;
+            return true;
+        }
+
+        if (ThemeGuidancePattern().IsMatch(text))
+        {
+            intent = AiIntent.GuidanceTheme;
+            return true;
+        }
+
         if (PaymentMethodsGuidancePattern().IsMatch(text))
         {
             intent = AiIntent.GuidancePaymentMethods;
@@ -296,6 +311,12 @@ internal static partial class AiIntentClassifier
         if (PasswordResetGuidancePattern().IsMatch(text))
         {
             intent = AiIntent.GuidancePasswordReset;
+            return true;
+        }
+
+        if (ChangePasswordGuidancePattern().IsMatch(text))
+        {
+            intent = AiIntent.GuidanceChangePassword;
             return true;
         }
 
@@ -500,10 +521,10 @@ internal static partial class AiIntentClassifier
     [GeneratedRegex(@"[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]")]
     private static partial Regex VietnameseDiacritics();
 
-    [GeneratedRegex(@"\b(?:chao|xin\s+chao|ban\s+la\s+ai|cam\s+on|tam\s+biet|la\s+gi|giup\s+gi|lam\s+duoc\s+gi|thoi\s+tiet|co\s+phieu|chung\s+khoan|chuong\s+trinh|tro\s+choi|khong|minh|toi|ban|gia|bao\s+nhieu|mien\s+phi|the\s+loai|tuong\s+tu|so\s+sanh|giua|re\s+hon|giam\s+gia|cua\s+hang|hoan\s+tien|hoan\s+tra|tra\s+game|tra\s+lai|doi\s+tra|lien\s+he|ho\s+tro|bao\s+loi|thanh\s+toan|nap\s+tien|lich\s+su|don\s+hang|quen\s+mat\s+khau|ghi\s+nho|trong\s+nay)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:chao|xin\s+chao|ban\s+la\s+ai|cam\s+on|tam\s+biet|la\s+gi|giup\s+gi|lam\s+duoc\s+gi|thoi\s+tiet|co\s+phieu|chung\s+khoan|chuong\s+trinh|tro\s+choi|khong|minh|toi|ban|gia|bao\s+nhieu|mien\s+phi|the\s+loai|tuong\s+tu|so\s+sanh|giua|re\s+hon|giam\s+gia|cua\s+hang|hoan\s+tien|hoan\s+tra|tra\s+game|tra\s+lai|doi\s+tra|lien\s+he|ho\s+tro|bao\s+loi|thanh\s+toan|nap\s+tien|lich\s+su|don\s+hang|quen\s+mat\s+khau|ghi\s+nho|trong\s+nay|tai\s+game|cai\s+dat\s+game|ma\s+ban\s+quyen|ma\s+kich\s+hoat|doi\s+mat\s+khau|doi\s+ten|cap\s+nhat\s+ho\s+so|sua\s+thong\s+tin|che\s+do\s+sang|che\s+do\s+toi|sang\s+toi|doi\s+giao\s+dien|doi\s+mau\s+nen|bat\s+dark|chuyen\s+light|doi\s+phuong\s+thuc)\b", RegexOptions.CultureInvariant)]
     private static partial Regex VietnameseAsciiHints();
 
-    [GeneratedRegex(@"\b(?:hello|hi|hey|who|what|which|how|can|you|your|thanks|thank|bye|goodbye|weather|write|program|stock|gamevault|please|help|about|morning|afternoon|evening|price|cost|free|genre|category|categories|similar|buy|purchase|checkout|available|still|register|login|profile|wishlist|notifications|library|orders|wallet|balance|owned|compare|cheaper|sale|discounted|discount|show|list|published|tell|review|reviews|comment|comments|refund|return|payment|support|contact|forgot|reset|remember)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:hello|hi|hey|who|what|which|how|can|you|your|thanks|thank|bye|goodbye|weather|write|program|stock|gamevault|please|help|about|morning|afternoon|evening|price|cost|free|genre|category|categories|similar|buy|purchase|checkout|available|still|register|login|profile|wishlist|notifications|library|orders|wallet|balance|owned|compare|cheaper|sale|discounted|discount|show|list|published|tell|review|reviews|comment|comments|refund|return|payment|support|contact|forgot|reset|remember|download|install|license|password|display|dark|light|theme|switch|toggle)\b", RegexOptions.CultureInvariant)]
     private static partial Regex EnglishHints();
 
     [GeneratedRegex(@"^(?:(?:cho\s+(?:mình|tôi)\s+hỏi\s+)?(?:bạn|cậu|trợ\s+lý|bot|ai)\s+(?:là\s+ai|tên\s+(?:là\s+)?gì)|(?:mình|tôi)\s+đang\s+(?:nói\s+chuyện|trò\s+chuyện|chat)\s+với\s+ai|ai\s+đang\s+trả\s+lời(?:\s+(?:mình|tôi))?|giới\s+thiệu\s+(?:về\s+)?(?:bản\s+thân\s+)?(?:bạn|mình\s+đi)|ban\s+la\s+ai|ban\s+ten\s+(?:la\s+)?gi|who\s+are\s+you|what\s+are\s+you|what(?:'s|\s+is)\s+your\s+name|introduce\s+yourself|tell\s+me\s+about\s+yourself)$", RegexOptions.CultureInvariant)]
@@ -542,11 +563,20 @@ internal static partial class AiIntentClassifier
     [GeneratedRegex(@"(?:liên\s+hệ(?:\s+với)?\s+(?:admin|quản\s+trị(?:\s+viên)?|hỗ\s+trợ|nhân\s+viên)|lien\s+he(?:\s+voi)?\s+(?:admin|quan\s+tri|ho\s+tro|nhan\s+vien)|chat\s+(?:trực\s+tiếp\s+)?(?:với|voi)\s+(?:admin|quản\s+trị(?:\s+viên)?|hỗ\s+trợ|nhân\s+viên)|nhắn\s+tin\s+(?:cho|với)\s+(?:admin|hỗ\s+trợ)|gặp\s+(?:nhân\s+viên\s+hỗ\s+trợ|admin|quản\s+trị)|hỗ\s+trợ\s+trực\s+tiếp|ho\s+tro\s+truc\s+tiep|báo\s+lỗi|bao\s+loi|contact\s+(?:admin|support)|chat\s+with\s+(?:admin|support)|live\s+support|customer\s+support|support\s+chat|report\s+(?:a\s+)?(?:bug|issue))", RegexOptions.CultureInvariant)]
     private static partial Regex SupportGuidancePattern();
 
-    [GeneratedRegex(@"(?:\bvn\s*pay\b|phương\s+thức\s+thanh\s+toán|phuong\s+thuc\s+thanh\s+toan|hình\s+thức\s+thanh\s+toán|hinh\s+thuc\s+thanh\s+toan|thanh\s+toán\s+(?:bằng|bang)\s+(?:gì|gi|những\s+gì|cách\s+nào)|hỗ\s+trợ\s+thanh\s+toán|ho\s+tro\s+thanh\s+toan|payment\s+methods?|how\s+can\s+i\s+pay|accepted\s+payments?)", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:tải(?:\s+xuống)?\s+game|tai(?:\s+xuong)?\s+game|tải\s+(?:trò\s+chơi|tệp\s+cài\s+đặt|file\s+cài\s+đặt|file\s+game)|download(?:\s+(?:a|my|the|purchased|owned))?\s+games?|cài\s+đặt\s+game|cai\s+dat\s+game|install(?:\s+(?:a|my|the))?\s+games?|mã\s+(?:kích\s+hoạt|bản\s+quyền)|ma\s+(?:kich\s+hoat|ban\s+quyen)|nhập\s+(?:mã\s+)?key|nhap\s+(?:ma\s+)?key|license\s*key|activation\s*key|cd[\s-]*key)", RegexOptions.CultureInvariant)]
+    private static partial Regex DownloadGuidancePattern();
+
+    [GeneratedRegex(@"(?:dark\s*mode|light\s*mode|chế\s+độ\s+(?:sáng|tối)(?:\s*[\/\-]\s*(?:sáng|tối))?|che\s+do\s+(?:sang|toi)(?:\s*[\/\-]\s*(?:sang|toi))?|giao\s+diện\s+(?:sáng|tối)|giao\s+dien\s+(?:sang|toi)|đổi\s+(?:giao\s+diện|màu\s+nền|chủ\s+đề|theme)|doi\s+(?:giao\s+dien|mau\s+nen|chu\s+de|theme)|chuyển\s+(?:sang\s+)?(?:sáng|tối|chế\s+độ\s+(?:sáng|tối))|switch\s+(?:to\s+)?(?:dark|light)\s*(?:mode|theme)|change\s+(?:the\s+)?theme|toggle\s+theme)", RegexOptions.CultureInvariant)]
+    private static partial Regex ThemeGuidancePattern();
+
+    [GeneratedRegex(@"(?:\bvn\s*pay\b|phương\s+thức\s+thanh\s+toán|phuong\s+thuc\s+thanh\s+toan|hình\s+thức\s+thanh\s+toán|hinh\s+thuc\s+thanh\s+toan|thanh\s+toán\s+(?:bằng|bang)\s+(?:gì|gi|những\s+gì|cách\s+nào)|hỗ\s+trợ\s+thanh\s+toán|ho\s+tro\s+thanh\s+toan|đổi\s+(?:sang\s+)?(?:phương\s+thức\s+)?thanh\s+toán|doi\s+(?:sang\s+)?(?:phuong\s+thuc\s+)?thanh\s+toan|chuyển\s+(?:sang\s+)?(?:phương\s+thức\s+)?thanh\s+toán|payment\s+methods?|how\s+can\s+i\s+pay|accepted\s+payments?|(?:switch|change)\s+payment\s+method)", RegexOptions.CultureInvariant)]
     private static partial Regex PaymentMethodsGuidancePattern();
 
     [GeneratedRegex(@"(?:quên\s+mật\s+khẩu|quen\s+mat\s+khau|lấy\s+lại\s+mật\s+khẩu|lay\s+lai\s+mat\s+khau|đặt\s+lại\s+mật\s+khẩu|dat\s+lai\s+mat\s+khau|khôi\s+phục\s+(?:mật\s+khẩu|tài\s+khoản)|khoi\s+phuc\s+(?:mat\s+khau|tai\s+khoan)|email\s+otp|mã\s+otp|ghi\s+nhớ\s+đăng\s+nhập|ghi\s+nho\s+dang\s+nhap|remember\s+me|forgot\s+(?:my\s+)?password|reset\s+(?:my\s+)?password)", RegexOptions.CultureInvariant)]
     private static partial Regex PasswordResetGuidancePattern();
+
+    [GeneratedRegex(@"(?:(?:thay\s+)?đổi\s+mật\s+khẩu|(?:thay\s+)?doi\s+mat\s+khau|cập\s+nhật\s+mật\s+khẩu|cap\s+nhat\s+mat\s+khau|(?:change|update)\s+(?:my\s+)?password)", RegexOptions.CultureInvariant)]
+    private static partial Regex ChangePasswordGuidancePattern();
 
     [GeneratedRegex(@"(?:(?:cách|làm\s+sao|làm\s+thế\s+nào|hướng\s+dẫn|muốn)\s+(?:để\s+)?(?:nạp\s+tiền|nap\s+tien|dùng\s+ví|sử\s+dụng\s+ví|thanh\s+toán\s+bằng\s+ví)|nạp\s+tiền(?:\s+vào\s+ví)?(?:\s+(?:ở\s+đâu|thế\s+nào|như\s+thế\s+nào|ra\s+sao|làm\s+sao))?|nap\s+tien\s+vao\s+vi|ví\s+(?:của\s+tôi|gamevault|cá\s+nhân)\s+(?:là\s+gì|dùng\s+để\s+làm\s+gì|dùng\s+thế\s+nào|ở\s+đâu)|chức\s+năng\s+ví|how\s+(?:do\s+i|to|can\s+i)\s+(?:top\s*up|add\s+funds?\s+to|use)\s+(?:my\s+)?wallet|what\s+is\s+(?:the\s+)?wallet(?:\s+for)?)", RegexOptions.CultureInvariant)]
     private static partial Regex WalletGuidancePattern();
@@ -560,7 +590,7 @@ internal static partial class AiIntentClassifier
     [GeneratedRegex(@"^(?:(?:làm\s+sao|làm\s+thế\s+nào|cách|hướng\s+dẫn)\s+(?:để\s+)?đăng\s+nhập(?:\s+(?:tài\s+khoản|vào\s+gamevault|trên\s+gamevault|gamevault))*|(?:(?:tôi|mình)\s+(?:muốn\s+|cần\s+|có\s+thể\s+)?)?đăng\s+nhập(?:\s+(?:tài\s+khoản|vào\s+gamevault|trên\s+gamevault|gamevault))?\s+(?:thì\s+)?(?:làm\s+sao|làm\s+thế\s+nào|như\s+thế\s+nào|ở\s+đâu)|how\s+(?:do\s+i|to|can\s+i)\s+(?:log\s*in|sign\s+in)(?:\s+(?:to|on)\s+gamevault)?)$", RegexOptions.CultureInvariant)]
     private static partial Regex LoginGuidancePattern();
 
-    [GeneratedRegex(@"^(?:(?:làm\s+sao|làm\s+thế\s+nào|cách|hướng\s+dẫn)\s+(?:để\s+)?(?:xem|mở)\s+(?:thông\s+tin\s+tài\s+khoản|hồ\s+sơ|profile)(?:\s+(?:cá\s+nhân|trên\s+gamevault|gamevault))*|(?:(?:tôi|mình)\s+(?:muốn\s+|cần\s+|có\s+thể\s+)?)?(?:xem|mở)\s+(?:thông\s+tin\s+tài\s+khoản|hồ\s+sơ(?:\s+tài\s+khoản)?|profile)(?:\s+(?:cá\s+nhân|trên\s+gamevault|gamevault))?\s+(?:thì\s+)?(?:làm\s+sao|làm\s+thế\s+nào|như\s+thế\s+nào|ở\s+đâu)|(?:trang\s+)?profile\s+(?:dùng\s+để\s+làm\s+gì|ở\s+đâu)|how\s+(?:do\s+i|to|can\s+i)\s+(?:view|open|see)\s+(?:my\s+)?(?:profile|account\s+info(?:rmation)?)(?:\s+on\s+gamevault)?)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"(?:^(?:(?:làm\s+sao|làm\s+thế\s+nào|cách|hướng\s+dẫn)\s+(?:để\s+)?(?:xem|mở)\s+(?:thông\s+tin\s+tài\s+khoản|hồ\s+sơ|profile)(?:\s+(?:cá\s+nhân|trên\s+gamevault|gamevault))*|(?:(?:tôi|mình)\s+(?:muốn\s+|cần\s+|có\s+thể\s+)?)?(?:xem|mở)\s+(?:thông\s+tin\s+tài\s+khoản|hồ\s+sơ(?:\s+tài\s+khoản)?|profile)(?:\s+(?:cá\s+nhân|trên\s+gamevault|gamevault))?\s+(?:thì\s+)?(?:làm\s+sao|làm\s+thế\s+nào|như\s+thế\s+nào|ở\s+đâu)|(?:trang\s+)?profile\s+(?:dùng\s+để\s+làm\s+gì|ở\s+đâu)|how\s+(?:do\s+i|to|can\s+i)\s+(?:view|open|see)\s+(?:my\s+)?(?:profile|account\s+info(?:rmation)?)(?:\s+on\s+gamevault)?)$|(?:thay\s+)?đổi\s+tên\s+(?:hiển\s+thị|tài\s+khoản)|(?:thay\s+)?doi\s+ten\s+(?:hien\s+thi|tai\s+khoan)|(?:chỉnh\s+)?sửa\s+(?:thông\s+tin\s+cá\s+nhân|hồ\s+sơ)|(?:chinh\s+)?sua\s+(?:thong\s+tin\s+ca\s+nhan|ho\s+so)|cập\s+nhật\s+(?:thông\s+tin\s+cá\s+nhân|hồ\s+sơ)|cap\s+nhat\s+(?:thong\s+tin\s+ca\s+nhan|ho\s+so)|(?:update|edit)\s+(?:my\s+)?profile|(?:change|update)\s+(?:my\s+)?display\s*name)", RegexOptions.CultureInvariant)]
     private static partial Regex ProfileGuidancePattern();
 
     [GeneratedRegex(@"^(?:(?:làm\s+sao|làm\s+thế\s+nào|cách|hướng\s+dẫn)\s+(?:để\s+)?(?:dùng|sử\s+dụng|xem|thêm\s+(?:game\s+)?vào)\s+(?:wishlist|danh\s+sách\s+yêu\s+thích)(?:\s+(?:trên\s+gamevault|gamevault))*|(?:(?:tôi|mình)\s+(?:muốn\s+|cần\s+|có\s+thể\s+)?)?(?:dùng|sử\s+dụng|xem|mở|thêm\s+(?:game\s+)?vào)\s+(?:wishlist|danh\s+sách\s+yêu\s+thích)(?:\s+(?:trên\s+gamevault|gamevault))?\s+(?:thì\s+)?(?:làm\s+sao|làm\s+thế\s+nào|như\s+thế\s+nào|ở\s+đâu)|(?:wishlist|danh\s+sách\s+yêu\s+thích)\s+(?:dùng\s+để\s+làm\s+gì|ở\s+đâu|là\s+gì)|how\s+(?:do\s+i|to|can\s+i)\s+(?:use|view|add\s+(?:a\s+game\s+)?to)\s+(?:my\s+)?wishlist(?:\s+on\s+gamevault)?|what\s+is\s+wishlist(?:\s+for)?)$", RegexOptions.CultureInvariant)]
@@ -636,7 +666,7 @@ internal static partial class AiIntentClassifier
     [GeneratedRegex(@"^(?:tell\s+me\s+about|info(?:rmation)?\s+about|details?\s+(?:about|of|for))\s+(?<title>.+)$", RegexOptions.CultureInvariant)]
     private static partial Regex DirectInfoEn();
 
-    [GeneratedRegex(@"\b(?:game|games|gamevault|trò\s+chơi|tro\s+choi|tựa\s+game|store|cửa\s+hàng|thể\s+loại|the\s+loai|genre|genres|category|categories|strategy|chiến\s+thuật|action|hành\s+động|rpg|adventure|simulation|puzzle|indie|tactics|library|thư\s+viện|thu\s+vien|wishlist|yêu\s+thích|claim|miễn\s+phí|mien\s+phi|free\s+game|mua\s+game|giảm\s+giá|discount|đơn\s+hàng|don\s+hang|order|orders|thanh\s+toán|thanh\s+toan|payment|checkout|vnpay|vn\s*pay|hoàn\s+tiền|hoan\s+tien|hoàn\s+trả|hoan\s+tra|refund|đổi\s+trả|nạp\s+tiền|nap\s+tien|topup|top-up|hỗ\s+trợ|ho\s+tro|support|admin|quên\s+mật\s+khẩu|quen\s+mat\s+khau|otp|ghi\s+nhớ|remember\s+me|đánh\s+giá|bình\s+luận|review|reviews|comment|comments|tài\s+khoản|account|đăng\s+ký|register|đăng\s+nhập|login|sign\s+in|sign\s+up|profile|hồ\s+sơ|wallet|ví\s+tiền|thông\s+báo|notification|notifications|phát\s+hành|published|nền\s+tảng|ứng\s+dụng)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:game|games|gamevault|trò\s+chơi|tro\s+choi|tựa\s+game|store|cửa\s+hàng|thể\s+loại|the\s+loai|genre|genres|category|categories|strategy|chiến\s+thuật|action|hành\s+động|rpg|adventure|simulation|puzzle|indie|tactics|library|thư\s+viện|thu\s+vien|wishlist|yêu\s+thích|claim|miễn\s+phí|mien\s+phi|free\s+game|mua\s+game|tải\s+game|download|giảm\s+giá|discount|đơn\s+hàng|don\s+hang|order|orders|thanh\s+toán|thanh\s+toan|payment|checkout|vnpay|vn\s*pay|hoàn\s+tiền|hoan\s+tien|hoàn\s+trả|hoan\s+tra|refund|đổi\s+trả|nạp\s+tiền|nap\s+tien|topup|top-up|hỗ\s+trợ|ho\s+tro|support|admin|quên\s+mật\s+khẩu|quen\s+mat\s+khau|đổi\s+mật\s+khẩu|otp|ghi\s+nhớ|remember\s+me|dark\s*mode|light\s*mode|chế\s+độ\s+sáng|chế\s+độ\s+tối|đánh\s+giá|bình\s+luận|review|reviews|comment|comments|tài\s+khoản|account|đăng\s+ký|register|đăng\s+nhập|login|sign\s+in|sign\s+up|profile|hồ\s+sơ|wallet|ví\s+tiền|thông\s+báo|notification|notifications|phát\s+hành|published|nền\s+tảng|ứng\s+dụng)\b", RegexOptions.CultureInvariant)]
     private static partial Regex DomainSignalPattern();
 
     [GeneratedRegex(@"(?:\b(?:thời\s+tiết|thoi\s+tiet|dự\s+báo\s+thời\s+tiết|nhiệt\s+độ\s+hôm\s+nay|trời\s+(?:hôm\s+nay\s+)?có\s+mưa|weather|forecast)\b|\b(?:viết|tạo|làm|sửa|debug|write|create|build|fix)\b[^.?!]{0,40}\b(?:chương\s+trình|chuong\s+trinh|đoạn\s+code|mã\s+nguồn|thuật\s+toán|program|script|function|algorithm|java|python|javascript|typescript|c\+\+|c#|php|golang|rust)\b|\b(?:chương\s+trình|chuong\s+trinh|code)\s+(?:java|python|c\+\+|c#|javascript|typescript|php)\b|\b(?:java|python|javascript|typescript|c\+\+|c#)\s+(?:program|code|script)\b|\b(?:chứng\s+khoán|chung\s+khoan|cổ\s+phiếu|co\s+phieu|vn-?index|bitcoin|crypto|cryptocurrency|tiền\s+ảo|tỷ\s+giá|giá\s+vàng|forex|stock\s+(?:market|price|analysis)|analyze\s+\w+\s+stock|exchange\s+rate)\b|\b(?:giải\s+(?:bài\s+toán|phương\s+trình|hệ\s+phương\s+trình)|tính\s+(?:tích\s+phân|đạo\s+hàm)|solve\s+(?:this\s+|the\s+)?(?:math|equation|integral|calculus))\b|\b(?:công\s+thức\s+nấu|nấu\s+món|recipe\s+for|chữa\s+bệnh|triệu\s+chứng\s+bệnh|kết\s+quả\s+xổ\s+số|thủ\s+đô\s+của|capital\s+of|president\s+of)\b)", RegexOptions.CultureInvariant)]

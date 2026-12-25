@@ -382,6 +382,8 @@ describe('GameVault AI Assistant', () => {
           // Must all be rejected:
           { title: 'Nonexistent Page', url: '/nonexistent', sourceType: 'Guide' },
           { title: 'Admin Orders', url: '/admin/orders', sourceType: 'Guide' },
+          { title: 'Admin Games', url: '/admin/games', sourceType: 'Guide' },
+          { title: 'Admin Users', url: '/admin/users', sourceType: 'Guide' },
           { title: 'Trailing Slash', url: '/profile/', sourceType: 'Guide' },
           { title: 'Query String', url: '/profile?tab=security', sourceType: 'Guide' },
           { title: 'Game Query', url: `/store/games/${gameIdA}?ref=evil`, sourceType: 'Game' },

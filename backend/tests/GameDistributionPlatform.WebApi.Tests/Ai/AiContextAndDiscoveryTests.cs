@@ -530,6 +530,92 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
     }
 
     [Fact]
+    public async Task LatestFeaturesGuidance_DownloadProfileThemeAndPendingCheckoutSwitch_HandledLocallyWithoutProviderCalls()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var game = AddGame(db, "Tiny Tactics", GameStatus.Published, price: 120_000m, discountPercent: 25);
+        await db.SaveChangesAsync();
+
+        var (service, retrieval, completion) = CreateService(db);
+        var history = GameHistory(game);
+
+        // 1. Direct .zip download in Library (Steam-style)
+        var download = await service.AskAsync(new("làm sao để tải game sau khi mua", history), default);
+        Assert.Contains("/library", download.Answer);
+        Assert.Contains("Tải game", download.Answer);
+        Assert.Contains(".zip", download.Answer);
+        Assert.DoesNotContain("Tiny Tactics", download.Answer);
+        Assert.Equal("/library", Assert.Single(download.Sources).Url);
+
+        // 2. No License Key required & refund revocation note
+        var licenseKey = await service.AskAsync(new("tải game có cần nhập mã bản quyền không", history), default);
+        Assert.Contains("không cần nhập mã kích hoạt bản quyền", licenseKey.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("hoàn tiền", licenseKey.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("/library", Assert.Single(licenseKey.Sources).Url);
+
+        // 3. Profile management: change password + display name + distinguish /forgot-password
+        var profileAndPassword = await service.AskAsync(new("tôi muốn đổi mật khẩu và đổi tên hiển thị thì vào đâu", history), default);
+        Assert.Contains("/profile", profileAndPassword.Answer);
+        Assert.Contains("2 đến 50 ký tự", profileAndPassword.Answer);
+        Assert.Contains("phiên đăng nhập", profileAndPassword.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/forgot-password", profileAndPassword.Answer);
+        Assert.Contains("OTP", profileAndPassword.Answer);
+        Assert.Contains(profileAndPassword.Sources, s => s.Url == "/profile");
+        Assert.Contains(profileAndPassword.Sources, s => s.Url == "/forgot-password");
+
+        var displayNameOnly = await service.AskAsync(new("đổi tên hiển thị ở đâu"), default);
+        Assert.Contains("/profile", displayNameOnly.Answer);
+        Assert.Contains("2 đến 50 ký tự", displayNameOnly.Answer);
+        Assert.Equal("/profile", Assert.Single(displayNameOnly.Sources).Url);
+
+        // 4. Dark / Light Mode toggle & browser persistence
+        var darkMode = await service.AskAsync(new("web này có chế độ sáng tối dark mode không", history), default);
+        Assert.Contains("Mặt trời", darkMode.Answer);
+        Assert.Contains("Mặt trăng", darkMode.Answer);
+        Assert.Contains("Dark Mode", darkMode.Answer);
+        Assert.Contains("Light Mode", darkMode.Answer);
+        Assert.Contains("tự động lưu", darkMode.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(darkMode.Sources);
+
+        // 5. Pending order payment method switching (VNPay / Wallet / Mock Payment)
+        var switchMethod = await service.AskAsync(new("đơn hàng đang chờ thanh toán có đổi sang thanh toán bằng ví hoặc vnpay được không"), default);
+        Assert.Contains("Chờ thanh toán", switchMethod.Answer);
+        Assert.Contains("VNPay", switchMethod.Answer);
+        Assert.Contains("Ví của tôi", switchMethod.Answer);
+        Assert.Contains("Thanh toán mô phỏng", switchMethod.Answer);
+        Assert.Contains("linh hoạt chuyển đổi", switchMethod.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(switchMethod.Sources, s => s.Url == "/orders");
+
+        var switchWithoutVnPay = await service.AskAsync(new("đơn hàng chờ thanh toán có đổi phương thức thanh toán được không"), default);
+        Assert.Contains("linh hoạt chuyển đổi", switchWithoutVnPay.Answer, StringComparison.OrdinalIgnoreCase);
+
+        // 6. Non-accented Vietnamese & English variants + zero /admin leakage
+        var variants = new[]
+        {
+            "cach download game",
+            "doi mat khau o dau",
+            "cap nhat ho so",
+            "bat dark mode",
+            "How do I download a game?",
+            "How can I change my password?",
+            "Does GameVault have dark mode?"
+        };
+
+        foreach (var variant in variants)
+        {
+            var resp = await service.AskAsync(new(variant), default);
+            Assert.NotEmpty(resp.Answer);
+            Assert.DoesNotContain("/admin", resp.Answer, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(resp.Sources, s => s.Url.StartsWith("/admin", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain("http", resp.Answer, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal(0, retrieval.Calls);
+        Assert.Equal(0, completion.Calls);
+    }
+
+    [Fact]
     public async Task TopicSwitch_IdentityAndSemanticRagQueriesStillWorkWithPriorGameHistory()
     {
         using var scope = factory.Services.CreateScope();

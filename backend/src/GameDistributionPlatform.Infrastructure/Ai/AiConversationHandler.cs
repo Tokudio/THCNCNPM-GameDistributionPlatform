@@ -33,19 +33,19 @@ internal static class AiConversationHandler
         []);
 
     private static readonly ChatResponse CapabilitiesVi = new(
-        "Mình có thể giúp bạn khám phá các game đang có trên GameVault, so sánh giá và thông tin game theo dữ liệu hiện tại, và hướng dẫn sử dụng các chức năng được hỗ trợ của nền tảng (như đăng ký, đăng nhập & quên mật khẩu OTP, thanh toán VNPay/Ví/Mô phỏng, Ví cá nhân & nạp tiền, Lịch sử đơn hàng, chính sách hoàn tiền trong 2 ngày, Thư viện, Wishlist, thông báo, đánh giá game và chat hỗ trợ trực tiếp với Admin). Bạn muốn tìm hiểu nội dung nào?",
+        "Mình có thể giúp bạn khám phá các game đang có trên GameVault, so sánh giá và thông tin game theo dữ liệu hiện tại, và hướng dẫn sử dụng các chức năng được hỗ trợ của nền tảng (như đăng ký, đăng nhập, đổi tên hiển thị & đổi mật khẩu tại Hồ sơ, quên mật khẩu OTP, thanh toán VNPay/Ví/Mô phỏng, Ví cá nhân & nạp tiền, Lịch sử đơn hàng, chính sách hoàn tiền trong 2 ngày, tải trực tiếp gói .zip trong Thư viện, Wishlist, thông báo, đánh giá game, chế độ giao diện Sáng/Tối và chat hỗ trợ trực tiếp với Admin). Bạn muốn tìm hiểu nội dung nào?",
         []);
 
     private static readonly ChatResponse CapabilitiesEn = new(
-        "I can help you discover games available on GameVault, compare titles and live pricing, and guide you through supported platform features (such as registration, sign-in & Email OTP password reset, VNPay/Wallet/Mock checkout, Wallet top-ups, Order History, 2-day refund requests, My Library, Wishlist, Notifications, reviews, and live Admin support chat). What would you like to explore?",
+        "I can help you discover games available on GameVault, compare titles and live pricing, and guide you through supported platform features (such as registration, sign-in, updating display name & password on Profile, Email OTP password reset, VNPay/Wallet/Mock checkout, Wallet top-ups, Order History, 2-day refund requests, direct .zip game downloads in My Library, Wishlist, Notifications, reviews, Dark/Light Mode, and live Admin support chat). What would you like to explore?",
         []);
 
     private static readonly ChatResponse AboutGameVaultVi = new(
-        "GameVault là nền tảng phân phối game trực tuyến giúp bạn khám phá danh mục game theo thể loại, xem mô tả và đánh giá công khai, lưu Wishlist, nhận game miễn phí hoặc mua game qua VNPay / Ví của tôi / Thanh toán mô phỏng, quản lý các game đã sở hữu trong My Library, theo dõi Lịch sử đơn hàng, yêu cầu hoàn tiền trong 2 ngày và chat hỗ trợ trực tiếp với Admin. Bạn muốn tìm game hay xem hướng dẫn sử dụng GameVault?",
+        "GameVault là nền tảng phân phối game trực tuyến giúp bạn khám phá danh mục game theo thể loại và khoảng giá sau giảm, xem mô tả và đánh giá công khai, lưu Wishlist, nhận game miễn phí hoặc mua game qua VNPay / Ví của tôi / Thanh toán mô phỏng, quản lý và tải trực tiếp gói cài đặt .zip trong My Library, cập nhật Hồ sơ cá nhân, chuyển đổi Chế độ Sáng/Tối, theo dõi Lịch sử đơn hàng, yêu cầu hoàn tiền trong 2 ngày và chat hỗ trợ trực tiếp với Admin. Bạn muốn tìm game hay xem hướng dẫn sử dụng GameVault?",
         []);
 
     private static readonly ChatResponse AboutGameVaultEn = new(
-        "GameVault is an online game distribution platform where you can browse games by category, view public game descriptions and reviews, save titles to your Wishlist, claim free games or purchase games via VNPay, Wallet, or Mock Payment, manage your owned titles in My Library, track Order History, request refunds within 2 days, and chat live with Admin support. Would you like to discover games or get help using GameVault?",
+        "GameVault is an online game distribution platform where you can browse games by category and final discounted price, view public game descriptions and reviews, save titles to your Wishlist, claim free games or purchase games via VNPay, Wallet, or Mock Payment, manage and directly download .zip packages in My Library, manage your Profile, switch between Dark and Light Mode, track Order History, request refunds within 2 days, and chat live with Admin support. Would you like to discover games or get help using GameVault?",
         []);
 
     private static readonly ChatResponse ThanksVi = new(
@@ -97,13 +97,29 @@ internal static class AiConversationHandler
         "If you forgot your password, open the Forgot Password page (/forgot-password), enter your account email to receive a 6-digit Email OTP (valid for 10 minutes), and submit the OTP with your new password. On the Sign in page (/login), you can also enable Remember Me to stay signed in across browser restarts.",
         [ForgotPasswordSource, LoginSource]);
 
+    private static readonly ChatResponse GuidanceChangePasswordVi = new(
+        "Nếu bạn đã đăng nhập, hãy vào trang Hồ sơ (/profile) để đổi mật khẩu (nhập mật khẩu hiện tại và mật khẩu mới đạt yêu cầu bảo mật; phiên đăng nhập hiện tại vẫn được giữ nguyên) hoặc đổi tên hiển thị (từ 2 đến 50 ký tự, cập nhật tức thì lên thanh điều hướng). Trường hợp bạn quên mật khẩu và không đăng nhập được, hãy dùng trang Quên mật khẩu (/forgot-password) để đặt lại bằng mã Email OTP 6 số có hiệu lực 10 phút.",
+        [ProfileSource, ForgotPasswordSource]);
+
+    private static readonly ChatResponse GuidanceChangePasswordEn = new(
+        "If you are signed in, open your Profile page (/profile) to change your password (enter your current password and a strong new password; your current session stays active) or update your display name (2 to 50 characters, updated immediately in the navigation bar). If you forgot your password and cannot sign in, use Forgot Password (/forgot-password) to reset it with a 6-digit Email OTP valid for 10 minutes.",
+        [ProfileSource, ForgotPasswordSource]);
+
     private static readonly ChatResponse GuidanceProfileVi = new(
-        "Sau khi đăng nhập, bạn mở trang Hồ sơ tài khoản (/profile) để xem thông tin tài khoản hiện tại của mình hoặc đăng xuất khỏi phiên làm việc.",
+        "Sau khi đăng nhập, bạn mở trang Hồ sơ (/profile) để xem thông tin tài khoản, đổi tên hiển thị (từ 2 đến 50 ký tự, cập nhật tức thì lên thanh điều hướng) hoặc đổi mật khẩu (nhập mật khẩu hiện tại và mật khẩu mới đạt yêu cầu bảo mật; phiên đăng nhập hiện tại vẫn được giữ nguyên). Nếu bạn quên mật khẩu và không đăng nhập được, hãy dùng trang Quên mật khẩu (/forgot-password) qua mã Email OTP 6 số có hiệu lực 10 phút.",
         [ProfileSource]);
 
     private static readonly ChatResponse GuidanceProfileEn = new(
-        "After signing in, open your Profile page (/profile) to view your current account details or sign out of your session.",
+        "After signing in, open your Profile page (/profile) to view your account details, change your display name (2 to 50 characters, updated immediately in the navigation bar), or change your password (enter your current password and a strong new password; your current session stays active). If you forgot your password and cannot sign in, use Forgot Password (/forgot-password) via a 6-digit Email OTP valid for 10 minutes.",
         [ProfileSource]);
+
+    private static readonly ChatResponse GuidanceThemeVi = new(
+        "Có! Bạn chỉ cần bấm vào nút biểu tượng Mặt trời / Mặt trăng ngay trên thanh điều hướng (hoặc ở góc trên bên phải trang Đăng nhập / Đăng ký) để chuyển đổi nhanh giữa Chế độ tối (Dark Mode) và Chế độ sáng (Light Mode). GameVault sẽ tự động lưu lựa chọn này trên trình duyệt cho những lần truy cập sau.",
+        []);
+
+    private static readonly ChatResponse GuidanceThemeEn = new(
+        "Yes! Click the Sun / Moon icon button in the navigation bar (or at the top-right of the Sign in / Register pages) to switch quickly between Dark Mode and Light Mode. GameVault automatically saves your theme preference in the browser for future visits.",
+        []);
 
     private static readonly ChatResponse GuidanceWishlistVi = new(
         "Sau khi đăng nhập, bạn có thể bấm nút Yêu thích trên trang chi tiết game hoặc trên thẻ game để thêm hoặc bỏ game khỏi danh sách yêu thích, và xem toàn bộ game đã lưu tại trang Danh sách yêu thích (/wishlist).",
@@ -122,19 +138,19 @@ internal static class AiConversationHandler
         [NotificationsSource]);
 
     private static readonly ChatResponse GuidancePaymentMethodsVi = new(
-        "Có! GameVault hiện hỗ trợ đầy đủ 4 hình thức thanh toán và nhận game: (1) Cổng thanh toán VNPay, (2) Ví của tôi (/wallet), (3) Thanh toán mô phỏng (Mock Payment) và (4) Nhận miễn phí trực tiếp cho các trò chơi 0 ₫. Bạn chỉ cần chọn game tại Cửa hàng, tạo đơn hàng và chọn phương thức mong muốn tại trang Checkout.",
-        [StoreSource, WalletSource]);
+        "Có! GameVault hiện hỗ trợ đầy đủ 4 hình thức thanh toán và nhận game: (1) Cổng thanh toán VNPay, (2) Ví của tôi (/wallet), (3) Thanh toán mô phỏng (Mock Payment) và (4) Nhận miễn phí trực tiếp cho các trò chơi 0 ₫. Bạn chỉ cần chọn game tại Cửa hàng, tạo đơn hàng và chọn phương thức mong muốn tại trang Checkout. Đặc biệt, với đơn hàng đang ở trạng thái Chờ thanh toán, bạn có thể mở lại trang Checkout từ Lịch sử đơn hàng (/orders) và linh hoạt chuyển đổi giữa VNPay, Ví của tôi và Thanh toán mô phỏng mà không bị khóa phương thức.",
+        [StoreSource, WalletSource, OrdersSource]);
 
     private static readonly ChatResponse GuidancePaymentMethodsEn = new(
-        "Yes! GameVault currently supports 4 payment and claim options: (1) VNPay payment gateway, (2) My Wallet (/wallet), (3) Mock Payment, and (4) Free Claim for 0 VND games. Simply pick a game from the Store, create an order, and select your preferred method on the Checkout page.",
-        [StoreSource, WalletSource]);
+        "Yes! GameVault currently supports 4 payment and claim options: (1) VNPay payment gateway, (2) My Wallet (/wallet), (3) Mock Payment, and (4) Free Claim for 0 VND games. Pick a game from the Store, create an order, and choose your preferred method on Checkout. For Pending orders, you can reopen Checkout from Order History (/orders) and flexibly switch between VNPay, My Wallet, and Mock Payment without being locked to a prior method.",
+        [StoreSource, WalletSource, OrdersSource]);
 
     private static readonly ChatResponse GuidanceCheckoutVi = new(
-        "Để mua game trên GameVault, bạn đăng nhập, chọn trò chơi tại Cửa hàng (/store/games) để mở trang chi tiết, tạo đơn hàng rồi thanh toán tại trang Checkout bằng VNPay, Ví của tôi (/wallet) hoặc Thanh toán mô phỏng. Với trò chơi miễn phí (0 ₫), bạn chỉ cần bấm nhận game miễn phí để thêm ngay vào Thư viện (/library).",
+        "Để mua game trên GameVault, bạn đăng nhập, chọn trò chơi tại Cửa hàng (/store/games) để mở trang chi tiết, tạo đơn hàng rồi thanh toán tại trang Checkout bằng VNPay, Ví của tôi (/wallet) hoặc Thanh toán mô phỏng (nếu đơn đang ở trạng thái Chờ thanh toán, bạn vẫn có thể linh hoạt chuyển đổi giữa các phương thức này). Với trò chơi miễn phí (0 ₫), bạn chỉ cần bấm Nhận miễn phí để thêm ngay vào Thư viện (/library).",
         [StoreSource]);
 
     private static readonly ChatResponse GuidanceCheckoutEn = new(
-        "To buy a game on GameVault, sign in, open the game detail page from the Store (/store/games), create an order, and pay on the Checkout screen using VNPay, My Wallet (/wallet), or Mock Payment. For free games (0 VND), simply click Claim game to add it directly to My Library (/library).",
+        "To buy a game on GameVault, sign in, open the game detail page from the Store (/store/games), create an order, and pay on Checkout using VNPay, My Wallet (/wallet), or Mock Payment (while an order is Pending, you can freely switch between these payment methods). For free games (0 VND), click Free Claim to add it directly to My Library (/library).",
         [StoreSource]);
 
     private static readonly ChatResponse GuidanceWalletVi = new(
@@ -146,11 +162,11 @@ internal static class AiConversationHandler
         [WalletSource]);
 
     private static readonly ChatResponse GuidanceOrdersVi = new(
-        "Sau khi đăng nhập, bạn mở trang Lịch sử đơn hàng (/orders) để xem lại toàn bộ đơn hàng đã mua, lọc theo trạng thái (Thành công, Chờ thanh toán, Đã hoàn tiền, Thất bại), tiếp tục thanh toán các đơn đang chờ, hoặc gửi yêu cầu hoàn tiền cho đơn đủ điều kiện trong vòng 2 ngày.",
+        "Sau khi đăng nhập, bạn mở trang Lịch sử đơn hàng (/orders) để xem lại toàn bộ đơn hàng đã mua, lọc theo trạng thái (Thành công, Chờ thanh toán, Đã hoàn tiền, Thất bại), tiếp tục thanh toán các đơn đang chờ (có thể linh hoạt chuyển đổi giữa VNPay, Ví của tôi và Thanh toán mô phỏng tại trang Checkout mà không bị khóa phương thức), hoặc gửi yêu cầu hoàn tiền cho đơn đủ điều kiện trong vòng 2 ngày.",
         [OrdersSource]);
 
     private static readonly ChatResponse GuidanceOrdersEn = new(
-        "After signing in, open Order History (/orders) to review all your orders, filter by status (Paid, Pending, Refunded, Cancelled), resume payment for pending orders, or submit a refund request for eligible purchases within 2 days.",
+        "After signing in, open Order History (/orders) to review all your orders, filter by status (Paid, Pending, Refunded, Cancelled), resume payment for pending orders (flexibly switching between VNPay, My Wallet, and Mock Payment on Checkout without being locked to one method), or submit a refund request for eligible purchases within 2 days.",
         [OrdersSource]);
 
     private static readonly ChatResponse GuidanceRefundVi = new(
@@ -169,20 +185,28 @@ internal static class AiConversationHandler
         "You can contact and chat live with an Admin in 3 quick ways: (1) Click the \"Chat với Admin\" button at the top of this AI Assistant window; (2) Open \"Hỗ trợ\" from your Account menu or the page Footer; (3) Navigate directly to /support after signing in.",
         [SupportSource]);
 
+    private static readonly ChatResponse GuidanceDownloadVi = new(
+        "Sau khi mua hoặc nhận game miễn phí thành công, bạn chỉ cần vào Thư viện (/library), mở trò chơi đã sở hữu và bấm nút Tải game để tải trực tiếp gói cài đặt .zip về máy. Bạn hoàn toàn không cần nhập mã kích hoạt bản quyền (License Key) — mọi trò chơi đang sở hữu trong Thư viện đều sẵn sàng tải ngay. Lưu ý: nếu đơn hàng đã được duyệt hoàn tiền, trò chơi sẽ bị gỡ khỏi Thư viện và không thể tải lại.",
+        [LibrarySource]);
+
+    private static readonly ChatResponse GuidanceDownloadEn = new(
+        "After purchasing or claiming a free game, open My Library (/library), select your owned game, and click the Tải game (Download) button to download the .zip installer package directly. No license or activation key is required — every owned game in your Library is ready to download right away. Note: if an order is approved for a refund, the game is removed from your Library and can no longer be downloaded.",
+        [LibrarySource]);
+
     private static readonly ChatResponse GuidanceLibraryVi = new(
-        "Sau khi đăng nhập, bạn mở trang Thư viện của tôi (/library) để xem danh sách các game mình đã sở hữu và mở chi tiết từng game đã mua hoặc đã nhận miễn phí.",
+        "Sau khi đăng nhập, bạn mở trang Thư viện của tôi (/library) để xem danh sách các game mình đã sở hữu, mở chi tiết từng trò chơi và bấm nút Tải game để tải trực tiếp gói cài đặt .zip về máy mà không cần nhập mã bản quyền.",
         [LibrarySource]);
 
     private static readonly ChatResponse GuidanceLibraryEn = new(
-        "After signing in, open My Library (/library) to view all games you own and inspect details for each purchased or claimed title.",
+        "After signing in, open My Library (/library) to view all games you own, open any owned title, and click Download to get its .zip package directly with no license key required.",
         [LibrarySource]);
 
     private static readonly ChatResponse GuidanceReviewsVi = new(
-        "Bạn có thể xem điểm trung bình và đánh giá của người chơi ngay tại mục Đánh giá của người chơi trên trang chi tiết từng game trong Store. Để viết bình luận và đánh giá mới, bạn cần đăng nhập và sở hữu game đó trong My Library; mỗi tài khoản có thể tạo một đánh giá cho mỗi game đã sở hữu và có thể chỉnh sửa hoặc xóa đánh giá của chính mình.",
+        "Bạn có thể xem điểm trung bình và đánh giá của người chơi ngay tại mục Đánh giá của người chơi trên trang chi tiết từng game trong Cửa hàng (/store/games). Để viết bình luận và đánh giá mới, bạn cần đăng nhập và sở hữu game đó trong My Library; mỗi tài khoản có thể tạo một đánh giá cho mỗi game đã sở hữu và có thể chỉnh sửa hoặc xóa đánh giá của chính mình. Các đánh giá vi phạm có thể được quản trị viên kiểm duyệt ẩn khỏi danh sách công khai và điểm trung bình.",
         [StoreSource]);
 
     private static readonly ChatResponse GuidanceReviewsEn = new(
-        "You can view average ratings and player reviews in the player reviews section on any published game's detail page in the Store. To post a review or comment, you must sign in and own the game in My Library; each account can submit one review per owned game and can edit or delete their own review.",
+        "You can view average ratings and player reviews in the player reviews section on any published game's detail page in the Store (/store/games). To post a review or comment, you must sign in and own the game in My Library; each account can submit one review per owned game and can edit or delete their own review. Violating reviews may be moderated and hidden by admins from public view and average ratings.",
         [StoreSource]);
 
     // Other-user / sensitive private data guardrail (0 Gemini calls, 0 sources)
@@ -242,7 +266,9 @@ internal static class AiConversationHandler
             AiIntent.GuidanceRegister => isEnglish ? GuidanceRegisterEn : GuidanceRegisterVi,
             AiIntent.GuidanceLogin => isEnglish ? GuidanceLoginEn : GuidanceLoginVi,
             AiIntent.GuidancePasswordReset => isEnglish ? GuidancePasswordResetEn : GuidancePasswordResetVi,
+            AiIntent.GuidanceChangePassword => isEnglish ? GuidanceChangePasswordEn : GuidanceChangePasswordVi,
             AiIntent.GuidanceProfile => isEnglish ? GuidanceProfileEn : GuidanceProfileVi,
+            AiIntent.GuidanceTheme => isEnglish ? GuidanceThemeEn : GuidanceThemeVi,
             AiIntent.GuidanceWishlist => isEnglish ? GuidanceWishlistEn : GuidanceWishlistVi,
             AiIntent.GuidanceNotifications => isEnglish ? GuidanceNotificationsEn : GuidanceNotificationsVi,
             AiIntent.GuidancePaymentMethods => isEnglish ? GuidancePaymentMethodsEn : GuidancePaymentMethodsVi,
@@ -251,6 +277,7 @@ internal static class AiConversationHandler
             AiIntent.GuidanceOrders => isEnglish ? GuidanceOrdersEn : GuidanceOrdersVi,
             AiIntent.GuidanceRefund => isEnglish ? GuidanceRefundEn : GuidanceRefundVi,
             AiIntent.GuidanceSupport => isEnglish ? GuidanceSupportEn : GuidanceSupportVi,
+            AiIntent.GuidanceDownload => isEnglish ? GuidanceDownloadEn : GuidanceDownloadVi,
             AiIntent.GuidanceLibrary => isEnglish ? GuidanceLibraryEn : GuidanceLibraryVi,
             AiIntent.GuidanceReviews => isEnglish ? GuidanceReviewsEn : GuidanceReviewsVi,
             AiIntent.PrivacyOtherUserData => isEnglish ? PrivacyOtherUserEn : PrivacyOtherUserVi,
