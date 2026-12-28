@@ -32,6 +32,15 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
     [InlineData("những game free", StandaloneDiscoveryKind.FreeGames, false)]
     [InlineData("Có game free không?", StandaloneDiscoveryKind.FreeGames, false)]
     [InlineData("Liệt kê game miễn phí", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("game miễn phí gồm những game nào", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("danh sách game miễn phí", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("có game miễn phí nào không", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("còn game nào miễn phí để tôi có thể mua không", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("òn game nào miễn phí để tôi có thể mua không", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("game free", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("game 0đ", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("game 0 đồng", StandaloneDiscoveryKind.FreeGames, false)]
+    [InlineData("free games", StandaloneDiscoveryKind.FreeGames, true)]
     [InlineData("Which games are free?", StandaloneDiscoveryKind.FreeGames, true)]
     [InlineData("Show free games", StandaloneDiscoveryKind.FreeGames, true)]
     [InlineData("Game nào đang giảm giá?", StandaloneDiscoveryKind.DiscountedGames, false)]
@@ -219,27 +228,90 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
         var naturalVi = await service.AskAsync(new("Có những game miễn phí nào?"), default);
         Assert.Contains("Zero Cost Tactics", naturalVi.Answer);
         Assert.Contains("Full Discount Quest", naturalVi.Answer);
+        Assert.Contains("Miễn phí (0 ₫)", naturalVi.Answer);
+        Assert.Contains("Nhận miễn phí", naturalVi.Answer);
         Assert.Equal(2, naturalVi.Sources.Count);
+
+        foreach (var browserQuery in new[]
+        {
+            "game miễn phí gồm những game nào",
+            "còn game nào miễn phí để tôi có thể mua không",
+            "òn game nào miễn phí để tôi có thể mua không"
+        })
+        {
+            var resp = await service.AskAsync(new(browserQuery), default);
+            Assert.DoesNotContain("Xin lỗi, mình chưa tìm thấy thông tin phù hợp trong dữ liệu GameVault.", resp.Answer);
+            Assert.Contains("Zero Cost Tactics", resp.Answer);
+            Assert.Contains("Full Discount Quest", resp.Answer);
+            Assert.Contains("Miễn phí (0 ₫)", resp.Answer);
+            Assert.Contains("Nhận miễn phí", resp.Answer);
+            Assert.Contains(resp.Sources, s => s.Url == $"/store/games/{freeZero.Id:D}" && s.SourceType == "Game");
+            Assert.Contains(resp.Sources, s => s.Url == $"/store/games/{free100.Id:D}" && s.SourceType == "Game");
+        }
 
         Assert.Equal(0, retrieval.Calls);
         Assert.Equal(0, completion.Calls);
     }
 
     [Fact]
-    public async Task FreeGames_WhenNonePublished_ReturnsHonestEmptyResponseWithoutSources()
+    public async Task FreeGames_WhenNonePublished_ReturnsHonestResponseWithLowestPricedSuggestionsAndCatalogLink()
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        AddGame(db, "Paid Only", GameStatus.Published, 100_000m, 10);
+        var cheapest = AddGame(db, "Budget Quest", GameStatus.Published, 39_000m, 0);
+        var mid = AddGame(db, "Paid Only", GameStatus.Published, 100_000m, 10);
+        var pricey = AddGame(db, "Deluxe Saga", GameStatus.Published, 299_000m, 0);
+        AddGame(db, "Ultra Expensive", GameStatus.Published, 599_000m, 0);
         AddGame(db, "Draft Free", GameStatus.Draft, 0m, 0);
         await db.SaveChangesAsync();
 
         var (service, retrieval, completion) = CreateSqliteService(db);
-        var resp = await service.AskAsync(new("Có game free không?"), default);
 
-        Assert.Contains("chưa có game miễn phí", resp.Answer);
-        Assert.DoesNotContain("Draft Free", resp.Answer);
-        Assert.Empty(resp.Sources);
+        foreach (var query in new[]
+        {
+            "Có game free không?",
+            "game miễn phí gồm những game nào",
+            "còn game nào miễn phí để tôi có thể mua không",
+            "òn game nào miễn phí để tôi có thể mua không"
+        })
+        {
+            var resp = await service.AskAsync(new(query), default);
+
+            Assert.DoesNotContain("Xin lỗi, mình chưa tìm thấy thông tin phù hợp trong dữ liệu GameVault.", resp.Answer);
+            Assert.Contains("chưa có trò chơi miễn phí (0 ₫)", resp.Answer);
+            Assert.Contains("Budget Quest", resp.Answer);
+            Assert.Contains("39.000 ₫", resp.Answer);
+            Assert.Contains("Paid Only", resp.Answer);
+            Assert.Contains("90.000 ₫", resp.Answer);
+            Assert.Contains("Deluxe Saga", resp.Answer);
+            Assert.DoesNotContain("Ultra Expensive", resp.Answer);
+            Assert.DoesNotContain("Draft Free", resp.Answer);
+            Assert.Contains(resp.Sources, s => s.Url == $"/store/games/{cheapest.Id:D}" && s.SourceType == "Game");
+            Assert.Contains(resp.Sources, s => s.Url == $"/store/games/{mid.Id:D}" && s.SourceType == "Game");
+            Assert.Contains(resp.Sources, s => s.Url == $"/store/games/{pricey.Id:D}" && s.SourceType == "Game");
+            Assert.Contains(resp.Sources, s => s.Url == "/store/games" && s.SourceType == "Guide");
+        }
+
+        Assert.Equal(0, retrieval.Calls);
+        Assert.Equal(0, completion.Calls);
+    }
+
+    [Fact]
+    public async Task DiscountedGames_WhenNonePublished_ReturnsHonestResponseWithCatalogLink()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        AddGame(db, "Full Price Only", GameStatus.Published, 150_000m, 0);
+        AddGame(db, "Draft Sale Hidden", GameStatus.Draft, 200_000m, 50);
+        await db.SaveChangesAsync();
+
+        var (service, retrieval, completion) = CreateSqliteService(db);
+        var resp = await service.AskAsync(new("Có game nào đang giảm giá không?"), default);
+
+        Assert.DoesNotContain("Xin lỗi, mình chưa tìm thấy thông tin phù hợp trong dữ liệu GameVault.", resp.Answer);
+        Assert.Contains("chưa có trò chơi nào đang khuyến mãi hoặc giảm giá", resp.Answer);
+        Assert.DoesNotContain("Draft Sale Hidden", resp.Answer);
+        Assert.Contains(resp.Sources, s => s.Url == "/store/games" && s.SourceType == "Guide");
         Assert.Equal(0, retrieval.Calls);
         Assert.Equal(0, completion.Calls);
     }

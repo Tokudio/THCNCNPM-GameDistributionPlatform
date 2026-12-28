@@ -149,8 +149,10 @@ public sealed partial class AiGameDiscoveryService(
     private async Task<ChatResponse> AnswerFreeGamesAsync(bool isEnglish, CancellationToken cancellationToken)
     {
         var published = await LoadPublishedBoundedAsync(cancellationToken);
-        var freeGames = published
+        var priced = published
             .Select(game => (Game: game, FinalPrice: OrderPricing.Total(game.Price, game.DiscountPercent)))
+            .ToArray();
+        var freeGames = priced
             .Where(item => item.FinalPrice == 0)
             .OrderBy(item => item.Game.Title, StringComparer.OrdinalIgnoreCase)
             .ThenBy(item => item.Game.Id)
@@ -158,10 +160,36 @@ public sealed partial class AiGameDiscoveryService(
 
         if (freeGames.Length == 0)
         {
-            var empty = isEnglish
-                ? "There are currently no free published games on the GameVault Store."
-                : "Hiện tại chưa có game miễn phí nào đang phát hành trên GameVault Store.";
-            return BuildValidatedResponse(empty, [], isEnglish);
+            var lowestPaid = priced
+                .Where(item => item.FinalPrice > 0)
+                .OrderBy(item => item.FinalPrice)
+                .ThenBy(item => item.Game.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.Game.Id)
+                .Take(3)
+                .ToArray();
+
+            var emptySources = new List<ChatSource>(lowestPaid.Length + 1);
+            var suggestions = new List<string>(lowestPaid.Length);
+
+            foreach (var (game, finalPrice) in lowestPaid)
+            {
+                var source = BuildVerifiedGameSource(game);
+                if (source is null) continue;
+                suggestions.Add($"{source.Title} ({FormatPriceBadge(game, finalPrice, isEnglish)})");
+                emptySources.Add(source);
+            }
+
+            emptySources.Add(StoreCatalogGuideSource);
+
+            var emptyAnswer = suggestions.Count > 0
+                ? (isEnglish
+                    ? $"GameVault currently has no free (0 VND) published games. You can check out the lowest-priced titles currently available on the Store: {string.Join("; ", suggestions)}, or browse the full Store catalog."
+                    : $"Hiện tại GameVault chưa có trò chơi miễn phí (0 ₫) nào đang phát hành. Bạn có thể tham khảo ngay các trò chơi có giá thấp nhất trên Cửa hàng: {string.Join("; ", suggestions)}, hoặc xem toàn bộ danh mục Cửa hàng.")
+                : (isEnglish
+                    ? "GameVault currently has no free (0 VND) published games. You can check back anytime in the Store catalog."
+                    : "Hiện tại GameVault chưa có trò chơi miễn phí (0 ₫) nào đang phát hành. Bạn có thể xem thêm các trò chơi mới tại danh mục Cửa hàng.");
+
+            return BuildValidatedResponse(emptyAnswer, emptySources, isEnglish);
         }
 
         var shown = freeGames.Take(MaxListedGames).ToArray();
@@ -175,9 +203,9 @@ public sealed partial class AiGameDiscoveryService(
 
             var note = game.DiscountPercent == 100 && game.Price > 0
                 ? (isEnglish
-                    ? $"100% off from {FormatMoney(game.Price, game.Currency, isEnglish)}"
-                    : $"giảm 100% từ {FormatMoney(game.Price, game.Currency, isEnglish)}")
-                : (isEnglish ? "Free" : "Miễn phí");
+                    ? $"Free — 0 VND, 100% off from {FormatMoney(game.Price, game.Currency, isEnglish)}"
+                    : $"Miễn phí (0 ₫), giảm 100% từ {FormatMoney(game.Price, game.Currency, isEnglish)}")
+                : (isEnglish ? "Free (0 VND)" : "Miễn phí (0 ₫)");
             var catPart = game.Categories.Length > 0 ? $", {string.Join(", ", game.Categories)}" : string.Empty;
             descriptions.Add($"{source.Title} ({note}{catPart})");
             sources.Add(source);
@@ -189,12 +217,12 @@ public sealed partial class AiGameDiscoveryService(
         var moreNote = freeGames.Length > shown.Length
             ? (isEnglish
                 ? $" Showing the first {shown.Length} of {freeGames.Length} free games."
-                : $" Đang hiển thị {shown.Length} trong tổng số {freeGames.Length} game miễn phí.")
+                : $" Đang hiển thị {shown.Length} trong tổng số {freeGames.Length} trò chơi miễn phí.")
             : string.Empty;
 
         var answer = isEnglish
-            ? $"Currently free published games on GameVault ({freeGames.Length}): {string.Join("; ", descriptions)}.{moreNote}"
-            : $"Các game đang phát hành miễn phí trên GameVault ({freeGames.Length} game): {string.Join("; ", descriptions)}.{moreNote}";
+            ? $"Currently free published games on GameVault ({freeGames.Length}): {string.Join("; ", descriptions)}.{moreNote} Open a game's detail page and click \"Claim free\" to add it directly to My Library."
+            : $"Các trò chơi đang phát hành miễn phí trên GameVault ({freeGames.Length} game): {string.Join("; ", descriptions)}.{moreNote} Bạn có thể mở trang chi tiết trò chơi và bấm \"Nhận miễn phí\" để thêm ngay vào Thư viện.";
 
         return BuildValidatedResponse(answer, sources, isEnglish);
     }
@@ -213,9 +241,9 @@ public sealed partial class AiGameDiscoveryService(
         if (discounted.Length == 0)
         {
             var empty = isEnglish
-                ? "There are currently no discounted published games on the GameVault Store."
-                : "Hiện tại chưa có game nào đang giảm giá trên GameVault Store.";
-            return BuildValidatedResponse(empty, [], isEnglish);
+                ? "There are currently no discounted or promotional published games on the GameVault Store. You can browse all available titles in the Store catalog."
+                : "Hiện tại chưa có trò chơi nào đang khuyến mãi hoặc giảm giá trên GameVault Store. Bạn có thể xem toàn bộ danh mục Cửa hàng để khám phá các trò chơi hiện có.";
+            return BuildValidatedResponse(empty, [StoreCatalogGuideSource], isEnglish);
         }
 
         var shown = discounted.Take(MaxListedGames).ToArray();
