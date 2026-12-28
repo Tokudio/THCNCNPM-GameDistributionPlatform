@@ -39,7 +39,12 @@ public sealed class KnowledgeRetrievalService(AppDbContext db, IEmbeddingService
         (AiKnowledgeChunk Row, double Score)[] ranked;
         using (new AiStageTiming(logger, "semantic_rank"))
             ranked = candidates.Select(row => (Row: row, Score: KnowledgeVectors.Cosine(vector[0], row.EmbeddingData)))
-                .Where(item => item.Score >= options.MinimumSimilarity).OrderByDescending(item => item.Score).ToArray();
+                .Where(item => item.Score >= options.MinimumSimilarity)
+                .OrderByDescending(item => Math.Round(item.Score, 12))
+                .ThenBy(item => item.Row.SourceType, StringComparer.Ordinal)
+                .ThenBy(item => item.Row.SourceId)
+                .ThenBy(item => item.Row.Ordinal)
+                .ToArray();
         if (ranked.Length == 0) return [];
         Dictionary<Guid, PublicGame> games;
         KnowledgeDocument categoryGuide;

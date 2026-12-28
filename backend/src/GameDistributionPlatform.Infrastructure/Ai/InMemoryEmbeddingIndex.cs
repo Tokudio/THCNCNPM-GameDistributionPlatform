@@ -115,7 +115,7 @@ public sealed class InMemoryEmbeddingIndex(
         }
 
         return hits
-            .OrderByDescending(hit => hit.Similarity)
+            .OrderByDescending(hit => Math.Round(hit.Similarity, 12))
             .ThenBy(hit => hit.Key, StringComparer.Ordinal)
             .ToArray();
     }

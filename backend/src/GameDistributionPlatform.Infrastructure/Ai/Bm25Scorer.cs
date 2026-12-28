@@ -142,7 +142,7 @@ public static partial class Bm25Scorer
         }
 
         return hits
-            .OrderByDescending(hit => hit.Score)
+            .OrderByDescending(hit => Math.Round(hit.Score, 10))
             .ThenByDescending(hit => hit.MatchedTerms)
             .ThenBy(hit => hit.Key, StringComparer.Ordinal)
             .ToArray();

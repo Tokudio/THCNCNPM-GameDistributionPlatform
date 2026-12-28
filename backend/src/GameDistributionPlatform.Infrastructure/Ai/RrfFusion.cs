@@ -9,6 +9,7 @@ public sealed record RrfCandidate(string Key, double Score, int? LexicalRank, in
 public static class RrfFusion
 {
     public const int DefaultK = 60;
+    private const int ScorePrecisionDigits = 12;
 
     public static IReadOnlyList<RrfCandidate> Fuse(
         IReadOnlyList<string> lexicalRankedKeys,
@@ -44,8 +45,10 @@ public static class RrfFusion
 
         return entries
             .Select(pair => new RrfCandidate(pair.Key, pair.Value.Score, pair.Value.LexicalRank, pair.Value.VectorRank))
-            .OrderByDescending(candidate => candidate.Score)
+            .OrderByDescending(candidate => Math.Round(candidate.Score, ScorePrecisionDigits))
             .ThenByDescending(candidate => (candidate.LexicalRank.HasValue ? 1 : 0) + (candidate.VectorRank.HasValue ? 1 : 0))
+            .ThenBy(candidate => candidate.VectorRank ?? int.MaxValue)
+            .ThenBy(candidate => candidate.LexicalRank ?? int.MaxValue)
             .ThenBy(candidate => candidate.Key, StringComparer.Ordinal)
             .ToArray();
     }

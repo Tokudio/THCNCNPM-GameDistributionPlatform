@@ -94,6 +94,35 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
     }
 
     [Fact]
+    public void RrfFusion_BreaksEqualScoreTiesDeterministicallyByVectorRankRegardlessOfKeyOrder()
+    {
+        // Reproduces exact RRF score ties (1/61 vs 1/61) when one document only matches BM25 #1
+        // and another only matches Vector #1, verifying semantic rank wins even when the vector
+        // document's key/GUID sorts lexicographically after the lexical-only document's key.
+        const string lexicalOnlySmallKey = "Game:00000000-0000-0000-0000-000000000001:0";
+        const string vectorOnlyLargeKey = "Game:ffffffff-ffff-ffff-ffff-ffffffffffff:0";
+
+        var singleBranchTie = RrfFusion.Fuse(
+            lexicalRankedKeys: [lexicalOnlySmallKey],
+            vectorRankedKeys: [vectorOnlyLargeKey],
+            k: 60);
+
+        Assert.Equal(vectorOnlyLargeKey, singleBranchTie[0].Key);
+        Assert.Equal(lexicalOnlySmallKey, singleBranchTie[1].Key);
+        Assert.Equal(singleBranchTie[0].Score, singleBranchTie[1].Score, precision: 12);
+
+        // Symmetric dual-branch tie: (Lexical #3, Vector #2) vs (Lexical #2, Vector #3) both sum to 1/62 + 1/63
+        var dualBranchTie = RrfFusion.Fuse(
+            lexicalRankedKeys: ["other-lex", lexicalOnlySmallKey, vectorOnlyLargeKey],
+            vectorRankedKeys: ["other-vec", vectorOnlyLargeKey, lexicalOnlySmallKey],
+            k: 60);
+
+        Assert.Equal(vectorOnlyLargeKey, dualBranchTie[0].Key);
+        Assert.Equal(lexicalOnlySmallKey, dualBranchTie[1].Key);
+        Assert.Equal(dualBranchTie[0].Score, dualBranchTie[1].Score, precision: 12);
+    }
+
+    [Fact]
     public async Task HybridRetrieval_FallsBackGracefullyToBm25WhenEmbeddingProviderThrowsOrReturnsNull()
     {
         using var scope = factory.Services.CreateScope();
@@ -248,47 +277,57 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-        // Seed realistic 10-game published catalog
-        var catRpg = AddCategory(db, "RPG");
-        var catAdv = AddCategory(db, "Adventure");
-        var catSim = AddCategory(db, "Simulation");
-        var catIndie = AddCategory(db, "Indie");
-        var catStrat = AddCategory(db, "Strategy");
-        var catHorror = AddCategory(db, "Horror");
-        var catAction = AddCategory(db, "Action");
-        var catRacing = AddCategory(db, "Racing");
-        var catPuzzle = AddCategory(db, "Puzzle");
+        // Seed realistic 10-game published catalog with fixed deterministic GUIDs (OS- and run-independent)
+        var catRpg = AddCategory(db, "RPG", Guid.Parse("10000000-0000-0000-0000-000000000001"));
+        var catAdv = AddCategory(db, "Adventure", Guid.Parse("10000000-0000-0000-0000-000000000002"));
+        var catSim = AddCategory(db, "Simulation", Guid.Parse("10000000-0000-0000-0000-000000000003"));
+        var catIndie = AddCategory(db, "Indie", Guid.Parse("10000000-0000-0000-0000-000000000004"));
+        var catStrat = AddCategory(db, "Strategy", Guid.Parse("10000000-0000-0000-0000-000000000005"));
+        var catHorror = AddCategory(db, "Horror", Guid.Parse("10000000-0000-0000-0000-000000000006"));
+        var catAction = AddCategory(db, "Action", Guid.Parse("10000000-0000-0000-0000-000000000007"));
+        var catRacing = AddCategory(db, "Racing", Guid.Parse("10000000-0000-0000-0000-000000000008"));
+        var catPuzzle = AddCategory(db, "Puzzle", Guid.Parse("10000000-0000-0000-0000-000000000009"));
 
         var echoes = AddGame(db, "Echoes of Aether", 249_000m, 20, [catRpg, catAdv],
             "Hành trình khám phá lục địa nổi, thu thập cổ vật ma pháp và chiến đấu cùng đồng đội.",
-            "Windows 10, RAM 8GB, GTX 1050", "Windows 11, RAM 16GB, RTX 2060");
+            "Windows 10, RAM 8GB, GTX 1050", "Windows 11, RAM 16GB, RTX 2060",
+            Guid.Parse("20000000-0000-0000-0000-000000000001"));
         var meadow = AddGame(db, "Cozy Meadow Farm", 89_000m, 0, [catSim, catIndie],
             "Trồng trọt nông trại đồng quê, chăm sóc thú nuôi với âm nhạc êm dịu và nhịp sống chậm rãi.",
-            "Windows 10, RAM 4GB, Intel HD 520", "Windows 11, RAM 8GB");
+            "Windows 10, RAM 4GB, Intel HD 520", "Windows 11, RAM 8GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000002"));
         var pocket = AddGame(db, "Pixel Pocket Tactics", 0m, 0, [catStrat, catIndie],
             "Chiến thuật theo lượt đồ họa pixel 2D siêu gọn, chạy mượt trên máy cũ và laptop văn phòng.",
-            "Windows 7/10, CPU Dual Core, RAM 2GB, Intel HD Graphics", "Windows 10, RAM 4GB");
+            "Windows 7/10, CPU Dual Core, RAM 2GB, Intel HD Graphics", "Windows 10, RAM 4GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000003"));
         var midnight = AddGame(db, "Midnight Signal", 39_000m, 0, [catHorror, catAdv],
             "Điều tra tín hiệu vô tuyến kỳ bí giữa đêm mưa trong thị trấn bỏ hoang đầy căng thẳng.",
-            "Windows 10, RAM 4GB", "Windows 11, RAM 8GB");
+            "Windows 10, RAM 4GB", "Windows 11, RAM 8GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000004"));
         var titan = AddGame(db, "Titan Siege Overdrive", 599_000m, 10, [catAction],
             "Đấu trường bắn súng tương lai nhịp độ cao với hiệu ứng cháy nổ và đồ họa ray tracing.",
-            "Windows 10, RAM 16GB, RTX 2060", "Windows 11, RAM 32GB, RTX 3070");
+            "Windows 10, RAM 16GB, RTX 2060", "Windows 11, RAM 32GB, RTX 3070",
+            Guid.Parse("20000000-0000-0000-0000-000000000005"));
         var chrono = AddGame(db, "Chrono Forge", 199_000m, 25, [catRpg, catStrat],
             "Chế tạo vũ khí huyền thoại và dẫn dắt tổ đội vượt qua các hầm ngục thời gian.",
-            "Windows 10, RAM 8GB", "Windows 11, RAM 16GB");
+            "Windows 10, RAM 8GB", "Windows 11, RAM 16GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000006"));
         var velvet = AddGame(db, "Velvet Cafe Story", 75_000m, 0, [catSim, catIndie],
             "Pha chế đồ uống, trang trí tiệm cà phê nhỏ ấm cúng và lắng nghe câu chuyện khách ghé thăm.",
-            "Windows 10, RAM 2GB", "Windows 10, RAM 4GB");
+            "Windows 10, RAM 2GB", "Windows 10, RAM 4GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000007"));
         var neon = AddGame(db, "Neon Drift Velocity", 149_000m, 0, [catRacing, catAction],
             "Đua xe đường phố xuyên đêm với những khúc cua drift tốc độ cao và độ xe chuyên sâu.",
-            "Windows 10, RAM 8GB", "Windows 11, RAM 16GB");
+            "Windows 10, RAM 8GB", "Windows 11, RAM 16GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000008"));
         var labyrinth = AddGame(db, "Labyrinth of Mind", 0m, 0, [catPuzzle, catIndie],
             "Thử thách tư duy không gian với hàng trăm câu đố cơ học tinh tế và tối giản.",
-            "Windows 10, RAM 2GB, Onboard GPU", "Windows 10, RAM 4GB");
+            "Windows 10, RAM 2GB, Onboard GPU", "Windows 10, RAM 4GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000009"));
         var skyline = AddGame(db, "Skyline Architect", 299_000m, 0, [catSim, catStrat],
             "Thiết kế mạng lưới giao thông, phân khu dân cư và phát triển siêu đô thị hiện đại.",
-            "Windows 10, RAM 8GB", "Windows 11, RAM 16GB");
+            "Windows 10, RAM 8GB", "Windows 11, RAM 16GB",
+            Guid.Parse("20000000-0000-0000-0000-000000000010"));
         await db.SaveChangesAsync();
 
         using var memoryCache = new MemoryCache(new MemoryCacheOptions());
@@ -512,12 +551,14 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
         return null;
     }
 
-    private static Category AddCategory(AppDbContext db, string name)
+    private static Category AddCategory(AppDbContext db, string name, Guid? id = null)
     {
+        var categoryId = id ?? Guid.NewGuid();
         var category = new Category
         {
+            Id = categoryId,
             Name = name,
-            Slug = $"{name.ToLowerInvariant().Replace(' ', '-')}-{Guid.NewGuid():N}",
+            Slug = $"{name.ToLowerInvariant().Replace(' ', '-')}-{categoryId:N}",
             IsActive = true
         };
         db.Categories.Add(category);
@@ -532,12 +573,15 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
         IReadOnlyList<Category> categories,
         string description,
         string? minReq = null,
-        string? recReq = null)
+        string? recReq = null,
+        Guid? id = null)
     {
+        var gameId = id ?? Guid.NewGuid();
         var game = new Game
         {
+            Id = gameId,
             Title = title,
-            Slug = $"eval-{Guid.NewGuid():N}",
+            Slug = $"eval-{gameId:N}",
             Description = description,
             Price = price,
             Currency = "VND",
