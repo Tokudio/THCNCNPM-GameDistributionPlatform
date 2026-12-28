@@ -5,10 +5,14 @@
     "ng": "ng",
     "start": "ng serve",
     "build": "ng build",
+    "build:vercel": "node scripts/generate-vercel-env.mjs && ng build --configuration production",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"
   },
   "private": true,
+  "engines": {
+    "node": ">=20.19.0"
+  },
   "packageManager": "npm@11.21.1",
   "dependencies": {
     "@angular/common": "^21.2.0",

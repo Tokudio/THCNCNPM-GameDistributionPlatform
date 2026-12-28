@@ -2,7 +2,7 @@ import { HttpClient, HttpContext, HttpParams } from '@angular/common/http';
 import { DestroyRef, effect, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { HubConnection, HubConnectionBuilder, HubConnectionState, LogLevel } from '@microsoft/signalr';
 import { Subject } from 'rxjs';
-import { API_BASE, REQUIRES_AUTH } from '../auth/auth-api';
+import { API_BASE, REQUIRES_AUTH, SUPPORT_HUB_URL } from '../auth/auth-api';
 import { AuthService } from '../auth/auth.service';
 import { Page } from '../models/game-store.models';
 import {
@@ -30,7 +30,7 @@ export const SUPPORT_HUB_FACTORY = new InjectionToken<(tokenFactory: () => strin
     providedIn: 'root',
     factory: () => (tokenFactory: () => string): HubConnection =>
       new HubConnectionBuilder()
-        .withUrl('/hubs/support-chat', { accessTokenFactory: tokenFactory })
+        .withUrl(SUPPORT_HUB_URL, { accessTokenFactory: tokenFactory })
         .withAutomaticReconnect([0, 2000, 5000, 10000])
         .configureLogging(LogLevel.Warning)
         .build(),

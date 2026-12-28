@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { firstValueFrom } from 'rxjs';
 import { AUTH_API, REQUIRES_AUTH } from './auth-api';
-import { authInterceptor } from './auth.interceptor';
+import { authInterceptor, shouldAttachBearerToken } from './auth.interceptor';
 import { AuthResponse } from './auth.models';
 import { AuthService } from './auth.service';
 
@@ -144,6 +144,20 @@ describe('AuthService and authInterceptor', () => {
       request.flush({});
       await response;
     }
+  });
+
+  it('matches cross-origin HTTPS backend URLs safely while excluding credential endpoints and foreign origins', () => {
+    const prodApiBase = 'https://api.gamevault.example.com/api/v1';
+    expect(shouldAttachBearerToken(`${prodApiBase}/orders/my`, prodApiBase)).toBe(true);
+    expect(shouldAttachBearerToken(`${prodApiBase}/auth/me`, prodApiBase)).toBe(true);
+    expect(shouldAttachBearerToken(`${prodApiBase}/auth/login`, prodApiBase)).toBe(false);
+    expect(shouldAttachBearerToken(`${prodApiBase}/auth/register`, prodApiBase)).toBe(false);
+    expect(shouldAttachBearerToken(`${prodApiBase}/auth/forgot-password`, prodApiBase)).toBe(false);
+    expect(shouldAttachBearerToken(`${prodApiBase}/auth/reset-password`, prodApiBase)).toBe(false);
+    expect(shouldAttachBearerToken(`${prodApiBase}/../../public`, prodApiBase)).toBe(false);
+    expect(shouldAttachBearerToken('https://api.gamevault.example.com.evil.com/api/v1/orders/my', prodApiBase)).toBe(false);
+    expect(shouldAttachBearerToken('https://other.example.com/api/v1/orders/my', prodApiBase)).toBe(false);
+    expect(shouldAttachBearerToken('/api/v1/orders/my', prodApiBase)).toBe(false);
   });
 
   it('clears the current token on a protected 401 without retrying', async () => {

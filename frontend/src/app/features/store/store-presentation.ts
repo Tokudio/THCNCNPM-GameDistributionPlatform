@@ -1,3 +1,4 @@
+import { resolveBackendUrl } from '../../core/auth/auth-api';
 import { Category, StoreCardGame, StoreGame, StoreGameDetails } from '../../core/models/game-store.models';
 
 const formatter = new Intl.NumberFormat('vi-VN', { maximumFractionDigits: 0 });
@@ -42,7 +43,9 @@ export function isUploadedGameMedia(value: string | null): boolean {
 }
 
 export function gameArtworkUrl(value: string | null): string | null {
-  return isSampleCover(value) || isUploadedGameMedia(value) ? value : publicWebUrl(value);
+  if (isSampleCover(value)) return value;
+  if (isUploadedGameMedia(value)) return resolveBackendUrl(value!);
+  return publicWebUrl(value);
 }
 
 export function toCards(games: StoreGame[], details: ReadonlyMap<string, StoreGameDetails | null | undefined>): StoreCardGame[] {

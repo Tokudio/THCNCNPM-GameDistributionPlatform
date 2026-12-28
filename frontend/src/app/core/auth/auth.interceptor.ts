@@ -1,24 +1,48 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { tap } from 'rxjs';
-import { API_BASE, AUTH_API, REQUIRES_AUTH } from './auth-api';
+import { API_BASE, REQUIRES_AUTH } from './auth-api';
 import { AuthService } from './auth.service';
 
-export const authInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!request.context.get(REQUIRES_AUTH) || !request.url.startsWith(`${API_BASE}/`)) {
-    return next(request);
+const SENTINEL_ORIGIN = 'https://same-origin.invalid';
+const PUBLIC_AUTH_PATHS = new Set([
+  '/auth/login',
+  '/auth/register',
+  '/auth/forgot-password',
+  '/auth/reset-password',
+]);
+
+export function shouldAttachBearerToken(requestUrl: string, apiBase = API_BASE): boolean {
+  const normalizedBase = apiBase.trim().replace(/\/+$/, '');
+  if (!normalizedBase || !requestUrl.startsWith(`${normalizedBase}/`)) {
+    return false;
   }
 
-  const path = new URL(request.url, 'https://same-origin.invalid').pathname
-    .toLowerCase()
-    .replace(/\/+$/, '');
-  if (
-    !path.startsWith(`${API_BASE}/`) ||
-    path === AUTH_API.login ||
-    path === AUTH_API.register ||
-    path === AUTH_API.forgotPassword ||
-    path === AUTH_API.resetPassword
-  ) {
+  let baseUrl: URL;
+  let targetUrl: URL;
+  try {
+    baseUrl = new URL(normalizedBase, SENTINEL_ORIGIN);
+    targetUrl = new URL(requestUrl, SENTINEL_ORIGIN);
+  } catch {
+    return false;
+  }
+
+  if (targetUrl.origin !== baseUrl.origin) {
+    return false;
+  }
+
+  const basePath = baseUrl.pathname.toLowerCase().replace(/\/+$/, '');
+  const targetPath = targetUrl.pathname.toLowerCase().replace(/\/+$/, '');
+  if (!targetPath.startsWith(`${basePath}/`)) {
+    return false;
+  }
+
+  const relativePath = targetPath.slice(basePath.length);
+  return !PUBLIC_AUTH_PATHS.has(relativePath);
+}
+
+export const authInterceptor: HttpInterceptorFn = (request, next) => {
+  if (!request.context.get(REQUIRES_AUTH) || !shouldAttachBearerToken(request.url)) {
     return next(request);
   }
 
