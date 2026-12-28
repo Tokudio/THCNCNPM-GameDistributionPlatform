@@ -103,6 +103,13 @@ export class StoreHeader {
     this.closeNavigation(this.open() && menu.getClientRects().length ? menu : fallback);
   }
 
+  protected triggerSignOut(event: MouseEvent, focusTarget?: HTMLElement): void {
+    event.preventDefault();
+    event.stopPropagation();
+    this.closeNavigation(focusTarget);
+    this.signOut.emit();
+  }
+
   protected search(event: SubmitEvent, value: string, menu: HTMLButtonElement): void {
     event.preventDefault();
     this.selectNavigation(menu);

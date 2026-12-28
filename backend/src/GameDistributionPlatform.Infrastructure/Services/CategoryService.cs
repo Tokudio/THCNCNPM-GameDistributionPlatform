@@ -1,4 +1,5 @@
 using System.Data;
+using GameDistributionPlatform.Application.Ai;
 using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameDistributionPlatform.Infrastructure.Services;
 
-public sealed class CategoryService(AppDbContext db) : ICategoryService
+public sealed class CategoryService(AppDbContext db, IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null) : ICategoryService
 {
     private const string DuplicateSlug = "This category slug is already in use.";
     private static readonly HashSet<string> DefaultSlugs =
@@ -43,6 +44,7 @@ public sealed class CategoryService(AppDbContext db) : ICategoryService
         Apply(category, request);
         db.Categories.Add(category);
         await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
+        aiCacheInvalidator?.Invalidate();
         return ToResponse(category);
     }
 
@@ -60,6 +62,7 @@ public sealed class CategoryService(AppDbContext db) : ICategoryService
         Apply(category, request);
         category.UpdatedAt = DateTime.UtcNow;
         await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
+        aiCacheInvalidator?.Invalidate();
         return ToResponse(category);
     }
 
@@ -82,6 +85,7 @@ public sealed class CategoryService(AppDbContext db) : ICategoryService
             db.Categories.Remove(category);
             await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            aiCacheInvalidator?.Invalidate();
         }
         catch (Exception error) when (CatalogStore.IsSqlError(error, 1205))
         {

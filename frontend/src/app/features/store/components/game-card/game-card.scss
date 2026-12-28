@@ -1,6 +1,7 @@
 :host { display: block; min-width: 0; height: 100%; }
 .card {
   position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
   height: 100%;

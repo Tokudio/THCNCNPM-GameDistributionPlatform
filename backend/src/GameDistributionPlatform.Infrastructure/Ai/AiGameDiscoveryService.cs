@@ -15,9 +15,38 @@ public sealed partial class AiGameDiscoveryService(
 {
     private const int MaxSimilarGames = 4;
     private const int MaxListedGames = 12;
+    private const int MaxCatalogOverviewSamples = 6;
     private const int MaxAmbiguousSuggestions = 4;
     private const int MaxDirectDescriptionChars = 260;
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
+    private static readonly ChatSource StoreCatalogGuideSource = new("Danh mục Store", "/store/games", KnowledgeCatalog.Guide);
+
+    private static readonly (string Alias, string[] CanonicalKeywords)[] CategoryAliases =
+    [
+        ("nhap vai", ["rpg", "role-playing", "role playing", "nhap vai"]),
+        ("hanh dong", ["action", "hanh dong"]),
+        ("chien thuat", ["strategy", "tactics", "tactical", "chien thuat"]),
+        ("phieu luu", ["adventure", "phieu luu"]),
+        ("mo phong", ["simulation", "sim", "mo phong"]),
+        ("giai do", ["puzzle", "giai do"]),
+        ("dua xe", ["racing", "dua xe"]),
+        ("kinh di", ["horror", "kinh di"]),
+        ("ban sung", ["shooter", "fps", "tps", "ban sung"]),
+        ("the thao", ["sports", "sport", "the thao"]),
+        ("sinh ton", ["survival", "sinh ton"]),
+        ("indie", ["indie"]),
+        ("rpg", ["rpg", "nhap vai", "role-playing"]),
+        ("action", ["action", "hanh dong"]),
+        ("strategy", ["strategy", "tactics", "chien thuat"]),
+        ("adventure", ["adventure", "phieu luu"]),
+        ("simulation", ["simulation", "mo phong"]),
+        ("puzzle", ["puzzle", "giai do"]),
+        ("racing", ["racing", "dua xe"]),
+        ("horror", ["horror", "kinh di"]),
+        ("shooter", ["shooter", "fps", "ban sung"]),
+        ("sports", ["sports", "the thao"]),
+        ("survival", ["survival", "sinh ton"]),
+    ];
 
     private static readonly ChatResponse NoContextVi = new(
         "Xin lỗi, mình chưa tìm thấy thông tin phù hợp trong dữ liệu GameVault.", []);
@@ -84,6 +113,9 @@ public sealed partial class AiGameDiscoveryService(
 
             ContextualFollowUpKind.SimilarGames => await AnswerSimilarGamesAsync(game, title, isEnglish, cancellationToken),
 
+            ContextualFollowUpKind.Requirements => BuildValidatedResponse(
+                FormatRequirementsAnswer(title, game, isEnglish), [verifiedSource], isEnglish),
+
             _ => isEnglish ? NoContextEn : NoContextVi
         };
     }
@@ -100,11 +132,15 @@ public sealed partial class AiGameDiscoveryService(
         {
             StandaloneDiscoveryKind.FreeGames => await AnswerFreeGamesAsync(isEnglish, cancellationToken),
             StandaloneDiscoveryKind.DiscountedGames => await AnswerDiscountedGamesAsync(isEnglish, cancellationToken),
+            StandaloneDiscoveryKind.CheapestGames => await AnswerPriceRankedGamesAsync(mostExpensive: false, isEnglish, cancellationToken),
+            StandaloneDiscoveryKind.MostExpensiveGames => await AnswerPriceRankedGamesAsync(mostExpensive: true, isEnglish, cancellationToken),
+            StandaloneDiscoveryKind.CatalogCount => await AnswerCatalogCountAsync(question, isEnglish, cancellationToken),
             StandaloneDiscoveryKind.PublishedCatalogList => await AnswerPublishedCatalogAsync(isEnglish, cancellationToken),
             StandaloneDiscoveryKind.DirectGamePrice or
             StandaloneDiscoveryKind.DirectGameIsFree or
             StandaloneDiscoveryKind.DirectGameAvailability or
-            StandaloneDiscoveryKind.DirectGameInfo => await AnswerDirectGameLookupAsync(kind, question, isEnglish, cancellationToken),
+            StandaloneDiscoveryKind.DirectGameInfo or
+            StandaloneDiscoveryKind.DirectGameRequirements => await AnswerDirectGameLookupAsync(kind, question, isEnglish, cancellationToken),
             StandaloneDiscoveryKind.CompareTwoGames => await AnswerCompareTwoGamesAsync(question, recentHistory, isEnglish, cancellationToken),
             _ => null
         };
@@ -214,6 +250,299 @@ public sealed partial class AiGameDiscoveryService(
         return BuildValidatedResponse(answer, sources, isEnglish);
     }
 
+    private async Task<ChatResponse> AnswerPriceRankedGamesAsync(bool mostExpensive, bool isEnglish, CancellationToken cancellationToken)
+    {
+        var published = await LoadPublishedBoundedAsync(cancellationToken);
+        if (published.Count == 0)
+        {
+            var empty = isEnglish
+                ? "There are currently no published games available on the GameVault Store."
+                : "Hiện tại chưa có game nào đang phát hành trên GameVault Store.";
+            return BuildValidatedResponse(empty, [], isEnglish);
+        }
+
+        const int maxRanked = 5;
+        var withFinalPrice = published
+            .Select(game => (Game: game, FinalPrice: OrderPricing.Total(game.Price, game.DiscountPercent)))
+            .ToArray();
+
+        if (!mostExpensive)
+        {
+            var freeList = withFinalPrice
+                .Where(item => item.FinalPrice == 0)
+                .OrderBy(item => item.Game.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.Game.Id)
+                .ToArray();
+            var paidList = withFinalPrice
+                .Where(item => item.FinalPrice > 0)
+                .OrderBy(item => item.FinalPrice)
+                .ThenBy(item => item.Game.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(item => item.Game.Id)
+                .ToArray();
+
+            var sources = new List<ChatSource>(maxRanked + 2);
+            void AppendSource(PublicGame g)
+            {
+                var src = BuildVerifiedGameSource(g);
+                if (src is not null && sources.All(s => s.Url != src.Url) && sources.Count < 7)
+                    sources.Add(src);
+            }
+
+            if (freeList.Length > 0 && paidList.Length > 0)
+            {
+                var shownFree = freeList.Take(3).ToArray();
+                var shownPaid = paidList.Take(3).ToArray();
+                var freeNames = new List<string>(shownFree.Length);
+                foreach (var (g, _) in shownFree)
+                {
+                    var src = BuildVerifiedGameSource(g);
+                    if (src is null) continue;
+                    freeNames.Add($"{src.Title} ({(isEnglish ? "Free — 0 VND" : "Miễn phí — 0 ₫")})");
+                    AppendSource(g);
+                }
+
+                var paidNames = new List<string>(shownPaid.Length);
+                foreach (var (g, fp) in shownPaid)
+                {
+                    var src = BuildVerifiedGameSource(g);
+                    if (src is null) continue;
+                    paidNames.Add($"{src.Title} ({FormatPriceBadge(g, fp, isEnglish)})");
+                    AppendSource(g);
+                }
+
+                if (sources.Count == 0)
+                    return isEnglish ? NoContextEn : NoContextVi;
+
+                var answer = isEnglish
+                    ? $"GameVault currently has {freeList.Length} free game(s) (0 VND): {string.Join("; ", freeNames)}. Among paid games, the lowest-priced right now are: {string.Join("; ", paidNames)}."
+                    : $"GameVault hiện có {freeList.Length} trò chơi Miễn phí (0 ₫): {string.Join("; ", freeNames)}. Nếu tính riêng trò chơi trả phí, rẻ nhất hiện tại là: {string.Join("; ", paidNames)}.";
+                return BuildValidatedResponse(answer, sources, isEnglish);
+            }
+
+            if (freeList.Length > 0)
+            {
+                var shownFree = freeList.Take(maxRanked).ToArray();
+                var freeNames = new List<string>(shownFree.Length);
+                foreach (var (g, _) in shownFree)
+                {
+                    var src = BuildVerifiedGameSource(g);
+                    if (src is null) continue;
+                    freeNames.Add($"{src.Title} ({(isEnglish ? "Free — 0 VND" : "Miễn phí — 0 ₫")})");
+                    AppendSource(g);
+                }
+
+                if (sources.Count == 0)
+                    return isEnglish ? NoContextEn : NoContextVi;
+
+                var answer = isEnglish
+                    ? $"All lowest-priced published games on GameVault are currently Free (0 VND): {string.Join("; ", freeNames)}."
+                    : $"Các trò chơi rẻ nhất trên GameVault hiện đều đang Miễn phí (0 ₫): {string.Join("; ", freeNames)}.";
+                return BuildValidatedResponse(answer, sources, isEnglish);
+            }
+
+            var shownCheapestPaid = paidList.Take(maxRanked).ToArray();
+            var cheapestPaidDesc = new List<string>(shownCheapestPaid.Length);
+            foreach (var (g, fp) in shownCheapestPaid)
+            {
+                var src = BuildVerifiedGameSource(g);
+                if (src is null) continue;
+                cheapestPaidDesc.Add($"{src.Title} ({FormatPriceBadge(g, fp, isEnglish)})");
+                AppendSource(g);
+            }
+
+            if (sources.Count == 0)
+                return isEnglish ? NoContextEn : NoContextVi;
+
+            var cheapestPaidAnswer = isEnglish
+                ? $"Lowest-priced published games on GameVault (by current final price): {string.Join("; ", cheapestPaidDesc)}."
+                : $"Các trò chơi có giá thấp nhất hiện tại trên GameVault (tính theo giá sau giảm): {string.Join("; ", cheapestPaidDesc)}.";
+            return BuildValidatedResponse(cheapestPaidAnswer, sources, isEnglish);
+        }
+
+        var mostExpensiveList = withFinalPrice
+            .OrderByDescending(item => item.FinalPrice)
+            .ThenBy(item => item.Game.Title, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(item => item.Game.Id)
+            .Take(maxRanked)
+            .ToArray();
+
+        var expensiveDescriptions = new List<string>(mostExpensiveList.Length);
+        var expensiveSources = new List<ChatSource>(mostExpensiveList.Length);
+
+        foreach (var (game, finalPrice) in mostExpensiveList)
+        {
+            var source = BuildVerifiedGameSource(game);
+            if (source is null) continue;
+
+            expensiveDescriptions.Add($"{source.Title} ({FormatPriceBadge(game, finalPrice, isEnglish)})");
+            expensiveSources.Add(source);
+        }
+
+        if (expensiveSources.Count == 0)
+            return isEnglish ? NoContextEn : NoContextVi;
+
+        var expensiveAnswer = isEnglish
+            ? $"Highest-priced published games on GameVault right now (by current final price): {string.Join("; ", expensiveDescriptions)}."
+            : $"Các trò chơi có giá cao nhất hiện tại trên GameVault (tính theo giá sau giảm): {string.Join("; ", expensiveDescriptions)}.";
+
+        return BuildValidatedResponse(expensiveAnswer, expensiveSources, isEnglish);
+    }
+
+    private async Task<ChatResponse> AnswerCatalogCountAsync(string question, bool isEnglish, CancellationToken cancellationToken)
+    {
+        var catalog = new KnowledgeCatalog(db);
+        var totalPublished = await catalog.Published().CountAsync(cancellationToken);
+
+        // Kiểm tra xem người dùng có đang hỏi đếm theo thể loại cụ thể hay không
+        var categoryFilter = await TryMatchRequestedCategoriesAsync(question, cancellationToken);
+        if (categoryFilter is { } requested)
+        {
+            var matchedIds = requested.CategoryIds;
+            var matchedGames = await KnowledgeCatalog
+                .Project(catalog.Published()
+                    .Where(game => game.GameCategories.Any(link => matchedIds.Contains(link.CategoryId) && link.Category.IsActive))
+                    .OrderBy(game => game.Title)
+                    .ThenBy(game => game.Id))
+                .ToListAsync(cancellationToken);
+
+            if (matchedGames.Count == 0)
+            {
+                var noneInCat = isEnglish
+                    ? $"There are currently 0 published games in the {requested.DisplayName} category on GameVault (out of {totalPublished} published games total on the Store)."
+                    : $"Hiện tại chưa có trò chơi nào đang phát hành thuộc thể loại {requested.DisplayName} trên GameVault (tổng cộng Cửa hàng đang có {totalPublished} trò chơi phát hành).";
+                return BuildValidatedResponse(noneInCat, [StoreCatalogGuideSource], isEnglish);
+            }
+
+            var sample = matchedGames.Take(MaxCatalogOverviewSamples).ToArray();
+            var sampleDesc = new List<string>(sample.Length);
+            var sources = new List<ChatSource>(sample.Length + 1);
+            foreach (var g in sample)
+            {
+                var src = BuildVerifiedGameSource(g);
+                if (src is null) continue;
+                var fp = OrderPricing.Total(g.Price, g.DiscountPercent);
+                sampleDesc.Add($"{src.Title} ({FormatPriceBadge(g, fp, isEnglish)})");
+                sources.Add(src);
+            }
+            sources.Add(StoreCatalogGuideSource);
+
+            var moreNote = matchedGames.Count > sample.Length
+                ? (isEnglish
+                    ? $" Showing {sample.Length} representative titles."
+                    : $" Tiêu biểu gồm {sample.Length} trò chơi trên.")
+                : string.Empty;
+
+            var catAnswer = isEnglish
+                ? $"GameVault currently has {matchedGames.Count} published game(s) in the {requested.DisplayName} category: {string.Join("; ", sampleDesc)}.{moreNote}"
+                : $"Hiện tại GameVault có {matchedGames.Count} trò chơi đang phát hành thuộc thể loại {requested.DisplayName}: {string.Join("; ", sampleDesc)}.{moreNote}";
+            return BuildValidatedResponse(catAnswer, sources, isEnglish);
+        }
+
+        if (totalPublished == 0)
+        {
+            var empty = isEnglish
+                ? "There are currently 0 published games available on the GameVault Store."
+                : "Hiện tại GameVault Store chưa có trò chơi nào đang được phát hành (0 trò chơi).";
+            return BuildValidatedResponse(empty, [StoreCatalogGuideSource], isEnglish);
+        }
+
+        // Đếm chính xác miễn phí vs trả phí từ toàn bộ game Published trong SQL
+        var priceRows = await catalog.Published()
+            .Select(game => new { game.Price, game.DiscountPercent })
+            .ToListAsync(cancellationToken);
+        var freeCount = priceRows.Count(row => OrderPricing.Total(row.Price, row.DiscountPercent) == 0);
+        var paidCount = totalPublished - freeCount;
+
+        var featured = await KnowledgeCatalog
+            .Project(catalog.Published().OrderBy(game => game.Title).ThenBy(game => game.Id).Take(MaxCatalogOverviewSamples))
+            .ToListAsync(cancellationToken);
+
+        var descriptions = new List<string>(featured.Count);
+        var overviewSources = new List<ChatSource>(featured.Count + 1);
+        foreach (var game in featured)
+        {
+            var src = BuildVerifiedGameSource(game);
+            if (src is null) continue;
+            var fp = OrderPricing.Total(game.Price, game.DiscountPercent);
+            descriptions.Add($"{src.Title} ({FormatPriceBadge(game, fp, isEnglish)})");
+            overviewSources.Add(src);
+        }
+        overviewSources.Add(StoreCatalogGuideSource);
+
+        var sampleText = descriptions.Count > 0
+            ? (isEnglish
+                ? $" Featured titles include: {string.Join("; ", descriptions)}."
+                : $" Một số tựa game tiêu biểu: {string.Join("; ", descriptions)}.")
+            : string.Empty;
+
+        var totalAnswer = isEnglish
+            ? $"GameVault currently has {totalPublished} published game(s) in total ({freeCount} free, {paidCount} paid).{sampleText} You can browse the full catalog in the Store."
+            : $"Hiện tại GameVault đang phát hành tổng cộng {totalPublished} trò chơi (gồm {freeCount} trò chơi miễn phí và {paidCount} trò chơi trả phí).{sampleText} Bạn có thể xem toàn bộ danh sách trong Cửa hàng.";
+
+        return BuildValidatedResponse(totalAnswer, overviewSources, isEnglish);
+    }
+
+    private async Task<(IReadOnlyList<Guid> CategoryIds, string DisplayName)?> TryMatchRequestedCategoriesAsync(
+        string question,
+        CancellationToken cancellationToken)
+    {
+        var foldedQuestion = AiIntentClassifier.FoldVietnamese(question);
+        var activeCategories = await db.Categories.AsNoTracking()
+            .Where(cat => cat.IsActive)
+            .Select(cat => new { cat.Id, cat.Name })
+            .ToListAsync(cancellationToken);
+
+        if (activeCategories.Count == 0)
+            return null;
+
+        var matched = new List<(Guid Id, string Name)>();
+
+        // 1. Direct active category name match in question (folded)
+        foreach (var cat in activeCategories.OrderByDescending(c => c.Name.Length))
+        {
+            var foldedName = AiIntentClassifier.FoldVietnamese(cat.Name);
+            if (foldedName.Length >= 2 && AiContextResolver.ContainsWholePhrase(foldedQuestion, foldedName))
+                matched.Add((cat.Id, cat.Name));
+        }
+
+        // 2. Vietnamese <-> English common genre alias matching against active DB categories
+        foreach (var (alias, canonicalKeywords) in CategoryAliases)
+        {
+            if (!AiContextResolver.ContainsWholePhrase(foldedQuestion, alias))
+                continue;
+
+            foreach (var cat in activeCategories)
+            {
+                if (matched.Any(item => item.Id == cat.Id))
+                    continue;
+
+                var foldedName = AiIntentClassifier.FoldVietnamese(cat.Name);
+                if (canonicalKeywords.Any(kw => AiContextResolver.ContainsWholePhrase(foldedName, kw) || foldedName.Contains(kw, StringComparison.Ordinal)))
+                    matched.Add((cat.Id, cat.Name));
+            }
+        }
+
+        if (matched.Count == 0)
+            return null;
+
+        return (matched.Select(item => item.Id).Distinct().ToArray(), matched[0].Name);
+    }
+
+    private static string FormatPriceBadge(PublicGame game, decimal finalPrice, bool isEnglish)
+    {
+        if (finalPrice == 0)
+            return isEnglish ? "Free — 0 VND" : "Miễn phí — 0 ₫";
+
+        if (game.DiscountPercent > 0 && game.Price > 0)
+        {
+            return isEnglish
+                ? $"{FormatMoney(finalPrice, game.Currency, true)}, {game.DiscountPercent}% off from {FormatMoney(game.Price, game.Currency, true)}"
+                : $"{FormatMoney(finalPrice, game.Currency, false)}, giảm {game.DiscountPercent}% từ {FormatMoney(game.Price, game.Currency, false)}";
+        }
+
+        return FormatMoney(finalPrice, game.Currency, isEnglish);
+    }
+
     private async Task<ChatResponse> AnswerPublishedCatalogAsync(bool isEnglish, CancellationToken cancellationToken)
     {
         var catalog = new KnowledgeCatalog(db);
@@ -303,6 +632,9 @@ public sealed partial class AiGameDiscoveryService(
 
             StandaloneDiscoveryKind.DirectGameInfo => BuildValidatedResponse(
                 FormatDirectInfoAnswer(title, game, finalPrice, isEnglish), [verifiedSource], isEnglish),
+
+            StandaloneDiscoveryKind.DirectGameRequirements => BuildValidatedResponse(
+                FormatRequirementsAnswer(title, game, isEnglish), [verifiedSource], isEnglish),
 
             _ => isEnglish ? NoContextEn : NoContextVi
         };
@@ -738,6 +1070,46 @@ public sealed partial class AiGameDiscoveryService(
             : $"{title} hiện có giá {FormatMoney(finalPrice, game.Currency, isEnglish)}. Để mua, bạn đăng nhập GameVault, mở trang chi tiết của {title}, tạo đơn hàng và thanh toán tại màn hình Checkout bằng VNPay, Ví của tôi hoặc Thanh toán mô phỏng. Sau khi hoàn tất, game sẽ xuất hiện ngay trong Thư viện.";
     }
 
+    private static string FormatRequirementsAnswer(string title, PublicGame game, bool isEnglish)
+    {
+        var min = SanitizeSpecText(game.MinimumRequirements);
+        var rec = SanitizeSpecText(game.RecommendedRequirements);
+
+        if (min.Length == 0 && rec.Length == 0)
+        {
+            return isEnglish
+                ? $"{title} has not published specific system requirements yet. You can check its detail page on GameVault Store for the latest updates."
+                : $"{title} hiện chưa cập nhật thông tin cấu hình máy chi tiết trên hệ thống. Bạn có thể xem thêm tại trang chi tiết trò chơi trên GameVault Store nhé.";
+        }
+
+        var parts = new List<string>(2);
+        if (min.Length > 0)
+            parts.Add(isEnglish ? $"Minimum: {min}" : $"Tối thiểu: {min}");
+        if (rec.Length > 0)
+            parts.Add(isEnglish ? $"Recommended: {rec}" : $"Đề nghị: {rec}");
+
+        return isEnglish
+            ? $"System requirements for {title} — {string.Join(" | ", parts)}."
+            : $"Cấu hình yêu cầu của {title} — {string.Join(" | ", parts)}.";
+    }
+
+    private static string SanitizeSpecText(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return string.Empty;
+
+        var redacted = AiText.Redact(raw)
+            .Replace("\r\n", ", ")
+            .Replace('\n', ',')
+            .Replace('\r', ',');
+        // Replace slashes before letters (e.g. "Intel/AMD", "SSD/HDD") so RagChatService.IsUnsafeOutput never flags hardware specs as paths
+        redacted = SpecSlashBeforeLetter().Replace(redacted, " - ");
+        redacted = SpecMultiWhitespace().Replace(redacted, " ").Trim(' ', ',');
+        if (redacted.Length > 360)
+            redacted = redacted[..360].TrimEnd(' ', ',') + "...";
+        return RagChatService.IsUnsafeOutput(redacted) ? string.Empty : redacted;
+    }
+
     private static ChatResponse BuildValidatedResponse(string answer, IReadOnlyList<ChatSource> sources, bool isEnglish)
     {
         var trimmed = answer.Trim();
@@ -746,7 +1118,7 @@ public sealed partial class AiGameDiscoveryService(
 
         foreach (var source in sources)
         {
-            if (!IsValidGameSource(source))
+            if (!IsValidSource(source))
                 return isEnglish ? NoContextEn : NoContextVi;
         }
 
@@ -766,14 +1138,14 @@ public sealed partial class AiGameDiscoveryService(
             redacted = redacted[..(char.IsHighSurrogate(redacted[199]) ? 199 : 200)];
 
         var source = new ChatSource(redacted, $"/store/games/{game.Id:D}", KnowledgeCatalog.Game);
-        return IsValidGameSource(source) ? source : null;
+        return IsValidSource(source) ? source : null;
     }
 
-    private static bool IsValidGameSource(ChatSource source) =>
-        source.SourceType == KnowledgeCatalog.Game &&
+    private static bool IsValidSource(ChatSource source) =>
         !string.IsNullOrWhiteSpace(source.Title) &&
         source.Title.Length <= 200 &&
-        ValidGameUrl().IsMatch(source.Url);
+        ((source.SourceType == KnowledgeCatalog.Game && ValidGameUrl().IsMatch(source.Url)) ||
+         (source.SourceType == KnowledgeCatalog.Guide && source.Url == "/store/games"));
 
     public static string FormatMoney(decimal amount, string currency, bool isEnglish = false)
     {
@@ -790,4 +1162,10 @@ public sealed partial class AiGameDiscoveryService(
 
     [GeneratedRegex(@"^/store/games/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOptions.CultureInvariant)]
     private static partial Regex ValidGameUrl();
+
+    [GeneratedRegex(@"[/\\](?=[^\s\p{N}])")]
+    private static partial Regex SpecSlashBeforeLetter();
+
+    [GeneratedRegex(@"\s+")]
+    private static partial Regex SpecMultiWhitespace();
 }

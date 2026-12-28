@@ -63,6 +63,33 @@ public sealed class AiEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task ConfigurableHigherRateLimitSupportsConsecutiveLocalDemoQuestions()
+    {
+        using var demoFactory = new HighRateLimitDemoFactory();
+        using var guest = demoFactory.CreateClient();
+
+        // 15 consecutive questions must NOT hit 429 when ChatRateLimitPerMinute is set to 60 (as in Development/Local Demo)
+        for (var index = 0; index < 15; index++)
+        {
+            using var response = await guest.PostAsJsonAsync(Chat, new { message = $"Gợi ý game số {index}" });
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+        }
+    }
+
+    private sealed class HighRateLimitDemoFactory : CustomWebApplicationFactory
+    {
+        protected override Dictionary<string, string?> GetTestSettings()
+        {
+            var settings = base.GetTestSettings();
+            settings["Ai:Provider"] = "Gemini";
+            settings["Gemini:ApiKey"] = "";
+            settings["Ai:ChatRateLimitPerMinute"] = "60";
+            settings["Ai:ChatPerHour"] = "120";
+            return settings;
+        }
+    }
+
+    [Fact]
     public async Task RejectsBlankOrOversizeRequestsAndRestrictsReindexToAdmin()
     {
         using var guest = factory.CreateClient();

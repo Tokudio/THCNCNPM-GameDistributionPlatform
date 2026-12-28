@@ -104,8 +104,9 @@ public sealed class RagPipelineTests : IDisposable
         var hit = Assert.Single(selected);
         Assert.Equal(EmbeddingTask.Query, provider.Tasks.Last());
         Assert.Equal(game.Id, hit.GameId);
-        Assert.Contains("19000.00", hit.Content);
+        Assert.Contains("19.000 ₫", hit.Content);
         Assert.Contains("20%", hit.Content);
+        Assert.Contains("15.200 ₫", hit.Content);
         Assert.EndsWith(game.Id.ToString("D"), hit.Source.Url);
         Assert.True(await retrieval.AreCurrentAsync(selected, default));
         game.Status = GameStatus.Archived;

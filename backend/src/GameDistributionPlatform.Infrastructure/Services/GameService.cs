@@ -1,4 +1,5 @@
 using System.Data;
+using GameDistributionPlatform.Application.Ai;
 using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
@@ -9,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameDistributionPlatform.Infrastructure.Services;
 
-public sealed class GameService(AppDbContext db) : IGameService
+public sealed class GameService(AppDbContext db, IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null) : IGameService
 {
     private const string DuplicateSlug = "This game slug is already in use.";
 
@@ -131,6 +132,7 @@ public sealed class GameService(AppDbContext db) : IGameService
         SyncCategories(game, categories);
         SyncMedia(game, request.Media);
         await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
+        aiCacheInvalidator?.Invalidate();
         return ToResponse(game, true);
     }
 
@@ -152,6 +154,7 @@ public sealed class GameService(AppDbContext db) : IGameService
             game.UpdatedAt = DateTime.UtcNow;
             await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
+            aiCacheInvalidator?.Invalidate();
             return ToResponse(game, true);
         }
         catch (Exception error) when (CatalogStore.IsSqlError(error, 1205))
@@ -171,6 +174,7 @@ public sealed class GameService(AppDbContext db) : IGameService
             game.Status = request.Status.Value;
             game.UpdatedAt = DateTime.UtcNow;
             await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
+            aiCacheInvalidator?.Invalidate();
         }
 
         return ToResponse(game, true);

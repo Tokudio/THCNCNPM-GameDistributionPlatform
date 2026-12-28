@@ -21,7 +21,9 @@
         "Wallet__MinimumTopup": "10000",
         "Wallet__MaximumTopup": "5000000",
         "Wallet__MaximumCredit24Hours": "10000000",
-        "Wallet__MaximumBalance": "20000000"
+        "Wallet__MaximumBalance": "20000000",
+        "Ai__ChatRateLimitPerMinute": "60",
+        "Ai__ChatPerHour": "120"
       }
     },
     "https": {
@@ -44,7 +46,9 @@
         "Wallet__MinimumTopup": "10000",
         "Wallet__MaximumTopup": "5000000",
         "Wallet__MaximumCredit24Hours": "10000000",
-        "Wallet__MaximumBalance": "20000000"
+        "Wallet__MaximumBalance": "20000000",
+        "Ai__ChatRateLimitPerMinute": "60",
+        "Ai__ChatPerHour": "120"
       }
     },
     "GameDistributionPlatform (Main)": {
@@ -71,7 +75,9 @@
         "Wallet__MinimumTopup": "10000",
         "Wallet__MaximumTopup": "5000000",
         "Wallet__MaximumCredit24Hours": "10000000",
-        "Wallet__MaximumBalance": "20000000"
+        "Wallet__MaximumBalance": "20000000",
+        "Ai__ChatRateLimitPerMinute": "60",
+        "Ai__ChatPerHour": "120"
       }
     },
     "Wallet Demo (Main)": {
@@ -96,7 +102,9 @@
         "Wallet__MinimumTopup": "10000",
         "Wallet__MaximumTopup": "5000000",
         "Wallet__MaximumCredit24Hours": "10000000",
-        "Wallet__MaximumBalance": "20000000"
+        "Wallet__MaximumBalance": "20000000",
+        "Ai__ChatRateLimitPerMinute": "60",
+        "Ai__ChatPerHour": "120"
       }
     }
   }

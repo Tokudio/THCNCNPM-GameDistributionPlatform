@@ -358,7 +358,7 @@ describe('GameVault AI Assistant', () => {
       req.flush({ answer: 'Free games', sources: [] });
     });
 
-    it('accepts all 11 verified guide routes and rejects admin, nonexistent, query strings, trailing slashes, and external URLs', async () => {
+    it('accepts all 12 verified guide routes and rejects admin, nonexistent, query strings, trailing slashes, and external URLs', async () => {
       const { fixture, root, enter, input, http } = mount();
       await fixture.whenStable();
 
@@ -367,6 +367,7 @@ describe('GameVault AI Assistant', () => {
       req.flush({
         answer: 'Các trang hợp lệ trên GameVault.',
         sources: [
+          { title: 'Store Home', url: '/store', sourceType: 'Guide' },
           { title: 'Store', url: '/store/games', sourceType: 'Guide' },
           { title: 'Register', url: '/register', sourceType: 'Guide' },
           { title: 'Login', url: '/login', sourceType: 'Guide' },
@@ -381,10 +382,12 @@ describe('GameVault AI Assistant', () => {
           { title: 'Game Valid', url: `/store/games/${gameIdA}`, sourceType: 'Game' },
           // Must all be rejected:
           { title: 'Nonexistent Page', url: '/nonexistent', sourceType: 'Guide' },
+          { title: 'Admin Root', url: '/admin', sourceType: 'Guide' },
           { title: 'Admin Orders', url: '/admin/orders', sourceType: 'Guide' },
           { title: 'Admin Games', url: '/admin/games', sourceType: 'Guide' },
           { title: 'Admin Users', url: '/admin/users', sourceType: 'Guide' },
-          { title: 'Trailing Slash', url: '/profile/', sourceType: 'Guide' },
+          { title: 'Trailing Slash', url: '/store/', sourceType: 'Guide' },
+          { title: 'Trailing Slash Profile', url: '/profile/', sourceType: 'Guide' },
           { title: 'Query String', url: '/profile?tab=security', sourceType: 'Guide' },
           { title: 'Game Query', url: `/store/games/${gameIdA}?ref=evil`, sourceType: 'Game' },
           { title: 'Game Slash', url: `/store/games/${gameIdA}/`, sourceType: 'Game' },
@@ -400,6 +403,7 @@ describe('GameVault AI Assistant', () => {
         a => a.getAttribute('href'),
       );
       expect(renderedHrefs).toEqual([
+        '/store',
         '/store/games',
         '/register',
         '/login',

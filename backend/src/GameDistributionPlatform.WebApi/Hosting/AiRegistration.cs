@@ -25,7 +25,10 @@ internal static class AiRegistration
         else if (settings.Provider == "OpenAI")
             settings.ApiKey ??= configuration["OPENAI_API_KEY"] ?? configuration["OpenAI:ApiKey"];
         settings.Validate();
+        services.AddMemoryCache();
         services.AddSingleton(settings);
+        services.AddSingleton<IAiKnowledgeCacheInvalidator, AiKnowledgeCacheInvalidator>();
+        services.AddSingleton<InMemoryEmbeddingIndex>();
         services.AddSingleton<AiRequestQuota>();
         services.AddSingleton<IAiChatQuota>(provider => provider.GetRequiredService<AiRequestQuota>());
         services.AddSingleton<KnowledgeIndexGate>();
@@ -33,11 +36,23 @@ internal static class AiRegistration
         {
             services.AddSingleton<GeminiRequestGate>();
             RegisterProvider<GeminiProvider>(services, "https://generativelanguage.googleapis.com/v1beta/");
+            services.AddHttpClient<GeminiEmbeddingProvider>(http =>
+            {
+                http.BaseAddress = new Uri("https://generativelanguage.googleapis.com/v1beta/");
+                http.MaxResponseContentBufferSize = 1_500_000;
+                http.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false })
+            .RemoveAllLoggers();
+            services.AddScoped<ITextEmbeddingProvider>(provider => provider.GetRequiredService<GeminiEmbeddingProvider>());
         }
         else
+        {
             RegisterProvider<OpenAiProvider>(services, "https://api.openai.com/v1/");
+            services.AddSingleton<ITextEmbeddingProvider, NullTextEmbeddingProvider>();
+        }
         services.AddScoped<IKnowledgeIngestionService, KnowledgeIngestionService>();
-        services.AddScoped<IKnowledgeRetrievalService, KnowledgeRetrievalService>();
+        services.AddScoped<IKnowledgeRetrievalService, HybridKnowledgeRetrievalService>();
         services.AddScoped<AiContextResolver>();
         services.AddScoped<IAiGameDiscoveryService, AiGameDiscoveryService>();
         services.AddScoped<IRagChatService, RagChatService>();
@@ -49,7 +64,9 @@ internal static class AiRegistration
                 var address = context.Connection.RemoteIpAddress;
                 if (address?.IsIPv4MappedToIPv6 == true) address = address.MapToIPv4();
                 var bucket = (int)(unchecked((uint)HashCode.Combine(address)) % 4096);
-                return RateLimitPartition.GetFixedWindowLimiter(bucket, _ => Window(4, TimeSpan.FromMinutes(1)));
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    bucket,
+                    _ => Window(settings.ChatRateLimitPerMinute, TimeSpan.FromSeconds(settings.ChatRateLimitWindowSeconds)));
             });
         });
     }
@@ -76,7 +93,7 @@ internal static class AiRegistration
         PermitLimit = permits,
         Window = duration,
         QueueLimit = 0,
-        AutoReplenishment = false
+        AutoReplenishment = true
     };
 }
 

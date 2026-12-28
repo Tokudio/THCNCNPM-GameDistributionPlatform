@@ -1,5 +1,5 @@
-:host { display: block; }
-.store-header { background: var(--header-bg); border-bottom: 1px solid var(--border); }
+:host { display: block; position: relative; z-index: 100; }
+.store-header { position: relative; z-index: 100; background: var(--header-bg); border-bottom: 1px solid var(--border); }
 
 .header-content {
   display: grid;
@@ -107,7 +107,7 @@
   position: absolute;
   inset-block-start: 100%;
   inset-inline-end: 0;
-  z-index: 2;
+  z-index: 120;
   min-width: 14rem;
   margin: .625rem 0 0;
   padding: .35rem;

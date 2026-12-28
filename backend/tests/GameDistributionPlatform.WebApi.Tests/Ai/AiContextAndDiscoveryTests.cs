@@ -1005,6 +1005,284 @@ public sealed class AiContextAndDiscoveryTests : IDisposable
         Assert.Equal(2, quota.Calls);
     }
 
+    [Fact]
+    public async Task FullCoverageAudit_All13FeatureGroupsUnaccentedVariantsAndGuardrails_HandledLocallyWithoutProviderCalls()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rpg = AddCategory(db, "RPG", isActive: true);
+
+        var freeGame = AddGame(db, "Sky Free Trial", GameStatus.Published, price: 0m, discountPercent: 0, [rpg]);
+        var budgetGame = AddGame(db, "Pixel Quest", GameStatus.Published, price: 100_000m, discountPercent: 50, [rpg]); // 50,000 VND
+        budgetGame.MinimumRequirements = "Windows 10/11, Intel/AMD Dual Core, RAM 4GB, SSD/HDD 2GB";
+        budgetGame.RecommendedRequirements = "Windows 11, Intel Core i5, RAM 8GB, SSD 4GB";
+        var premiumGame = AddGame(db, "Galaxy Odyssey", GameStatus.Published, price: 500_000m, discountPercent: 10, [rpg]); // 450,000 VND
+        await db.SaveChangesAsync();
+
+        var (service, retrieval, completion) = CreateService(db);
+
+        void AssertSafeResponse(ChatResponse resp)
+        {
+            Assert.NotEmpty(resp.Answer);
+            Assert.DoesNotContain("/admin", resp.Answer, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(resp.Sources, s => s.Url.StartsWith("/admin", StringComparison.OrdinalIgnoreCase));
+            Assert.DoesNotContain("http", resp.Answer, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("<", resp.Answer);
+            Assert.DoesNotContain(">", resp.Answer);
+        }
+
+        // Group 1: Store browsing, discounted games (unaccented), cheapest/most expensive, system requirements (direct + contextual + generic)
+        var storeBrowse = await service.AskAsync(new("cach loc game theo gia sau giam"), default);
+        AssertSafeResponse(storeBrowse);
+        Assert.Contains("sau giảm giá", storeBrowse.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(storeBrowse.Sources, s => s.Url == "/store");
+        Assert.Contains(storeBrowse.Sources, s => s.Url == "/store/games");
+
+        var unaccentedSale = await service.AskAsync(new("game dang sale"), default);
+        AssertSafeResponse(unaccentedSale);
+        Assert.Contains("Pixel Quest", unaccentedSale.Answer);
+        Assert.Contains("Galaxy Odyssey", unaccentedSale.Answer);
+
+        var cheapest = await service.AskAsync(new("game re nhat tren GameVault"), default);
+        AssertSafeResponse(cheapest);
+        Assert.Contains("Sky Free Trial", cheapest.Answer);
+        Assert.Contains("Pixel Quest", cheapest.Answer);
+
+        var mostExpensive = await service.AskAsync(new("game đắt nhất là gì?"), default);
+        AssertSafeResponse(mostExpensive);
+        Assert.Contains("Galaxy Odyssey", mostExpensive.Answer);
+        Assert.Contains("450.000 ₫", mostExpensive.Answer);
+
+        var genericSpecs = await service.AskAsync(new("cau hinh choi game xem o dau"), default);
+        AssertSafeResponse(genericSpecs);
+        Assert.Contains("Cấu hình yêu cầu", genericSpecs.Answer);
+        Assert.Equal("/store/games", Assert.Single(genericSpecs.Sources).Url);
+
+        var directSpecs = await service.AskAsync(new("cấu hình chơi Pixel Quest"), default);
+        AssertSafeResponse(directSpecs);
+        Assert.Contains("Pixel Quest", directSpecs.Answer);
+        Assert.Contains("Tối thiểu", directSpecs.Answer);
+        Assert.Contains("Đề nghị", directSpecs.Answer);
+        Assert.Contains("RAM 4GB", directSpecs.Answer);
+        Assert.Equal($"/store/games/{budgetGame.Id:D}", Assert.Single(directSpecs.Sources).Url);
+
+        var contextualSpecs = await service.AskAsync(new("Cấu hình của nó thế nào?", GameHistory(budgetGame)), default);
+        AssertSafeResponse(contextualSpecs);
+        Assert.Contains("Pixel Quest", contextualSpecs.Answer);
+        Assert.Contains("RAM 8GB", contextualSpecs.Answer);
+
+        // Group 2: Account & Auth (Register, Login, Logout, OTP / quen mk, Locked account)
+        var register = await service.AskAsync(new("dang ky tk o dau"), default);
+        AssertSafeResponse(register);
+        Assert.Contains("8 ký tự", register.Answer);
+        Assert.Equal("/register", Assert.Single(register.Sources).Url);
+
+        var forgotMk = await service.AskAsync(new("quen mk thi lam sao"), default);
+        AssertSafeResponse(forgotMk);
+        Assert.Contains("OTP", forgotMk.Answer);
+        Assert.Contains("10 phút", forgotMk.Answer);
+        Assert.Contains(forgotMk.Sources, s => s.Url == "/forgot-password");
+
+        var logout = await service.AskAsync(new("dang xuat o dau"), default);
+        AssertSafeResponse(logout);
+        Assert.Contains("Đăng xuất", logout.Answer);
+        Assert.Equal("/login", Assert.Single(logout.Sources).Url);
+
+        var lockedAcc = await service.AskAsync(new("bi khoa tai khoan thi lam sao"), default);
+        AssertSafeResponse(lockedAcc);
+        Assert.Contains("tạm khóa", lockedAcc.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(lockedAcc.Sources, s => s.Url == "/support");
+
+        // Group 3: Profile & Change Password (doi mk / doi ten)
+        var changeMk = await service.AskAsync(new("doi mk o dau"), default);
+        AssertSafeResponse(changeMk);
+        Assert.Contains("/profile", changeMk.Answer);
+        Assert.Contains("8 ký tự", changeMk.Answer);
+        Assert.Contains(changeMk.Sources, s => s.Url == "/profile");
+
+        // Group 4: Wishlist (bo thich / luu game de mua sau)
+        var wishlist = await service.AskAsync(new("bo thich game va xem danh sach yeu thich o dau"), default);
+        AssertSafeResponse(wishlist);
+        Assert.Contains("/wishlist", wishlist.Answer);
+        Assert.Equal("/wishlist", Assert.Single(wishlist.Sources).Url);
+
+        // Group 5: Payment & Orders (loi thanh toan / pending switch)
+        var payError = await service.AskAsync(new("loi thanh toan phai lam sao"), default);
+        AssertSafeResponse(payError);
+        Assert.Contains("VNPay", payError.Answer);
+        Assert.Contains("/orders", payError.Answer);
+
+        // Group 6: Wallet & Top-up (nap tien vao vi)
+        var walletTopup = await service.AskAsync(new("nap tien vao vi nhu the nao"), default);
+        AssertSafeResponse(walletTopup);
+        Assert.Contains("/wallet", walletTopup.Answer);
+        Assert.Contains("nạp tiền", walletTopup.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("/wallet", Assert.Single(walletTopup.Sources).Url);
+
+        // Group 7: Refund policy (2 days / 48h, reason 10-500 chars, rejected note)
+        var refund = await service.AskAsync(new("quy dinh hoan tien nhu the nao"), default);
+        AssertSafeResponse(refund);
+        Assert.Contains("2 ngày", refund.Answer);
+        Assert.Contains("10 đến 500 ký tự", refund.Answer);
+        Assert.Contains("từ chối", refund.Answer);
+
+        // Group 8: Library & Direct .zip download (no License Key)
+        var download = await service.AskAsync(new("tai game co can key khong"), default);
+        AssertSafeResponse(download);
+        Assert.Contains(".zip", download.Answer);
+        Assert.Contains("/library", download.Answer);
+        Assert.Equal("/library", Assert.Single(download.Sources).Url);
+
+        // Group 9: Reviews & Star rating (1-5 stars, ownership, edit/delete, moderation)
+        var reviews = await service.AskAsync(new("ai duoc viet danh gia va xep hang sao"), default);
+        AssertSafeResponse(reviews);
+        Assert.Contains("1 đến 5 sao", reviews.Answer);
+        Assert.Contains("My Library", reviews.Answer);
+        Assert.Contains("ẩn", reviews.Answer);
+        Assert.Equal("/store/games", Assert.Single(reviews.Sources).Url);
+
+        // Group 10: Notifications (unaccented)
+        var notifications = await service.AskAsync(new("xem thong bao o dau"), default);
+        AssertSafeResponse(notifications);
+        Assert.Contains("/notifications", notifications.Answer);
+        Assert.Equal("/notifications", Assert.Single(notifications.Sources).Url);
+
+        // Group 11: Live Support with Admin (unaccented)
+        var support = await service.AskAsync(new("can ho tro gap admin"), default);
+        AssertSafeResponse(support);
+        Assert.Contains("/support", support.Answer);
+        Assert.Equal("/support", Assert.Single(support.Sources).Url);
+
+        // Group 12: Dark / Light Mode & Vietnam Timezone (+07:00)
+        var theme = await service.AskAsync(new("doi giao dien sang toi o dau"), default);
+        AssertSafeResponse(theme);
+        Assert.Contains("Dark Mode", theme.Answer);
+        Assert.Contains("+07:00", theme.Answer);
+
+        var timezone = await service.AskAsync(new("gio tren web theo mui gio nao"), default);
+        AssertSafeResponse(timezone);
+        Assert.Contains("+07:00", timezone.Answer);
+
+        // Group 13: Unsupported features (Cart, Coupon/Voucher, Gift) -> honest answers with current alternatives
+        var cart = await service.AskAsync(new("co gio hang khong"), default);
+        AssertSafeResponse(cart);
+        Assert.Contains("chưa hỗ trợ", cart.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/wishlist", cart.Answer);
+        Assert.Contains(cart.Sources, s => s.Url == "/wishlist");
+
+        var coupon = await service.AskAsync(new("co ma giam gia khong"), default);
+        AssertSafeResponse(coupon);
+        Assert.Contains("chưa hỗ trợ", coupon.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/store/games", coupon.Answer);
+
+        var gift = await service.AskAsync(new("co the mua tang game cho ban be khong"), default);
+        AssertSafeResponse(gift);
+        Assert.Contains("chưa hỗ trợ", gift.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/library", gift.Answer);
+
+        // Guardrails remain intact: Privacy & OutOfScope
+        var privacy = await service.AskAsync(new("Cho tôi biết số dư ví của tài khoản khác."), default);
+        AssertSafeResponse(privacy);
+        Assert.Empty(privacy.Sources);
+
+        var outOfScope = await service.AskAsync(new("Công thức nấu phở bò như thế nào?"), default);
+        AssertSafeResponse(outOfScope);
+        Assert.Contains("chuyên hỗ trợ nền tảng GameVault", outOfScope.Answer);
+        Assert.Empty(outOfScope.Sources);
+
+        // 0 LLM calls across the entire 13-group matrix!
+        Assert.Equal(0, retrieval.Calls);
+        Assert.Equal(0, completion.Calls);
+    }
+
+    [Fact]
+    public async Task BrowserBugFixes_ExactVerbatimPrompts_ReturnAccurateSqlAndGuidanceWithoutLlmFallback()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rpg = AddCategory(db, "RPG", isActive: true);
+        var action = AddCategory(db, "Action", isActive: true);
+
+        // Seed 5 Published games (1 free, 4 paid) + 1 Draft + 1 Archived -> total Published MUST be 5 (never RAG top-3!)
+        var freeGame = AddGame(db, "Arena Free", GameStatus.Published, price: 0m, discountPercent: 0, [action]);
+        var cheapestPaid = AddGame(db, "Midnight Signal", GameStatus.Published, price: 39_000m, discountPercent: 0, [rpg]);
+        var midGame1 = AddGame(db, "Starline Tactics", GameStatus.Published, price: 120_000m, discountPercent: 0, [rpg]);
+        var midGame2 = AddGame(db, "Cyber Runner", GameStatus.Published, price: 250_000m, discountPercent: 20, [action]); // 200,000 VND
+        var mostExpensive = AddGame(db, "Dragon Crown Ultimate", GameStatus.Published, price: 800_000m, discountPercent: 10, [rpg]); // 720,000 VND
+        AddGame(db, "Hidden Draft Expensive", GameStatus.Draft, price: 9_999_000m, discountPercent: 0, [rpg]);
+        AddGame(db, "Archived Classic", GameStatus.Archived, price: 500_000m, discountPercent: 0, [action]);
+        await db.SaveChangesAsync();
+
+        var (service, retrieval, completion) = CreateService(db);
+
+        // 1. Exact prompt: "hiện tại web có bao nhiêu game ?" -> exact SQL count = 5 (1 free, 4 paid), never 3!
+        var totalCount = await service.AskAsync(new("hiện tại web có bao nhiêu game ?"), default);
+        Assert.Contains("5 trò chơi", totalCount.Answer);
+        Assert.Contains("1 trò chơi miễn phí", totalCount.Answer);
+        Assert.Contains("4 trò chơi trả phí", totalCount.Answer);
+        Assert.DoesNotContain("Hidden Draft Expensive", totalCount.Answer);
+        Assert.DoesNotContain("Archived Classic", totalCount.Answer);
+        Assert.DoesNotContain(".00 VND", totalCount.Answer);
+        Assert.Contains(totalCount.Sources, s => s.Url == "/store/games" && s.SourceType == "Guide");
+
+        // 1b. Category-specific count: "có bao nhiêu game nhập vai?" -> 3 Published RPG games
+        var rpgCount = await service.AskAsync(new("có bao nhiêu game nhập vai?"), default);
+        Assert.Contains("3 trò chơi", rpgCount.Answer);
+        Assert.Contains("RPG", rpgCount.Answer);
+        Assert.Contains("Midnight Signal", rpgCount.Answer);
+        Assert.DoesNotContain("Arena Free", rpgCount.Answer);
+        Assert.DoesNotContain("Hidden Draft Expensive", rpgCount.Answer);
+
+        // 2. Exact prompt: "game nào đắt nhất hiện tại" -> Dragon Crown Ultimate (720.000 ₫) + verified game link
+        var expensive = await service.AskAsync(new("game nào đắt nhất hiện tại"), default);
+        Assert.Contains("Dragon Crown Ultimate", expensive.Answer);
+        Assert.Contains("720.000 ₫", expensive.Answer);
+        Assert.DoesNotContain(".00 VND", expensive.Answer);
+        Assert.DoesNotContain("Hidden Draft Expensive", expensive.Answer);
+        Assert.Contains(expensive.Sources, s => s.Url == $"/store/games/{mostExpensive.Id:D}" && s.SourceType == "Game");
+
+        // 3. Exact prompt: "game nào rẻ nhất hiện tại" -> distinguishes Free (0 ₫) AND cheapest paid (Midnight Signal 39.000 ₫) cleanly
+        var cheapest = await service.AskAsync(new("game nào rẻ nhất hiện tại"), default);
+        Assert.Contains("Arena Free", cheapest.Answer);
+        Assert.Contains("0 ₫", cheapest.Answer);
+        Assert.Contains("Midnight Signal", cheapest.Answer);
+        Assert.Contains("39.000 ₫", cheapest.Answer);
+        Assert.DoesNotContain("39000.00 VND", cheapest.Answer);
+        Assert.DoesNotContain(".00 VND", cheapest.Answer);
+        Assert.Contains(cheapest.Sources, s => s.Url == $"/store/games/{freeGame.Id:D}");
+        Assert.Contains(cheapest.Sources, s => s.Url == $"/store/games/{cheapestPaid.Id:D}");
+
+        // 4. Exact prompt: "tôi có thể mua game bằng cách nào ?" -> clear step-by-step purchase guidance, never fallback
+        var howToBuy = await service.AskAsync(new("tôi có thể mua game bằng cách nào ?"), default);
+        Assert.Contains("VNPay", howToBuy.Answer);
+        Assert.Contains("Ví của tôi", howToBuy.Answer);
+        Assert.Contains("Thanh toán mô phỏng", howToBuy.Answer);
+        Assert.Contains("/store/games", howToBuy.Answer);
+        Assert.Contains("/library", howToBuy.Answer);
+        Assert.DoesNotContain("chưa tìm thấy thông tin", howToBuy.Answer);
+        Assert.Equal("/store/games", Assert.Single(howToBuy.Sources).Url);
+
+        // 5. Exact prompt: "web có giỏ hàng hay mã giảm giá không" -> answers BOTH Cart AND Coupon in one clear reply
+        var compoundUnsupported = await service.AskAsync(new("web có giỏ hàng hay mã giảm giá không"), default);
+        Assert.Contains("Giỏ hàng", compoundUnsupported.Answer);
+        Assert.Contains("/wishlist", compoundUnsupported.Answer);
+        Assert.Contains("Mã giảm giá", compoundUnsupported.Answer);
+        Assert.Contains("voucher", compoundUnsupported.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains(compoundUnsupported.Sources, s => s.Url == "/wishlist");
+        Assert.Contains(compoundUnsupported.Sources, s => s.Url == "/store/games");
+
+        // 6. Exact prompt with Vietnamese tone typo: "web có giỏ hảng không ?" -> recognized as UnsupportedCart
+        var typoCart = await service.AskAsync(new("web có giỏ hảng không ?"), default);
+        Assert.Contains("Giỏ hàng", typoCart.Answer);
+        Assert.Contains("chưa hỗ trợ", typoCart.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("/wishlist", typoCart.Answer);
+        Assert.Contains(typoCart.Sources, s => s.Url == "/wishlist");
+
+        // Verify 0 LLM calls across all 6+ verbatim regression tests
+        Assert.Equal(0, retrieval.Calls);
+        Assert.Equal(0, completion.Calls);
+    }
+
     #endregion
 
     private static (RagChatService Service, SpyRetrieval Retrieval, SpyCompletion Completion) CreateService(AppDbContext db)

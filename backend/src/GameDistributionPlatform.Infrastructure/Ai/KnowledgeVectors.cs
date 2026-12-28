@@ -43,4 +43,20 @@ internal static class KnowledgeVectors
         }
         return queryNorm > 0 && storedNorm > 0 ? product / Math.Sqrt(queryNorm * storedNorm) : -1;
     }
+
+    public static double Cosine(float[] left, float[] right)
+    {
+        if (left.Length == 0 || left.Length != right.Length) return 0d;
+        double product = 0, leftNorm = 0, rightNorm = 0;
+        for (var index = 0; index < left.Length; index++)
+        {
+            var l = (double)left[index];
+            var r = (double)right[index];
+            if (!double.IsFinite(l) || !double.IsFinite(r)) return 0d;
+            product += l * r;
+            leftNorm += l * l;
+            rightNorm += r * r;
+        }
+        return leftNorm > 0 && rightNorm > 0 ? product / Math.Sqrt(leftNorm * rightNorm) : 0d;
+    }
 }

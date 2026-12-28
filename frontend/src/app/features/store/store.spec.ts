@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom, of } from 'rxjs';
+import { App } from '../../app';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
@@ -634,6 +635,58 @@ describe('Public Store', () => {
     expect(signOut).toHaveBeenCalledTimes(1);
     expect(account.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(header.querySelector('.wordmark'));
+  });
+
+  it('stops click propagation on sign out above the homepage hero banner without navigating to game details', async () => {
+    await signIn(['User']);
+    const fixture = TestBed.createComponent(App);
+    const host: HTMLElement = fixture.nativeElement;
+    fixture.detectChanges();
+
+    await router.navigateByUrl('/store');
+    fixture.detectChanges();
+    http.expectOne(categories).flush([category]);
+    list().flush(page([game]));
+    detail().flush(game);
+    fixture.detectChanges();
+    (await vi.waitFor(() => http.expectOne(req => req.url === '/api/v1/library/my' && req.params.get('pageSize') === '50')))
+      .flush({ items: [], pageNumber: 1, pageSize: 50, totalCount: 0, totalPages: 0 });
+    (await vi.waitFor(() => http.expectOne(req => req.url === `${wishlist}/status`)))
+      .flush({ savedGameIds: [] });
+    fixture.detectChanges();
+
+    // Homepage Hero Banner link is rendered on the page
+    const heroLink = host.querySelector<HTMLAnchorElement>('.hero-link')!;
+    expect(heroLink).not.toBeNull();
+    expect(heroLink.getAttribute('href')).toBe(`/store/games/${game.id}`);
+
+    // Open Tài khoản dropdown in StoreHeader
+    const accountToggle = host.querySelector<HTMLButtonElement>('.account-toggle')!;
+    const accountPanel = host.querySelector<HTMLElement>('#store-account-actions')!;
+    const logoutButton = host.querySelector<HTMLButtonElement>('.account-sign-out button')!;
+    expect(logoutButton.type).toBe('button');
+
+    accountToggle.click();
+    fixture.detectChanges();
+    expect(accountToggle.getAttribute('aria-expanded')).toBe('true');
+    expect(accountPanel.hidden).toBe(false);
+
+    // Verify click on Đăng xuất does not bubble out of the button and triggers only logout (no hero navigation)
+    const bubbledClick = vi.fn();
+    host.addEventListener('click', bubbledClick);
+    try {
+      logoutButton.click();
+      fixture.detectChanges();
+    } finally {
+      host.removeEventListener('click', bubbledClick);
+    }
+
+    expect(bubbledClick).not.toHaveBeenCalled();
+    expect(TestBed.inject(AuthService).isAuthenticated()).toBe(false);
+    expect(TestBed.inject(AuthService).currentUser()).toBeNull();
+    expect(host.querySelector('#store-account-actions')).toBeNull();
+    expect(router.url).toBe('/store');
+    http.expectNone(`${games}/${game.id}`);
   });
 
   it('rounds discounted minor units precisely at the schema scale and marks free games', () => {

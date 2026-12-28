@@ -11,6 +11,13 @@ public sealed class AiOptions
     public int TopK { get; set; } = 4;
     public double MinimumSimilarity { get; set; } = 0.35;
     public int ChatPerHour { get; set; } = 30;
+    public int ChatRateLimitPerMinute { get; set; } = 4;
+    public int ChatRateLimitWindowSeconds { get; set; } = 60;
+    public bool EnableVectorSearch { get; set; } = true;
+    public bool EnableResponseCache { get; set; } = true;
+    public int RrfK { get; set; } = 60;
+    public int EmbeddingTimeoutSeconds { get; set; } = 4;
+    public int ResponseCacheMinutes { get; set; } = 5;
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
     public string EmbeddingIdentity => $"{Provider}:{EmbeddingModel}";
 
@@ -21,7 +28,12 @@ public sealed class AiOptions
             !ValidModel(ChatModel) ||
             Dimensions is < 8 or > 1536 || TopK is < 1 or > 5 ||
             MinimumSimilarity is < 0.1 or > 0.95 || !double.IsFinite(MinimumSimilarity) ||
-            ChatPerHour is < 1 or > 120)
+            ChatPerHour is < 1 or > 120 ||
+            ChatRateLimitPerMinute is < 1 or > 1000 ||
+            ChatRateLimitWindowSeconds is < 1 or > 3600 ||
+            RrfK is < 1 or > 1000 ||
+            EmbeddingTimeoutSeconds is < 1 or > 30 ||
+            ResponseCacheMinutes is < 1 or > 60)
             throw new InvalidOperationException("Invalid AI settings.");
     }
 

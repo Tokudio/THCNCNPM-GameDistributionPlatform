@@ -1,11 +1,19 @@
 using System.Text.RegularExpressions;
 using GameDistributionPlatform.Application.Ai;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Logging;
 
 namespace GameDistributionPlatform.Infrastructure.Ai;
 
-public sealed partial class RagChatService(AiOptions options, IKnowledgeRetrievalService retrieval, IChatCompletionService chat,
-    IAiGameDiscoveryService discovery, ILogger<RagChatService>? logger = null, IAiChatQuota? quota = null)
+public sealed partial class RagChatService(
+    AiOptions options,
+    IKnowledgeRetrievalService retrieval,
+    IChatCompletionService chat,
+    IAiGameDiscoveryService discovery,
+    ILogger<RagChatService>? logger = null,
+    IAiChatQuota? quota = null,
+    IMemoryCache? cache = null,
+    IAiKnowledgeCacheInvalidator? cacheInvalidator = null)
     : IRagChatService
 {
     private static readonly ChatResponse NoContext = new(
@@ -58,6 +66,25 @@ public sealed partial class RagChatService(AiOptions options, IKnowledgeRetrieva
             }
         }
 
+        // Layer 2 — RAG Response Cache: only for standalone open-ended queries (no history, never Privacy*, never errors)
+        var canUseResponseCache = options.EnableResponseCache &&
+            cache is not null &&
+            cacheInvalidator is not null &&
+            recentHistory.Count == 0;
+
+        string? responseCacheKey = null;
+        if (canUseResponseCache)
+        {
+            var normalizedKey = AiIntentClassifier.Normalize(question);
+            responseCacheKey = $"ai:rag:resp:v{cacheInvalidator!.CurrentVersion}:{normalizedKey}";
+            if (cache!.TryGetValue(responseCacheKey, out ChatResponse? cachedResponse) && cachedResponse is not null)
+            {
+                logger?.LogInformation("AI RAG response cache hit (version {Version}); no provider call.",
+                    cacheInvalidator.CurrentVersion);
+                return cachedResponse;
+            }
+        }
+
         // Only consume hourly Gemini chat quota when falling through to the provider-backed RAG pipeline.
         quota?.RequireChatPermit();
 
@@ -65,7 +92,15 @@ public sealed partial class RagChatService(AiOptions options, IKnowledgeRetrieva
         deadline.CancelAfter(TimeSpan.FromSeconds(38));
         try
         {
-            return await AnswerAsync(question, deadline.Token);
+            var ragResponse = await AnswerAsync(question, deadline.Token);
+            if (canUseResponseCache && responseCacheKey is not null && ragResponse.Sources.Count > 0)
+            {
+                cache!.Set(responseCacheKey, ragResponse, new MemoryCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(options.ResponseCacheMinutes)
+                });
+            }
+            return ragResponse;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {

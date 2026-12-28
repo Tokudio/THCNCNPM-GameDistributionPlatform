@@ -67,6 +67,21 @@ public sealed class AiStandaloneDiscoveryTests : IDisposable
     [InlineData("Which one is cheaper?", StandaloneDiscoveryKind.CompareTwoGames, true)]
     [InlineData("Compare those two games.", StandaloneDiscoveryKind.CompareTwoGames, true)]
     [InlineData("Compare the two games.", StandaloneDiscoveryKind.CompareTwoGames, true)]
+    [InlineData("game dang sale", StandaloneDiscoveryKind.DiscountedGames, false)]
+    [InlineData("game re nhat", StandaloneDiscoveryKind.CheapestGames, false)]
+    [InlineData("game nào rẻ nhất hiện tại", StandaloneDiscoveryKind.CheapestGames, false)]
+    [InlineData("What is the cheapest game?", StandaloneDiscoveryKind.CheapestGames, true)]
+    [InlineData("Game nào đắt nhất?", StandaloneDiscoveryKind.MostExpensiveGames, false)]
+    [InlineData("game nào đắt nhất hiện tại", StandaloneDiscoveryKind.MostExpensiveGames, false)]
+    [InlineData("What is the most expensive game?", StandaloneDiscoveryKind.MostExpensiveGames, true)]
+    [InlineData("hiện tại web có bao nhiêu game ?", StandaloneDiscoveryKind.CatalogCount, false)]
+    [InlineData("có tất cả bao nhiêu trò chơi?", StandaloneDiscoveryKind.CatalogCount, false)]
+    [InlineData("tổng số game", StandaloneDiscoveryKind.CatalogCount, false)]
+    [InlineData("có bao nhiêu game nhập vai?", StandaloneDiscoveryKind.CatalogCount, false)]
+    [InlineData("How many games are on GameVault?", StandaloneDiscoveryKind.CatalogCount, true)]
+    [InlineData("danh sách tất cả game", StandaloneDiscoveryKind.PublishedCatalogList, false)]
+    [InlineData("Cấu hình chơi Tiny Tactics", StandaloneDiscoveryKind.DirectGameRequirements, false)]
+    [InlineData("System requirements for Tiny Tactics", StandaloneDiscoveryKind.DirectGameRequirements, true)]
     public async Task StandaloneIntents_RecognizeViAndEnVariantsAccurately(
         string message, StandaloneDiscoveryKind expectedKind, bool expectedEnglish)
     {

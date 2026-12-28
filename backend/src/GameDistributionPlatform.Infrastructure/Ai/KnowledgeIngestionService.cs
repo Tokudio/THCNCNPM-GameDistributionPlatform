@@ -11,7 +11,7 @@ public sealed class KnowledgeIndexGate
 }
 
 public sealed class KnowledgeIngestionService(AppDbContext db, IEmbeddingService embeddings, AiOptions options,
-    TimeProvider clock, KnowledgeIndexGate gate) : IKnowledgeIngestionService
+    TimeProvider clock, KnowledgeIndexGate gate, IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null) : IKnowledgeIngestionService
 {
     public async Task<KnowledgeIndexResult> ReindexAsync(CancellationToken cancellationToken)
     {
@@ -97,6 +97,7 @@ public sealed class KnowledgeIngestionService(AppDbContext db, IEmbeddingService
 
         db.AiKnowledgeChunks.RemoveRange(existing.Values);
         await db.SaveChangesAsync(ct);
+        aiCacheInvalidator?.Invalidate();
         return new(changes.Count, parts.Length - changes.Count, existing.Count);
     }
 }

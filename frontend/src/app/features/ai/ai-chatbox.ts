@@ -13,6 +13,7 @@ interface ChatTurn {
 }
 
 const guideRoutes = new Set([
+  '/store',
   '/store/games',
   '/register',
   '/login',

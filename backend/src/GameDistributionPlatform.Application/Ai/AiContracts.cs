@@ -22,18 +22,23 @@ public enum ContextualFollowUpKind
     Categories,
     Availability,
     HowToBuy,
-    SimilarGames
+    SimilarGames,
+    Requirements
 }
 
 public enum StandaloneDiscoveryKind
 {
     FreeGames,
     DiscountedGames,
+    CheapestGames,
+    MostExpensiveGames,
+    CatalogCount,
     PublishedCatalogList,
     DirectGamePrice,
     DirectGameIsFree,
     DirectGameAvailability,
     DirectGameInfo,
+    DirectGameRequirements,
     CompareTwoGames
 }
 
@@ -46,6 +51,25 @@ public enum EmbeddingTask
 public interface IEmbeddingService
 {
     Task<float[][]> EmbedAsync(IReadOnlyList<string> input, EmbeddingTask task, CancellationToken cancellationToken);
+}
+
+public interface ITextEmbeddingProvider
+{
+    Task<float[]?> GenerateEmbeddingAsync(
+        string text,
+        EmbeddingTask task = EmbeddingTask.Document,
+        CancellationToken cancellationToken = default);
+
+    Task<IReadOnlyList<float[]?>> GenerateEmbeddingsAsync(
+        IReadOnlyList<string> texts,
+        EmbeddingTask task = EmbeddingTask.Document,
+        CancellationToken cancellationToken = default);
+}
+
+public interface IAiKnowledgeCacheInvalidator
+{
+    long CurrentVersion { get; }
+    void Invalidate();
 }
 
 public interface IChatCompletionService

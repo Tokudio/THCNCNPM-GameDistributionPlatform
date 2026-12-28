@@ -1,5 +1,5 @@
 :host { display: block; min-width: 0; }
-.main-art { position: relative; aspect-ratio: 1.96; overflow: hidden; border: 1px solid var(--border); border-radius: 1.08rem; }
+.main-art { position: relative; isolation: isolate; aspect-ratio: 1.96; overflow: hidden; border: 1px solid var(--border); border-radius: 1.08rem; }
 .main-art app-game-artwork { height: 100%; }
 .main-art::after { content: ''; position: absolute; inset: 40% 0 0; pointer-events: none; background: linear-gradient(transparent, #0a0e1e9c); }
 .art-title { position: absolute; z-index: 1; inset: auto 4.6% 20%; color: var(--text); font-size: clamp(1.35rem, 3.4vw, 3rem); line-height: 1; text-transform: uppercase; overflow-wrap: anywhere; }
