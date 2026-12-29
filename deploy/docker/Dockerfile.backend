@@ -1,0 +1,54 @@
+# =============================================================================
+# GameVault Backend (.NET 10 ASP.NET Core Web API) — Multi-stage Production Build
+# Build context: repository root (../.. from deploy/docker/docker-compose.yml)
+# =============================================================================
+
+# Stage 1: Restore & publish Release binary
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Copy only .csproj files first to maximize Docker layer caching on dotnet restore
+COPY backend/src/GameDistributionPlatform.Domain/GameDistributionPlatform.Domain.csproj backend/src/GameDistributionPlatform.Domain/
+COPY backend/src/GameDistributionPlatform.Application/GameDistributionPlatform.Application.csproj backend/src/GameDistributionPlatform.Application/
+COPY backend/src/GameDistributionPlatform.Infrastructure/GameDistributionPlatform.Infrastructure.csproj backend/src/GameDistributionPlatform.Infrastructure/
+COPY backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj backend/src/GameDistributionPlatform.WebApi/
+
+RUN dotnet restore backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj
+
+# Copy backend source and publish Release output
+COPY backend/src/ backend/src/
+RUN dotnet publish backend/src/GameDistributionPlatform.WebApi/GameDistributionPlatform.WebApi.csproj \
+    --configuration Release \
+    --no-restore \
+    --output /app/publish \
+    /p:UseAppHost=false \
+    && rm -f /app/publish/appsettings.Development.json
+
+# Stage 2: Minimal ASP.NET Core 10 Linux runtime (non-root user)
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
+WORKDIR /app
+
+# Install curl for lightweight Docker HEALTHCHECK against loopback /health/live
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl \
+    && rm -rf /var/lib/apt/lists/*
+
+COPY --from=build /app/publish ./
+
+# Pre-create writable volume directories owned by the built-in non-root 'app' user ($APP_UID)
+RUN mkdir -p /app/App_Data/game-packages /app/App_Data/dataprotection-keys /app/wwwroot/uploads/games \
+    && chown -R ${APP_UID}:${APP_UID} /app/App_Data /app/wwwroot
+
+USER ${APP_UID}
+
+ENV ASPNETCORE_ENVIRONMENT=Production \
+    ASPNETCORE_URLS=http://+:8080 \
+    DOTNET_EnableDiagnostics=0
+
+EXPOSE 8080
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=3 \
+    CMD curl -fsS http://127.0.0.1:8080/health/live || exit 1
+
+ENTRYPOINT ["dotnet", "GameDistributionPlatform.WebApi.dll"]
+

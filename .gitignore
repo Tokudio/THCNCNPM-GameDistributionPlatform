@@ -12,6 +12,7 @@ backend/.vs/
 *.log
 backend/src/GameDistributionPlatform.WebApi/wwwroot/uploads/
 backend/src/GameDistributionPlatform.WebApi/App_Data/game-packages/
+backend/src/GameDistributionPlatform.WebApi/App_Data/dataprotection-keys/
 
 # Node.js / Angular
 node_modules/

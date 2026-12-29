@@ -1,0 +1,33 @@
+# Git & IDE metadata
+.git
+.gitignore
+.vs
+.vscode
+.idea
+**/.vs
+**/*.suo
+**/*.user
+
+# Build artifacts & local dependencies
+**/bin
+**/obj
+frontend/node_modules
+frontend/dist
+frontend/.angular
+artifacts
+debug.log
+*.log
+
+# Documentation & local env files (never bake secrets into Docker images)
+docs
+.env
+.env.*
+deploy/docker/.env
+deploy/local
+deploy/database
+
+# Local runtime uploads / game packages (mounted via Docker volumes in production)
+backend/src/GameDistributionPlatform.WebApi/wwwroot/uploads
+backend/src/GameDistributionPlatform.WebApi/App_Data/game-packages
+backend/src/GameDistributionPlatform.WebApi/App_Data/dataprotection-keys
+

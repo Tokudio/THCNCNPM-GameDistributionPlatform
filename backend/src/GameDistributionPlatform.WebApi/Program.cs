@@ -26,6 +26,7 @@ using GameDistributionPlatform.WebApi.Hubs;
 using GameDistributionPlatform.WebApi.Security;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HostFiltering;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -92,6 +93,17 @@ builder.Services.Configure<ApiBehaviorOptions>(options =>
 // Configure ProblemDetails and GlobalExceptionHandler
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+var dataProtectionKeysDirectory = builder.Configuration["DataProtection:KeysDirectory"];
+if (!string.IsNullOrWhiteSpace(dataProtectionKeysDirectory))
+{
+    var resolvedKeysDir = Path.IsPathRooted(dataProtectionKeysDirectory)
+        ? dataProtectionKeysDirectory
+        : Path.Combine(builder.Environment.ContentRootPath, dataProtectionKeysDirectory);
+    Directory.CreateDirectory(resolvedKeysDir);
+    builder.Services.AddDataProtection()
+        .SetApplicationName("GameDistributionPlatform")
+        .PersistKeysToFileSystem(new DirectoryInfo(resolvedKeysDir));
+}
 builder.Services.AddAuthRateLimiting(builder.Configuration);
 builder.Services.AddAiAssistant(builder.Configuration);
 builder.Services.AddSignalR();

@@ -124,6 +124,51 @@ public sealed class DeploymentHttpTests
     }
 
     [Fact]
+    public async Task DockerCaddyPrivateNetworkProxyForwardsHttpsAndRealClientIpPerUser()
+    {
+        var tempKeysDir = Path.Combine(Path.GetTempPath(), $"gdp-dpkeys-{Guid.NewGuid():N}");
+        try
+        {
+            using var factory = new DeploymentTestFactory(settings: new Dictionary<string, string?>
+            {
+                ["ReverseProxy:Enabled"] = "true",
+                ["ReverseProxy:ForwardLimit"] = "1",
+                ["ReverseProxy:KnownNetworks:0"] = "172.16.0.0/12",
+                ["ReverseProxy:KnownNetworks:1"] = "10.0.0.0/8",
+                ["ReverseProxy:KnownNetworks:2"] = "192.168.0.0/16",
+                ["DataProtection:KeysDirectory"] = tempKeysDir
+            });
+
+            // Caddy container on Docker bridge 172.18.0.3 proxies client A and client B over HTTP to webapi:8080
+            const string caddyIp = "172.18.0.3";
+            const string clientA = "198.51.100.41";
+            const string clientB = "198.51.100.42";
+
+            for (var i = 0; i < 5; i++)
+            {
+                var ctxA = await SendLoginAsync(factory, caddyIp, "http", clientA, "https");
+                Assert.Equal(StatusCodes.Status400BadRequest, ctxA.Response.StatusCode);
+                Assert.Equal("https", ctxA.Request.Scheme);
+                Assert.Equal(IPAddress.Parse(clientA), ctxA.Connection.RemoteIpAddress);
+            }
+
+            // Client A is rate-limited on attempt 6, while Client B behind the same Caddy IP still succeeds
+            var blockedA = await SendLoginAsync(factory, caddyIp, "http", clientA, "https");
+            Assert.Equal(StatusCodes.Status429TooManyRequests, blockedA.Response.StatusCode);
+
+            var allowedB = await SendLoginAsync(factory, caddyIp, "http", clientB, "https");
+            Assert.Equal(StatusCodes.Status400BadRequest, allowedB.Response.StatusCode);
+            Assert.Equal(IPAddress.Parse(clientB), allowedB.Connection.RemoteIpAddress);
+            Assert.True(Directory.Exists(tempKeysDir));
+        }
+        finally
+        {
+            if (Directory.Exists(tempKeysDir))
+                Directory.Delete(tempKeysDir, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task AllowedHostsUsesActualHostAndIgnoresForwardedHost()
     {
         using var factory = new DeploymentTestFactory(settings: new Dictionary<string, string?>

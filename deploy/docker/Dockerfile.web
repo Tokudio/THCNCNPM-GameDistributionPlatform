@@ -1,0 +1,24 @@
+# =============================================================================
+# GameVault Web (Angular 21 SPA + Caddy 2 HTTPS Reverse Proxy)
+# Build context: repository root (../.. from deploy/docker/docker-compose.yml)
+# Single HTTPS origin: Angular uses environment.production.ts (apiBaseUrl: "")
+# =============================================================================
+
+# Stage 1: Build Angular 21 production bundle
+FROM node:22-alpine AS build
+WORKDIR /src
+
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+
+COPY frontend/ ./
+RUN npm run build
+
+# Stage 2: Serve static SPA + reverse proxy API/SignalR/Uploads via Caddy 2
+FROM caddy:2-alpine AS runtime
+
+COPY --from=build /src/dist/frontend/browser /srv
+COPY deploy/docker/Caddyfile /etc/caddy/Caddyfile
+
+EXPOSE 80 443
+

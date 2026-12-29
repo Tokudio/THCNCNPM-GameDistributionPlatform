@@ -1,0 +1,161 @@
+# =============================================================================
+# GameVault Production Stack — Ubuntu 24.04 VPS (2 vCPU / 4 GB RAM)
+# Architecture: Single HTTPS Domain via Caddy -> Angular SPA + .NET 10 + SQL Server 2022
+# Usage:
+#   cp deploy/docker/.env.example deploy/docker/.env
+#   nano deploy/docker/.env
+#   docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env up -d --build
+# =============================================================================
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    hostname: sqlserver
+    restart: unless-stopped
+    mem_limit: 2200m
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Express"
+      MSSQL_MEMORY_LIMIT_MB: "1800"
+      MSSQL_SA_PASSWORD: "${SA_PASSWORD:?SA_PASSWORD is required in .env}"
+      TZ: "UTC"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    networks:
+      - gamevault_net
+    # Port 1433 is intentionally NOT published to the host/Internet.
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "if [ -x /opt/mssql-tools18/bin/sqlcmd ]; then /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' -b -o /dev/null; else /opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -Q 'SELECT 1' -b -o /dev/null; fi"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+
+  webapi:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.backend
+    restart: unless-stopped
+    mem_limit: 1024m
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: "Production"
+      ASPNETCORE_URLS: "http://+:8080"
+
+      # Host filtering & HTTPS reverse proxy (Caddy sits on internal Docker RFC1918 bridge)
+      AllowedHosts: "${APP_DOMAIN:?APP_DOMAIN is required in .env};127.0.0.1;localhost"
+      HttpSecurity__HstsEnabled: "true"
+      ReverseProxy__Enabled: "true"
+      ReverseProxy__ForwardLimit: "1"
+      ReverseProxy__KnownNetworks__0: "172.16.0.0/12"
+      ReverseProxy__KnownNetworks__1: "10.0.0.0/8"
+      ReverseProxy__KnownNetworks__2: "192.168.0.0/16"
+
+      # CORS (same-origin by default; supports semicolon-separated extra origins if needed)
+      Cors__AllowedOrigins: "${CORS_ALLOWED_ORIGINS:-https://${APP_DOMAIN}}"
+
+      # Persist ASP.NET Core DataProtection keys across container restarts
+      DataProtection__KeysDirectory: "/app/App_Data/dataprotection-keys"
+
+      # SQL Server connection over internal Docker network (encrypted TLS with container self-signed cert)
+      ConnectionStrings__DefaultConnection: "Server=tcp:sqlserver,1433;Database=${SQL_DATABASE:-GameDistributionPlatform_Prod};User Id=sa;Password=${SA_PASSWORD};Encrypt=True;TrustServerCertificate=True;"
+      Deployment__AllowDockerInternalSqlServerTls: "${DEPLOYMENT_ALLOW_DOCKER_INTERNAL_SQL_TLS:-true}"
+
+      # Opt-in first-boot migrations, role/category seeding & initial Admin account
+      Database__AutoMigrateOnStartup: "${DATABASE_AUTO_MIGRATE:-true}"
+      Database__SeedRolesAndDefaultData: "${DATABASE_SEED_DEFAULT:-true}"
+      Database__AllowProductionBootstrapAdmin: "${DATABASE_ALLOW_BOOTSTRAP_ADMIN:-true}"
+      BootstrapAdmin__Email: "${BOOTSTRAP_ADMIN_EMAIL:-}"
+      BootstrapAdmin__Password: "${BOOTSTRAP_ADMIN_PASSWORD:-}"
+      BootstrapAdmin__DisplayName: "${BOOTSTRAP_ADMIN_DISPLAY_NAME:-GameVault Admin}"
+
+      # JWT Authentication
+      Jwt__Issuer: "${JWT_ISSUER:-GameDistributionPlatform}"
+      Jwt__Audience: "${JWT_AUDIENCE:-GameDistributionPlatform.Client}"
+      Jwt__ExpiryMinutes: "${JWT_EXPIRY_MINUTES:-60}"
+      Jwt__RememberMeExpiryDays: "${JWT_REMEMBER_ME_EXPIRY_DAYS:-14}"
+      Jwt__SigningKey: "${JWT_SIGNING_KEY:?JWT_SIGNING_KEY is required in .env}"
+
+      # Wallet (enabled safely for Production SQL Server; demo-topup & self-review remain disabled)
+      Wallet__Enabled: "${WALLET_ENABLED:-true}"
+      Wallet__AllowedServer: "sqlserver"
+      Wallet__AllowedCatalog: "${SQL_DATABASE:-GameDistributionPlatform_Prod}"
+      Wallet__SchemaMigrationId: "20261211004923_EnforceSingleSucceededPaymentPerOrder"
+      Wallet__LimitsApproved: "true"
+      Wallet__MinimumTopup: "${WALLET_MIN_TOPUP:-10000}"
+      Wallet__MaximumTopup: "${WALLET_MAX_TOPUP:-5000000}"
+      Wallet__MaximumCredit24Hours: "${WALLET_MAX_CREDIT_24H:-10000000}"
+      Wallet__MaximumBalance: "${WALLET_MAX_BALANCE:-20000000}"
+
+      # Hybrid RAG & Gemini Free Tier (Note: AiOptions validates Ai__ChatPerHour in range 1..120)
+      Ai__Provider: "Gemini"
+      Gemini__ApiKey: "${GEMINI_API_KEY:-}"
+      Gemini__ChatModel: "${GEMINI_CHAT_MODEL:-gemini-2.5-flash-lite}"
+      Gemini__EmbeddingModel: "${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}"
+      Gemini__EmbeddingDimensions: "${GEMINI_EMBEDDING_DIMENSIONS:-512}"
+      Gemini__FreeTierConfirmed: "${GEMINI_FREE_TIER_CONFIRMED:-true}"
+      Ai__ChatRateLimitPerMinute: "${AI_RATE_LIMIT_PER_MINUTE:-60}"
+      Ai__ChatRateLimitWindowSeconds: "60"
+      Ai__ChatPerHour: "${AI_CHAT_PER_HOUR:-120}"
+
+      # VNPay Sandbox / Production Gateway
+      VnPay__TmnCode: "${VNPAY_TMN_CODE:-}"
+      VnPay__HashSecret: "${VNPAY_HASH_SECRET:-}"
+      VnPay__BaseUrl: "${VNPAY_BASE_URL:-https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}"
+      VnPay__ReturnUrl: "${VNPAY_RETURN_URL:-https://${APP_DOMAIN}/checkout/vnpay-return}"
+
+      # SMTP for Forgot Password Email OTP (console fallback strictly disabled in Production)
+      Smtp__Host: "${SMTP_HOST:-}"
+      Smtp__Port: "${SMTP_PORT:-587}"
+      Smtp__Username: "${SMTP_USERNAME:-}"
+      Smtp__Password: "${SMTP_PASSWORD:-}"
+      Smtp__FromEmail: "${SMTP_FROM_EMAIL:-}"
+      Smtp__FromName: "${SMTP_FROM_NAME:-GameVault}"
+      Smtp__EnableSsl: "${SMTP_ENABLE_SSL:-true}"
+      Smtp__UseDevelopmentConsoleFallback: "false"
+    volumes:
+      - game_packages:/app/App_Data/game-packages
+      - dataprotection_keys:/app/App_Data/dataprotection-keys
+      - game_uploads:/app/wwwroot/uploads
+    networks:
+      - gamevault_net
+
+  caddy:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/Dockerfile.web
+    restart: unless-stopped
+    mem_limit: 256m
+    depends_on:
+      webapi:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: "${APP_DOMAIN:?APP_DOMAIN is required in .env}"
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - gamevault_net
+
+networks:
+  gamevault_net:
+    driver: bridge
+
+volumes:
+  sqlserver_data:
+  game_packages:
+  dataprotection_keys:
+  game_uploads:
+  caddy_data:
+  caddy_config:
+
