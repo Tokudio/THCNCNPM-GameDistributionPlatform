@@ -69,7 +69,7 @@
                   <span class="status-tag" [class.resolved]="conv.status === statusEnum.Resolved">
                     {{ conv.status === statusEnum.Resolved ? 'Đã xử lý' : 'Đang mở' }}
                   </span>
-                  <time [attr.datetime]="conv.lastMessageAt">{{ conv.lastMessageAt | date:'dd/MM HH:mm' }}</time>
+                  <time [attr.datetime]="conv.lastMessageAt">{{ conv.lastMessageAt | date:'dd/MM HH:mm':'+0700' }}</time>
                 </div>
               </button>
             </li>
@@ -114,7 +114,7 @@
                 <div class="bubble">
                   <div class="bubble-meta">
                     <span class="sender">{{ msg.senderRole === roleEnum.Admin ? (msg.senderName || 'Admin') : (active.userDisplayName || 'Người dùng') }}</span>
-                    <time [attr.datetime]="msg.createdAt">{{ msg.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+                    <time [attr.datetime]="msg.createdAt">{{ msg.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time>
                   </div>
                   <p class="bubble-content">{{ msg.content }}</p>
                 </div>

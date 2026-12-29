@@ -1,0 +1,252 @@
+erDiagram
+  AspNetUsers {
+    uniqueidentifier Id PK
+    nvarchar Email UK
+    nvarchar DisplayName
+    bit IsActive
+    datetime2 CreatedAt
+  }
+
+  Categories {
+    uniqueidentifier Id PK
+    nvarchar Name
+    nvarchar Slug UK
+    nvarchar Description
+    bit IsActive
+    datetime2 CreatedAt
+  }
+
+  Games {
+    uniqueidentifier Id PK
+    nvarchar Title
+    nvarchar Slug UK
+    nvarchar Description
+    decimal Price
+    varchar Currency
+    int DiscountPercent
+    int Status
+    nvarchar Developer
+    nvarchar Publisher
+    nvarchar MinimumRequirements
+    nvarchar RecommendedRequirements
+    datetime2 CreatedAt
+  }
+
+  GameCategories {
+    uniqueidentifier GameId PK,FK
+    uniqueidentifier CategoryId PK,FK
+  }
+
+  GameMedia {
+    uniqueidentifier Id PK
+    uniqueidentifier GameId FK
+    nvarchar MediaUrl
+    int Type
+    int DisplayOrder
+  }
+
+  Orders {
+    uniqueidentifier Id PK
+    nvarchar OrderCode UK
+    uniqueidentifier UserId FK
+    decimal TotalAmount
+    varchar Currency
+    int Status
+    datetime2 PaidAt
+    datetime2 CreatedAt
+  }
+
+  OrderItems {
+    uniqueidentifier Id PK
+    uniqueidentifier OrderId FK
+    uniqueidentifier GameId FK
+    nvarchar GameTitle
+    decimal UnitPrice
+  }
+
+  Payments {
+    uniqueidentifier Id PK
+    uniqueidentifier OrderId FK
+    decimal Amount
+    varchar Currency
+    int Method
+    int Status
+    int AttemptNumber
+    nvarchar IdempotencyKey
+    datetime2 CompletedAt
+  }
+
+  UserLibraries {
+    uniqueidentifier Id PK
+    uniqueidentifier UserId FK
+    uniqueidentifier GameId FK
+    uniqueidentifier OrderItemId UK,FK
+    datetime2 AcquiredAt
+    nvarchar LicenseKey UK
+  }
+
+  Wallets {
+    uniqueidentifier Id PK
+    uniqueidentifier UserId FK
+    varchar Currency
+    decimal Balance
+    int Status
+    bigint LastSequence
+    rowversion RowVersion
+  }
+
+  WalletOperations {
+    uniqueidentifier Id PK
+    uniqueidentifier ActorUserId FK
+    int Operation
+    uniqueidentifier IdempotencyKey
+    binary RequestHash
+    varchar OutcomeCode
+    int HttpStatus
+  }
+
+  WalletTopupRequests {
+    uniqueidentifier Id PK
+    uniqueidentifier WalletId FK
+    decimal Amount
+    int Status
+    uniqueidentifier ReviewedByUserId FK
+    nvarchar RejectionReason
+    datetime2 RequestedAtUtc
+  }
+
+  WalletTransactions {
+    uniqueidentifier Id PK
+    uniqueidentifier WalletId FK
+    uniqueidentifier WalletOperationId UK,FK
+    int Type
+    decimal Amount
+    decimal BalanceBefore
+    decimal BalanceAfter
+    bigint Sequence
+    uniqueidentifier TopupRequestId FK
+    uniqueidentifier PaymentId FK
+    uniqueidentifier RefundRequestId FK
+    datetime2 PostedAtUtc
+  }
+
+  VnPayTopups {
+    uniqueidentifier Id PK
+    uniqueidentifier UserId FK
+    uniqueidentifier WalletId FK
+    decimal Amount
+    int Status
+    varchar ProviderTransactionNo
+    uniqueidentifier CreditOperationId FK
+  }
+
+  RefundRequests {
+    uniqueidentifier Id PK
+    uniqueidentifier OrderId FK
+    uniqueidentifier UserId FK
+    uniqueidentifier GameId FK
+    decimal Amount
+    nvarchar Reason
+    int Status
+    nvarchar AdminNote
+    uniqueidentifier ReviewedByAdminId FK
+    datetime2 ReviewedAt
+  }
+
+  GameReviews {
+    uniqueidentifier Id PK
+    uniqueidentifier GameId FK
+    uniqueidentifier UserId FK
+    int Rating
+    nvarchar Comment
+    bit IsHidden
+    nvarchar ModerationNote
+    uniqueidentifier ModeratedByAdminId
+    datetime2 CreatedAtUtc
+  }
+
+  UserWishlists {
+    uniqueidentifier UserId PK,FK
+    uniqueidentifier GameId PK,FK
+    datetime2 AddedAt
+  }
+
+  Notifications {
+    uniqueidentifier Id PK
+    uniqueidentifier UserId FK
+    int Type
+    nvarchar Title
+    nvarchar Message
+    nvarchar TargetUrl
+    nvarchar EventKey
+    bit IsRead
+    datetime2 CreatedAtUtc
+  }
+
+  SupportConversations {
+    uniqueidentifier Id PK
+    uniqueidentifier UserId UK,FK
+    int Status
+    nvarchar LastMessagePreview
+    datetime2 LastMessageAt
+  }
+
+  SupportMessages {
+    uniqueidentifier Id PK
+    uniqueidentifier ConversationId FK
+    uniqueidentifier SenderId FK
+    int SenderRole
+    nvarchar Content
+    datetime2 CreatedAt
+  }
+
+  PasswordResetOtps {
+    uniqueidentifier Id PK
+    uniqueidentifier UserId FK
+    nvarchar Email
+    nvarchar OtpHash
+    datetime2 ExpiresAt
+    int AttemptCount
+    datetime2 UsedAt
+  }
+
+  AiKnowledgeChunks {
+    uniqueidentifier Id PK
+    varchar SourceType
+    uniqueidentifier SourceId
+    int Ordinal
+    nvarchar Title
+    nvarchar Content
+    nvarchar SourceUrl
+    varchar ContentHash
+    varchar EmbeddingModel
+    int EmbeddingDimensions
+    varbinary EmbeddingData
+  }
+
+  Games ||--o{ GameCategories : "has"
+  Categories ||--o{ GameCategories : "classifies"
+  Games ||--o{ GameMedia : "has"
+  AspNetUsers ||--o{ Orders : "places"
+  Orders ||--o{ OrderItems : "contains"
+  Games ||--o{ OrderItems : "referenced_by"
+  Orders ||--o{ Payments : "attempts"
+  AspNetUsers ||--o{ UserLibraries : "owns"
+  Games ||--o{ UserLibraries : "in"
+  OrderItems ||--o| UserLibraries : "grants"
+  AspNetUsers ||--o| Wallets : "has"
+  Wallets ||--o{ WalletTopupRequests : "requests"
+  Wallets ||--o{ WalletTransactions : "records"
+  Wallets ||--o{ VnPayTopups : "topups"
+  WalletOperations ||--|| WalletTransactions : "posts"
+  Orders ||--o{ RefundRequests : "refunded_by"
+  AspNetUsers ||--o{ RefundRequests : "submits"
+  Games ||--o{ RefundRequests : "for"
+  AspNetUsers ||--o{ GameReviews : "writes"
+  Games ||--o{ GameReviews : "receives"
+  AspNetUsers ||--o{ UserWishlists : "bookmarks"
+  Games ||--o{ UserWishlists : "saved_in"
+  AspNetUsers ||--o{ Notifications : "receives"
+  AspNetUsers ||--o| SupportConversations : "opens"
+  SupportConversations ||--o{ SupportMessages : "has"
+  AspNetUsers ||--o{ PasswordResetOtps : "requests"

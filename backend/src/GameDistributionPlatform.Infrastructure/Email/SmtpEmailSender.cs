@@ -11,14 +11,15 @@ namespace GameDistributionPlatform.Infrastructure.Email;
 
 public sealed class SmtpEmailSender(
     IOptions<SmtpOptions> optionsAccessor,
-    ILogger<SmtpEmailSender> logger) : IEmailSender
+    ILogger<SmtpEmailSender> logger,
+    EmailEnvironmentSafety? environmentSafety = null) : IEmailSender
 {
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken = default)
     {
         var options = optionsAccessor.Value;
         if (!options.IsConfigured)
         {
-            if (options.UseDevelopmentConsoleFallback)
+            if (options.UseDevelopmentConsoleFallback && environmentSafety?.AllowConsoleFallback == true)
             {
                 logger.LogWarning(
                     "[DEV EMAIL FALLBACK] SMTP chưa cấu hình. Người nhận: {ToEmail} | Tiêu đề: {Subject} | Nội dung: {Body}",

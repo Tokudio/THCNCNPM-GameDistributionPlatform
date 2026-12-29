@@ -47,6 +47,9 @@ public sealed class WalletCheckoutTests
             Assert.Equal(OrderStatus.Paid, order.Status);
             Assert.Equal(paid.CompletedAtUtc, order.PaidAt);
             Assert.Equal(entry.GameId, (await db.UserLibraries.SingleAsync()).GameId);
+            var notification = await db.Notifications.SingleAsync(n => n.UserId == entry.UserId);
+            Assert.Equal(NotificationType.MockPurchase, notification.Type);
+            Assert.Equal($"/library/{entry.GameId:D}", notification.TargetUrl);
         });
         var freshOrder = await client.GetFromJsonAsync<OrderResponse>($"{Orders}/{entry.OrderId}");
         Assert.True(freshOrder!.OwnershipGranted);

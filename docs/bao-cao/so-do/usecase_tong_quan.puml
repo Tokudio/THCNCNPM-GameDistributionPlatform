@@ -1,0 +1,75 @@
+@startuml usecase_tong_quan
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+
+actor "Khách vãng lai\n(Guest)" as Guest
+actor "Người dùng\n(Game thủ)" as User
+actor "Quản trị viên\n(Admin)" as Admin
+
+User --|> Guest
+Admin --|> User
+
+rectangle "Hệ thống phân phối game trực tuyến GameVault" {
+  package "Cửa hàng & Khám phá" {
+    usecase "Xem Trang chủ & Danh mục game\n(tìm kiếm, lọc thể loại, lọc giá sau giảm)" as UC_Browse
+    usecase "Xem chi tiết game, cấu hình\nvà đánh giá công khai" as UC_Detail
+    usecase "Chuyển đổi giao diện Sáng / Tối\n(Dark / Light Mode)" as UC_Theme
+    usecase "Tư vấn & Tra cứu qua\nTrợ lý AI Hybrid RAG" as UC_AI
+  }
+
+  package "Tài khoản & Cá nhân" {
+    usecase "Đăng ký / Đăng nhập\n(Remember Me)" as UC_Auth
+    usecase "Quên mật khẩu qua\nEmail OTP 6 số" as UC_Otp
+    usecase "Quản lý Hồ sơ cá nhân\n(Đổi tên hiển thị & Đổi mật khẩu)" as UC_Profile
+    usecase "Quản lý Danh sách yêu thích\n(Wishlist)" as UC_Wishlist
+    usecase "Xem Thông báo &\nĐánh dấu đã đọc" as UC_Notif
+  }
+
+  package "Giao dịch, Sở hữu & Hỗ trợ" {
+    usecase "Nhận game miễn phí (0 ₫)\nhoặc Tạo đơn & Thanh toán\n(VNPay / Ví / Mô phỏng)" as UC_Checkout
+    usecase "Quản lý Ví của tôi &\nGửi yêu cầu nạp tiền" as UC_Wallet
+    usecase "Xem Lịch sử đơn hàng &\nGửi yêu cầu hoàn tiền (≤ 48h)" as UC_OrderRefund
+    usecase "Quản lý Thư viện &\nTải trực tiếp gói cài đặt .zip" as UC_Library
+    usecase "Viết / Sửa / Xóa đánh giá\ngame đã sở hữu (1–5 sao)" as UC_Review
+    usecase "Chat hỗ trợ trực tiếp\nrealtime với Admin (SignalR)" as UC_Support
+  }
+
+  package "Quản trị hệ thống (/admin)" {
+    usecase "Xem Dashboard KPI 7/30 ngày\nvà Top 5 game bán chạy" as UC_AdminDash
+    usecase "Quản lý Trò chơi, Thể loại\nvà Upload gói .zip (≤ 50MB)" as UC_AdminCatalog
+    usecase "Quản lý Đơn hàng &\nDuyệt / Từ chối Hoàn tiền" as UC_AdminOrderRefund
+    usecase "Duyệt / Từ chối Yêu cầu\nnạp tiền vào Ví" as UC_AdminWallet
+    usecase "Quản lý Người dùng\n(Khóa/Mở, phân quyền)" as UC_AdminUsers
+    usecase "Kiểm duyệt đánh giá\n(Ẩn / Khôi phục) & Hỗ trợ chat" as UC_AdminMod
+    usecase "Lập chỉ mục lại kho tri thức AI\n(Reindex)" as UC_AdminAi
+  }
+}
+
+Guest --> UC_Browse
+Guest --> UC_Detail
+Guest --> UC_Theme
+Guest --> UC_AI
+Guest --> UC_Auth
+Guest --> UC_Otp
+
+User --> UC_Profile
+User --> UC_Wishlist
+User --> UC_Notif
+User --> UC_Checkout
+User --> UC_Wallet
+User --> UC_OrderRefund
+User --> UC_Library
+User --> UC_Review
+User --> UC_Support
+
+Admin --> UC_AdminDash
+Admin --> UC_AdminCatalog
+Admin --> UC_AdminOrderRefund
+Admin --> UC_AdminWallet
+Admin --> UC_AdminUsers
+Admin --> UC_AdminMod
+Admin --> UC_AdminAi
+@enduml
+

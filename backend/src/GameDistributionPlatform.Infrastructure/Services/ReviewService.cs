@@ -116,8 +116,11 @@ public sealed class ReviewService(AppDbContext db, TimeProvider clock) : IReview
         from review in rows
         join user in db.Users on review.UserId equals user.Id
         select new ReviewResponse(review.Id, review.GameId, user.DisplayName, review.Rating, review.Comment,
-            review.UserId == userId, review.CreatedAtUtc, review.UpdatedAtUtc,
-            review.IsHidden, review.ModerationNote, review.ModeratedAt);
+            review.UserId == userId,
+            DateTime.SpecifyKind(review.CreatedAtUtc, DateTimeKind.Utc),
+            review.UpdatedAtUtc.HasValue ? DateTime.SpecifyKind(review.UpdatedAtUtc.Value, DateTimeKind.Utc) : null,
+            review.IsHidden, review.ModerationNote,
+            review.ModeratedAt.HasValue ? DateTime.SpecifyKind(review.ModeratedAt.Value, DateTimeKind.Utc) : null);
 
     private async Task RequirePublishedAsync(Guid gameId, CancellationToken ct)
     {
@@ -145,8 +148,17 @@ public sealed class ReviewService(AppDbContext db, TimeProvider clock) : IReview
     }
 
     private static ReviewResponse Response(GameReview review, string name, bool isMine = true) =>
-        new(review.Id, review.GameId, name, review.Rating, review.Comment, isMine, review.CreatedAtUtc,
-            review.UpdatedAtUtc, review.IsHidden, review.ModerationNote, review.ModeratedAt);
+        new(review.Id, review.GameId, name, review.Rating, review.Comment, isMine,
+            SpecifyUtc(review.CreatedAtUtc),
+            SpecifyUtc(review.UpdatedAtUtc),
+            review.IsHidden, review.ModerationNote,
+            SpecifyUtc(review.ModeratedAt));
+
+    private static DateTime SpecifyUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private static DateTime? SpecifyUtc(DateTime? value) =>
+        value.HasValue ? SpecifyUtc(value.Value) : null;
     private static ReviewException Duplicate() => new(409, "review_already_exists", "You already reviewed this game.");
     private static NotFoundException Missing() => new("Review was not found.");
 }

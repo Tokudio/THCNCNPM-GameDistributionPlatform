@@ -55,7 +55,7 @@
               } @else {
                 <span class="sender-name">Bạn</span>
               }
-              <time [attr.datetime]="msg.createdAt">{{ msg.createdAt | date:'dd/MM/yyyy HH:mm' }}</time>
+              <time [attr.datetime]="msg.createdAt">{{ msg.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time>
             </div>
             <p class="bubble-content">{{ msg.content }}</p>
           </div>

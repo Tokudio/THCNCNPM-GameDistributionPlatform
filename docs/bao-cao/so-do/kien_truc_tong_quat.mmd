@@ -1,0 +1,58 @@
+flowchart TB
+  subgraph Client["Tầng trình diễn — Frontend (Angular 21 Standalone SPA)"]
+    UI_Store["Storefront & Thư viện\n(/store, /library, /orders, /wallet,\n/wishlist, /profile, /support)"]
+    UI_Admin["Cổng Quản trị (/admin)\nDashboard KPI, Games & .zip,\nRefunds, Topups, Reviews, Support"]
+    UI_Chat["Trợ lý AI Chatbox\n(AiChatbox + safeSource Whitelist)"]
+    Theme["ThemeService\n(Dark / Light Mode + Anti-FOUC)"]
+  end
+
+  subgraph WebApi["Backend — GameDistributionPlatform.WebApi (.NET 10)"]
+    MW["Middleware Pipeline:\nHTTPS/Security Headers → GlobalExceptionHandler\n→ CORS → RateLimiter → JWT Auth/AuthZ"]
+    Controllers["21 REST Controllers (/api/v1/*)\nAuth, Games, Orders, VnPay, Wallet,\nRefunds, Library, Reviews, Ai, Admin..."]
+    Hub["SignalR Hub\n(/hubs/support-chat)"]
+  end
+
+  subgraph App["Backend — GameDistributionPlatform.Application"]
+    Contracts["DTOs, Service Interfaces, AiOptions,\nWalletOptions, OrderPricing, Domain Exceptions"]
+  end
+
+  subgraph Infra["Backend — GameDistributionPlatform.Infrastructure"]
+    BizServices["Core Services:\nAuthService, GameService, OrderService,\nWalletService, RefundService, ReviewService,\nGameDownloadService, AdminReportingService"]
+    AiEngine["Phân hệ AI Hybrid RAG:\nRagChatService, AiIntentClassifier,\nAiConversationHandler, AiContextResolver,\nAiGameDiscoveryService, HybridKnowledgeRetrievalService,\nBm25Scorer, InMemoryEmbeddingIndex, RrfFusion"]
+    Cache["IMemoryCache +\nAiKnowledgeCacheInvalidator"]
+    Storage["LocalGamePackageStorage\n(App_Data/game-packages/*.zip\nngoài wwwroot)"]
+  end
+
+  subgraph Domain["Backend — GameDistributionPlatform.Domain"]
+    Entities["21 Domain Entities & 9 Enums\n(Game, Order, Payment, Wallet, RefundRequest,\nUserLibrary, GameReview, AiKnowledgeChunk...)"]
+  end
+
+  subgraph External["Cơ sở dữ liệu & Dịch vụ bên ngoài"]
+    SQL[("Microsoft SQL Server\nGameDistributionPlatformDb\n(EF Core 10.0.15)")]
+    Gemini["Google Gemini API\n(Google Gemini Flash-Lite &\ngemini-embedding-001)"]
+    VnPay["VNPay Sandbox\n(HMAC-SHA512 Payment Gateway)"]
+    Smtp["SMTP Server /\nDev Console OTP Fallback"]
+  end
+
+  UI_Store & UI_Admin -->|"HTTPS REST + Bearer JWT"| MW
+  UI_Chat -->|"POST /api/v1/ai/chat"| MW
+  UI_Store & UI_Admin <-->|"WebSocket Realtime"| Hub
+
+  MW --> Controllers
+  Controllers --> Contracts
+  Hub --> BizServices
+  Controllers --> BizServices
+  Controllers --> AiEngine
+
+  BizServices --> Entities
+  BizServices -->|"Invalidate() khi sửa\nGame / Category"| Cache
+  BizServices --> Storage
+  BizServices --> SQL
+  BizServices --> VnPay
+  BizServices --> Smtp
+
+  AiEngine --> Entities
+  AiEngine --> Cache
+  AiEngine --> SQL
+  AiEngine -->|"Embed & Generate JSON"| Gemini
+

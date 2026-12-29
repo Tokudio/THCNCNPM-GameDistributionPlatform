@@ -238,6 +238,36 @@ public sealed class VnPayTests : IDisposable
     }
 
     [Fact]
+    public async Task Ipn_SuccessOnSupersededAttempt_SettlesStillPendingOrderWithoutDroppingPayment()
+    {
+        var userId = await SeedUserAsync(_factory);
+        var gameId = await SeedGameAsync(_factory, price: 210_000m);
+        using var client = CreateAuthedClient(_factory, userId);
+        using var anonymous = _factory.CreateClient();
+
+        var order = await CreateOrderAsync(client, gameId);
+        var attempt1 = await CreateVnPayAsync(client, order.Id);
+        // Creating attempt #2 marks attempt #1 as Failed (superseded) while the Order stays Pending
+        var attempt2 = await CreateVnPayAsync(client, order.Id);
+        Assert.NotEqual(attempt1.PaymentId, attempt2.PaymentId);
+
+        // Customer completes payment on attempt #1's VNPay tab -> IPN reports 00
+        var attempt1Params = SignCallbackParams(
+            attempt1.PaymentId.ToString("N"), 210_000m, "00", "00", "55667788", TestHashSecret);
+        var ipnUrl = QueryHelpers.AddQueryString("/api/v1/payments/vnpay/ipn", attempt1Params!);
+        using var ipnResponse = await anonymous.GetAsync(ipnUrl);
+        Assert.Equal(HttpStatusCode.OK, ipnResponse.StatusCode);
+        using var ipnJson = JsonDocument.Parse(await ipnResponse.Content.ReadAsStringAsync());
+        Assert.Equal("00", ipnJson.RootElement.GetProperty("RspCode").GetString());
+
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var savedOrder = await db.Orders.SingleAsync(o => o.Id == order.Id);
+        Assert.Equal(OrderStatus.Paid, savedOrder.Status);
+        Assert.Equal(1, await db.UserLibraries.CountAsync(row => row.UserId == userId && row.GameId == gameId));
+    }
+
+    [Fact]
     public async Task Callbacks_RejectInvalidSignature_AmountMismatch_UnknownTxn_AndWrongOwner()
     {
         var ownerId = await SeedUserAsync(_factory);

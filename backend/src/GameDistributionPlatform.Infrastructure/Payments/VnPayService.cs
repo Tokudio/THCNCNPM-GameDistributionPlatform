@@ -324,6 +324,9 @@ public sealed class VnPayService(
         var item = order.Items.SingleOrDefault();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
 
+        var isSuccess = string.Equals(responseCode, "00", StringComparison.Ordinal) &&
+                        (string.IsNullOrEmpty(transactionStatus) || string.Equals(transactionStatus, "00", StringComparison.Ordinal));
+
         if (payment.Status == PaymentStatus.Succeeded)
         {
             var owned = item is not null && await IsOwnedAsync(order.UserId, item.GameId, cancellationToken);
@@ -331,7 +334,16 @@ public sealed class VnPayService(
                 payment.TransactionReference ?? transactionNo, VnPayProtocol.MapResponseMessage("00")), true);
         }
 
-        if (payment.Status == PaymentStatus.Failed)
+        // If a prior superseded VNPay attempt was marked Failed only because the user opened a newer payment link,
+        // but VNPay later confirms real payment success while the order is still Pending (and unpaid),
+        // settle the order instead of dropping captured funds.
+        var canRecoverSupersededPaidAttempt =
+            payment.Status == PaymentStatus.Failed &&
+            isSuccess &&
+            order.Status == OrderStatus.Pending &&
+            !order.Payments.Any(row => row.Status == PaymentStatus.Succeeded);
+
+        if (payment.Status == PaymentStatus.Failed && !canRecoverSupersededPaidAttempt)
         {
             var owned = item is not null && await IsOwnedAsync(order.UserId, item.GameId, cancellationToken);
             return (BuildConfirmResponse(order, payment, owned, alreadyProcessed: true, responseCode,
@@ -351,9 +363,6 @@ public sealed class VnPayService(
             return (BuildConfirmResponse(order, payment, owned, alreadyProcessed: true, responseCode,
                 payment.TransactionReference, payment.FailureReason), true);
         }
-
-        var isSuccess = string.Equals(responseCode, "00", StringComparison.Ordinal) &&
-                        (string.IsNullOrEmpty(transactionStatus) || string.Equals(transactionStatus, "00", StringComparison.Ordinal));
 
         if (!isSuccess)
         {

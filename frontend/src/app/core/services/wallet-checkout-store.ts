@@ -64,7 +64,7 @@ export class WalletCheckoutStore {
   pay(order: Order): void {
     const session = this.session();
     if (!session || !this.auth.hasVerifiedSession() || this.busy() || this.blocksPayment(order.id) ||
-        order.status !== OrderStatus.Pending || order.paymentStatus !== null || order.items.length !== 1) return;
+        order.status !== OrderStatus.Pending || order.paymentStatus === PaymentStatus.Succeeded || order.items.length !== 1) return;
     this.send({
       session, key: crypto.randomUUID(), orderId: order.id, gameId: order.items[0].gameId,
       phase: 'sending', text: '',

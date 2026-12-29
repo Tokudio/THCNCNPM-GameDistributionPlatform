@@ -95,16 +95,20 @@ builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddAuthRateLimiting(builder.Configuration);
 builder.Services.AddAiAssistant(builder.Configuration);
 builder.Services.AddSignalR();
-builder.Services.AddCors(options =>
+var allowedCorsOrigins = DeploymentSecurity.ReadCorsOrigins(builder.Configuration, isLocalEnvironment);
+if (allowedCorsOrigins.Length > 0)
 {
-    options.AddPolicy("SupportFrontend", policy =>
+    builder.Services.AddCors(options =>
     {
-        policy.WithOrigins("http://localhost:4200")
-            .AllowAnyHeader()
-            .AllowAnyMethod()
-            .AllowCredentials();
+        options.AddPolicy("SupportFrontend", policy =>
+        {
+            policy.WithOrigins(allowedCorsOrigins)
+                .AllowAnyHeader()
+                .AllowAnyMethod()
+                .AllowCredentials();
+        });
     });
-});
+}
 
 // Configure DbContext with SQL Server
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -131,6 +135,7 @@ builder.Services.AddOptions<JwtOptions>()
 builder.Services.AddScoped<IJwtService, JwtService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
+builder.Services.AddSingleton(new EmailEnvironmentSafety(isLocalEnvironment));
 builder.Services.AddScoped<IEmailSender, SmtpEmailSender>();
 builder.Services.AddScoped<IPasswordResetService, PasswordResetService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
@@ -464,6 +469,41 @@ else if (isLocalEnvironment && localDemo is null)
         throw; // Fail-fast policy: Do not silently continue if seeding fails
     }
 }
+else if (!isLocalEnvironment && localDemo is null)
+{
+    var autoMigrate = builder.Configuration.GetValue("Database:AutoMigrateOnStartup", false);
+    var seedDefaults = builder.Configuration.GetValue("Database:SeedRolesAndDefaultData", false);
+    var allowProdAdmin = builder.Configuration.GetValue("Database:AllowProductionBootstrapAdmin", false);
+
+    if (autoMigrate || seedDefaults)
+    {
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        try
+        {
+            if (autoMigrate)
+            {
+                var db = services.GetRequiredService<AppDbContext>();
+                if (db.Database.IsSqlServer())
+                {
+                    logger.LogInformation("Applying pending EF Core migrations on startup...");
+                    await db.Database.MigrateAsync();
+                }
+            }
+
+            if (seedDefaults)
+            {
+                await DatabaseSeeder.SeedProductionAsync(services, builder.Configuration, allowProdAdmin);
+            }
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "A critical error occurred during opt-in production database initialization.");
+            throw;
+        }
+    }
+}
 
 // Configure the HTTP request pipeline.
 if (forwarding is not null)
@@ -508,13 +548,17 @@ if (useHsts)
     app.UseHsts();
 
 if (!useLocalMain)
-    app.UseHttpsRedirection();
+{
+    app.UseWhen(
+        context => !DeploymentSecurity.IsLoopbackHealthProbe(context),
+        branch => branch.UseHttpsRedirection());
+}
 if (!isLocalEnvironment)
 {
-    // Nếu HTTPS redirect chưa có đích, vẫn từ chối HTTP trước khi vào API.
+    // Nếu HTTPS redirect chưa có đích, vẫn từ chối HTTP trước khi vào API (trừ Docker loopback health probe).
     app.Use(async (context, next) =>
     {
-        if (context.Request.IsHttps)
+        if (context.Request.IsHttps || DeploymentSecurity.IsLoopbackHealthProbe(context))
         {
             await next(context);
             return;
@@ -559,7 +603,7 @@ app.UseStaticFiles(new StaticFileOptions
 });
 
 app.UseRouting();
-if (isLocalEnvironment)
+if (allowedCorsOrigins.Length > 0)
 {
     app.UseCors("SupportFrontend");
 }

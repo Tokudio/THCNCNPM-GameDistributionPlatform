@@ -1,3 +1,4 @@
+using System.Data;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
@@ -23,6 +24,9 @@ public sealed class PasswordResetService(
 {
     public const string NeutralForgotResponse =
         "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi.";
+
+    public const string UniformInvalidOtpMessage =
+        "Mã OTP không hợp lệ hoặc đã hết hạn. Vui lòng kiểm tra lại hoặc yêu cầu mã mới.";
 
     private const int OtpExpiryMinutes = 10;
     private const int ResendCooldownSeconds = 60;
@@ -95,6 +99,8 @@ public sealed class PasswordResetService(
         var trimmedOtp = request.Otp.Trim();
         var nowUtc = clock.GetUtcNow().UtcDateTime;
 
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
         var otpEntity = await db.PasswordResetOtps
             .Where(row => row.Email == normalizedEmail && row.UsedAt == null)
             .OrderByDescending(row => row.CreatedAt)
@@ -102,14 +108,15 @@ public sealed class PasswordResetService(
 
         if (otpEntity is null || otpEntity.ExpiresAt <= nowUtc)
         {
-            throw new BadRequestException("Mã OTP không hợp lệ hoặc đã hết hạn. Vui lòng yêu cầu mã mới.");
+            throw new BadRequestException(UniformInvalidOtpMessage);
         }
 
         if (otpEntity.AttemptCount >= MaxAttempts)
         {
             otpEntity.UsedAt = nowUtc;
             await db.SaveChangesAsync(cancellationToken);
-            throw new BadRequestException("Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu mã mới.");
+            await transaction.CommitAsync(cancellationToken);
+            throw new BadRequestException(UniformInvalidOtpMessage);
         }
 
         var candidateHash = ComputeOtpHash(otpEntity.Id, normalizedEmail, trimmedOtp);
@@ -119,19 +126,17 @@ public sealed class PasswordResetService(
             if (otpEntity.AttemptCount >= MaxAttempts)
             {
                 otpEntity.UsedAt = nowUtc;
-                await db.SaveChangesAsync(cancellationToken);
-                throw new BadRequestException("Bạn đã nhập sai mã OTP quá 5 lần. Mã OTP này đã bị vô hiệu hóa, vui lòng yêu cầu mã mới.");
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            var remaining = MaxAttempts - otpEntity.AttemptCount;
-            throw new BadRequestException($"Mã OTP không chính xác. Bạn còn {remaining} lần thử.");
+            await transaction.CommitAsync(cancellationToken);
+            throw new BadRequestException(UniformInvalidOtpMessage);
         }
 
         var user = await userManager.FindByIdAsync(otpEntity.UserId.ToString());
         if (user is null || !user.IsActive)
         {
-            throw new BadRequestException("Tài khoản không khả dụng để đặt lại mật khẩu.");
+            throw new BadRequestException(UniformInvalidOtpMessage);
         }
 
         foreach (var validator in userManager.PasswordValidators)
@@ -153,6 +158,7 @@ public sealed class PasswordResetService(
 
         otpEntity.UsedAt = nowUtc;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
 
         return new PasswordResetMessageResponse("Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.");
     }

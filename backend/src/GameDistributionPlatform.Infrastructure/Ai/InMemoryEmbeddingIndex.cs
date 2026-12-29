@@ -15,8 +15,10 @@ public sealed record VectorHit(string Key, double Similarity);
 public sealed class InMemoryEmbeddingIndex(
     IMemoryCache cache,
     AiOptions options,
-    ILogger<InMemoryEmbeddingIndex>? logger = null)
+    ILogger<InMemoryEmbeddingIndex>? logger = null) : IDisposable
 {
+    private readonly SemaphoreSlim docEmbedGate = new(1, 1);
+
     private static readonly MemoryCacheEntryOptions DocVectorEntryOptions = new()
     {
         SlidingExpiration = TimeSpan.FromMinutes(30),
@@ -27,6 +29,17 @@ public sealed class InMemoryEmbeddingIndex(
     {
         AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(2)
     };
+
+    public void Preload(string documentKey, string contentHash, float[] vector)
+    {
+        if (string.IsNullOrWhiteSpace(documentKey) || string.IsNullOrWhiteSpace(contentHash) ||
+            !KnowledgeVectors.IsValid(vector, options.Dimensions))
+        {
+            return;
+        }
+
+        cache.Set(BuildDocCacheKey(documentKey, contentHash), vector, DocVectorEntryOptions);
+    }
 
     public async Task<IReadOnlyList<VectorHit>> SearchAsync(
         string query,
@@ -62,41 +75,66 @@ public sealed class InMemoryEmbeddingIndex(
             }
         }
 
-        // 3. Embed only uncached or modified documents
+        // 3. Single-flight lock prevents cold-start thundering herd on concurrent requests
         if (missing.Count > 0)
         {
-            IReadOnlyList<float[]?>? computed = null;
+            await docEmbedGate.WaitAsync(cancellationToken);
             try
             {
-                computed = await embeddingProvider.GenerateEmbeddingsAsync(
-                    missing.Select(doc => doc.Text).ToArray(),
-                    EmbeddingTask.Document,
-                    cancellationToken);
-            }
-            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-            {
-                throw;
-            }
-            catch (Exception ex)
-            {
-                logger?.LogWarning(
-                    "Document embedding batch failed ({ErrorType}); continuing with available vectors and BM25.",
-                    ex.GetBaseException().GetType().Name);
-            }
-
-            if (computed is not null)
-            {
-                var count = Math.Min(missing.Count, computed.Count);
-                for (var i = 0; i < count; i++)
+                var stillMissing = new List<IndexedDocument>(missing.Count);
+                foreach (var doc in missing)
                 {
-                    var vec = computed[i];
-                    if (vec is null || vec.Length != queryVector.Length || !vec.All(float.IsFinite) || !vec.Any(v => v != 0))
-                        continue;
-
-                    var doc = missing[i];
-                    cache.Set(BuildDocCacheKey(doc.Key, doc.ContentHash), vec, DocVectorEntryOptions);
-                    vectors[doc.Key] = vec;
+                    var cacheKey = BuildDocCacheKey(doc.Key, doc.ContentHash);
+                    if (cache.TryGetValue(cacheKey, out float[]? cached) && cached is not null && cached.Length == queryVector.Length)
+                    {
+                        vectors[doc.Key] = cached;
+                    }
+                    else
+                    {
+                        stillMissing.Add(doc);
+                    }
                 }
+
+                if (stillMissing.Count > 0)
+                {
+                    IReadOnlyList<float[]?>? computed = null;
+                    try
+                    {
+                        computed = await embeddingProvider.GenerateEmbeddingsAsync(
+                            stillMissing.Select(doc => doc.Text).ToArray(),
+                            EmbeddingTask.Document,
+                            cancellationToken);
+                    }
+                    catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                    {
+                        throw;
+                    }
+                    catch (Exception ex)
+                    {
+                        logger?.LogWarning(
+                            "Document embedding batch failed ({ErrorType}); continuing with available vectors and BM25.",
+                            ex.GetBaseException().GetType().Name);
+                    }
+
+                    if (computed is not null)
+                    {
+                        var count = Math.Min(stillMissing.Count, computed.Count);
+                        for (var i = 0; i < count; i++)
+                        {
+                            var vec = computed[i];
+                            if (vec is null || vec.Length != queryVector.Length || !vec.All(float.IsFinite) || !vec.Any(v => v != 0))
+                                continue;
+
+                            var doc = stillMissing[i];
+                            cache.Set(BuildDocCacheKey(doc.Key, doc.ContentHash), vec, DocVectorEntryOptions);
+                            vectors[doc.Key] = vec;
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                docEmbedGate.Release();
             }
         }
 
@@ -157,5 +195,7 @@ public sealed class InMemoryEmbeddingIndex(
 
     private string BuildDocCacheKey(string documentKey, string contentHash) =>
         $"ai:demb:{options.EmbeddingIdentity}:{options.Dimensions}:{documentKey}:{contentHash}";
+
+    public void Dispose() => docEmbedGate.Dispose();
 }
 

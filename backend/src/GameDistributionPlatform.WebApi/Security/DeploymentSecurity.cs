@@ -14,7 +14,11 @@ internal static class DeploymentSecurity
         if (hosts is null || hosts.Length == 0 || hosts.Any(host => !IsExplicitHost(host)))
             throw new InvalidOperationException("AllowedHosts phải liệt kê hostname hoặc IP cụ thể, phân cách bằng dấu chấm phẩy.");
 
-        if (configuration.GetSection("BootstrapAdmin").GetChildren().Any(entry => !string.IsNullOrWhiteSpace(entry.Value)))
+        var allowBootstrapInProd =
+            configuration.GetValue("Database:SeedRolesAndDefaultData", false) &&
+            configuration.GetValue("Database:AllowProductionBootstrapAdmin", false);
+        if (!allowBootstrapInProd &&
+            configuration.GetSection("BootstrapAdmin").GetChildren().Any(entry => !string.IsNullOrWhiteSpace(entry.Value)))
             throw new InvalidOperationException("BootstrapAdmin chỉ được cấu hình trong Development hoặc Testing.");
 
         var connectionString = configuration.GetConnectionString("DefaultConnection");
@@ -39,11 +43,51 @@ internal static class DeploymentSecurity
             database.Equals("GameDistributionPlatform_Test", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("ConnectionStrings:DefaultConnection phải dùng database riêng cho môi trường triển khai.");
 
-        if (sql.Encrypt == SqlConnectionEncryptOption.Optional || sql.TrustServerCertificate)
+        var allowDockerInternalTls = configuration.GetValue("Deployment:AllowDockerInternalSqlServerTls", false);
+        if (sql.Encrypt == SqlConnectionEncryptOption.Optional || (sql.TrustServerCertificate && !allowDockerInternalTls))
             throw new InvalidOperationException("ConnectionStrings:DefaultConnection phải mã hóa và xác thực chứng chỉ SQL Server.");
 
         return hosts;
     }
+
+    public static string[] ReadCorsOrigins(IConfiguration configuration, bool isLocalEnvironment)
+    {
+        var section = configuration.GetSection("Cors:AllowedOrigins");
+        var rawValues = section.GetChildren().Select(entry => entry.Value).ToList();
+        if (rawValues.Count == 0 && !string.IsNullOrWhiteSpace(section.Value))
+        {
+            rawValues.AddRange(section.Value.Split([';', ','], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        }
+
+        var origins = rawValues
+            .Where(value => !string.IsNullOrWhiteSpace(value))
+            .Select(value => value!.Trim().TrimEnd('/'))
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        if (origins.Length == 0)
+            return isLocalEnvironment ? ["http://localhost:4200"] : [];
+
+        foreach (var origin in origins)
+        {
+            if (origin.Contains('*') ||
+                !Uri.TryCreate(origin, UriKind.Absolute, out var uri) ||
+                (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
+                !string.IsNullOrEmpty(uri.PathAndQuery.Trim('/')) ||
+                !string.IsNullOrEmpty(uri.Fragment))
+            {
+                throw new InvalidOperationException("Cors:AllowedOrigins chỉ chấp nhận danh sách origin http/https cụ thể (không chứa wildcard hoặc path).");
+            }
+        }
+
+        return origins;
+    }
+
+    public static bool IsLoopbackHealthProbe(HttpContext context) =>
+        (context.Request.Path.Equals("/health/live", StringComparison.OrdinalIgnoreCase) ||
+         context.Request.Path.Equals("/health/ready", StringComparison.OrdinalIgnoreCase)) &&
+        context.Connection.RemoteIpAddress is { } remote &&
+        IPAddress.IsLoopback(remote.IsIPv4MappedToIPv6 ? remote.MapToIPv4() : remote);
 
     public static ForwardedHeadersOptions? ReadForwardedHeaders(IConfiguration configuration)
     {

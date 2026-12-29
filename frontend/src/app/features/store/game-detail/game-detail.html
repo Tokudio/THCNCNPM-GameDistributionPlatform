@@ -41,14 +41,13 @@
       </div>
       @let feedback = checkoutFeedback(game.id);
       @let ownershipStatus = ownership();
-      <button type="button" class="button button-primary buy" [disabled]="!game.mockPaymentAvailable || purchasing() || ownershipStatus !== 'available'"
+      <button type="button" class="button button-primary buy" [disabled]="purchasing() || ownershipStatus !== 'available'"
         (click)="buy(game)">
         @if (purchasing()) { Đang tạo đơn hàng… }
         @else if (ownershipStatus === 'owned') { Đã sở hữu }
         @else if (ownershipStatus === 'checking') { Đang kiểm tra sở hữu… }
         @else if (ownershipStatus === 'sign-in-required') { Cần đăng nhập }
         @else if (ownershipStatus === 'unavailable') { Chưa xác minh sở hữu }
-        @else if (!game.mockPaymentAvailable) { Mua ngay · Tạm ngừng thanh toán }
         @else if (pricing.free) { Nhận miễn phí }
         @else { Mua ngay }
       </button>

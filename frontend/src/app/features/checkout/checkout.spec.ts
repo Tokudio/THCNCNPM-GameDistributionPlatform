@@ -158,12 +158,12 @@ describe('Phase 7 checkout', () => {
     expect(view().querySelector(`a[href="/library/${gameId}"]`)).not.toBeNull();
   });
 
-  it('makes checkout unavailable when the backend disables Mock Payment', async () => {
+  it('disables only Mock Payment on checkout when backend disables Mock Payment while keeping Buy button enabled', async () => {
     await open(gameRoute);
     http.expectOne(gameUrl).flush({ ...game, mockPaymentAvailable: false });
     render();
     await confirmGameIsUnowned();
-    expect(view().querySelector<HTMLButtonElement>('.buy')?.disabled).toBe(true);
+    expect(view().querySelector<HTMLButtonElement>('.buy')?.disabled).toBe(false);
     await harness.navigateByUrl(orderRoute + '/payment');
     http.expectOne(orderUrl).flush({ ...pending, mockPaymentAvailable: false });
     render();

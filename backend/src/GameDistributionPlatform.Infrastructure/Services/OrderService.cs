@@ -26,7 +26,6 @@ public sealed class OrderService(
 
     public Task<CreateOrderResult> CreateAsync(Guid userId, Guid gameId, CancellationToken cancellationToken)
     {
-        EnsureCheckoutAvailable();
         if (gameId == Guid.Empty) throw new BadRequestException("A valid game ID is required.");
 
         return WriteAsync(userId, async () =>
@@ -172,10 +171,10 @@ public sealed class OrderService(
                 order.OrderCode,
                 order.Status,
                 order.Currency,
-                order.CreatedAt,
+                SpecifyUtc(order.CreatedAt),
                 order.TotalAmount,
                 payment?.Status,
-                order.PaidAt,
+                SpecifyUtc(order.PaidAt),
                 original,
                 discount,
                 payment?.Method,
@@ -334,6 +333,7 @@ public sealed class OrderService(
                 posted.Before, posted.After, posted.Sequence, null, payment.Id, posted.UpdatedAtUtc);
             db.Payments.Add(payment);
             db.UserLibraries.Add(await MarkPaidAsync(order, item, now, cancellationToken));
+            notifications?.StageEntitlement(order, item, NotificationType.MockPurchase, now);
             db.WalletOperations.Add(operation);
             db.WalletTransactions.Add(ledger);
             return WalletOperationService.ToCheckoutReceipt(operation, order.Id, payment.Id, ledger.Id,
@@ -423,11 +423,18 @@ public sealed class OrderService(
                 game.GameCategories.Where(link => link.Category.IsActive).Select(link => link.Category.Name)
                     .OrderBy(name => name).ToArray(), item.UnitPrice);
         }).ToArray();
-        return new OrderResponse(order.Id, order.OrderCode, order.Status, order.Currency, order.CreatedAt, order.PaidAt,
+        return new OrderResponse(order.Id, order.OrderCode, order.Status, order.Currency,
+            SpecifyUtc(order.CreatedAt), SpecifyUtc(order.PaidAt),
             original, original - order.TotalAmount, order.TotalAmount, items, payment?.Status, payment?.FailureReason,
             order.Items.Count > 0 && order.Items.All(item => item.UserLibrary is not null), availability.MockPaymentAvailable,
             payment?.Method);
     }
+
+    private static DateTime SpecifyUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private static DateTime? SpecifyUtc(DateTime? value) =>
+        value.HasValue ? SpecifyUtc(value.Value) : null;
 
     private static MockPaymentResponse ToPaymentResponse(Order order, Payment payment) =>
         new(order.Id, order.Status, payment.Status, payment.Currency, payment.Amount,

@@ -2,7 +2,7 @@ import {
   afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, Injector, input, signal, viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Order, OrderStatus } from '../../../core/models/order.models';
+import { Order, OrderStatus, PaymentStatus } from '../../../core/models/order.models';
 import { WalletStatus } from '../../../core/models/wallet.models';
 import { WalletCheckoutStore } from '../../../core/services/wallet-checkout-store';
 import { WalletStore } from '../../../core/services/wallet-store';
@@ -37,7 +37,7 @@ export class WalletPayment {
     const order = this.order();
     const value = this.wallet.state().value;
     if (!value) return null;
-    if (order.status !== OrderStatus.Pending || order.paymentStatus !== null || order.items.length !== 1 ||
+    if (order.status !== OrderStatus.Pending || order.paymentStatus === PaymentStatus.Succeeded || order.items.length !== 1 ||
         !decimal.test(order.totalAmount) || minorUnits(order.totalAmount) <= 0n) return 'Đơn hàng không đủ điều kiện thanh toán bằng ví.';
     if (order.currency !== 'VND' || value.currency !== 'VND') return 'Ví chỉ hỗ trợ thanh toán đơn hàng bằng VND.';
     if (!value.exists) return 'Bạn chưa có ví. Hãy gửi yêu cầu nạp tiền để bắt đầu.';

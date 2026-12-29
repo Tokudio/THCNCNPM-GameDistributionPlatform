@@ -368,6 +368,8 @@ public sealed class RefundService(
         if (trimmedNote.Length is < 5 or > 500)
             throw new BadRequestException("Vui lòng nhập lý do từ chối hoàn tiền (từ 5 đến 500 ký tự).");
 
+        await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable, cancellationToken);
+
         var refund = await db.RefundRequests
             .Include(row => row.Order).ThenInclude(order => order.Items)
             .Include(row => row.Game)
@@ -378,7 +380,10 @@ public sealed class RefundService(
             throw new ConflictException("Yêu cầu hoàn tiền này đã được duyệt, không thể từ chối.");
 
         if (refund.Status == RefundRequestStatus.Rejected)
+        {
+            await transaction.CommitAsync(cancellationToken);
             return await BuildDtoAsync(refund, cancellationToken);
+        }
 
         var nowUtc = CurrentUtc();
         refund.Status = RefundRequestStatus.Rejected;
@@ -394,6 +399,7 @@ public sealed class RefundService(
             db.Notifications.Add(notification);
 
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return await BuildDtoAsync(refund, cancellationToken);
     }
 

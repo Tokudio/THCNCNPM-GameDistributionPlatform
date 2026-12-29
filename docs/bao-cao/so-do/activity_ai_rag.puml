@@ -1,0 +1,61 @@
+@startuml activity_ai_rag
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+
+|Frontend (AiChatbox / AiChatApiService)|
+start
+:Người dùng nhập câu hỏi (2–500 ký tự);
+:buildHistory() + sanitizeHistory()\n(≤ 4 lượt gần nhất, ≤ 11.500 ký tự);
+:Gửi POST /api/v1/ai/chat (timeout 42s);
+
+|Backend (RateLimiter & RagChatService)|
+:Kiểm tra Rate Limit theo IP (ai-chat)\nvà giới hạn kích thước body ≤ 16 KB;
+:Kiểm tra dữ liệu nhạy cảm (AiText):\nEmail, JWT, API key, password;
+if (Chứa PII hoặc History không hợp lệ?) then (Có)
+  :Trả 400 BadRequest\n(ai_private_message / ai_invalid_history);
+  stop
+else (Hợp lệ)
+  :AiIntentClassifier.Classify(question)\n(Chuẩn hóa tiếng Việt có dấu & không dấu);
+endif
+
+if (Khớp Hội thoại / 19+ Hướng dẫn /\nTính năng chưa hỗ trợ / Privacy* / OutOfScope?) then (Nhánh 1: Local — 0 LLM)
+  :AiConversationHandler.TryHandle()\n(Không gọi Gemini, không trừ quota);
+elseif (Khớp Follow-up ngữ cảnh hoặc\nSQL Game Discovery?) then (Nhánh 2: SQL Live — 0 LLM)
+  :AiContextResolver xác minh GameId\n(kiểm tra Topic Boundary, không tin History.Answer);
+  :AiGameDiscoveryService truy vấn SQL Published\n(Đếm, Rẻ/Đắt nhất, Miễn phí, Sale, Cấu hình, So sánh);
+else (Nhánh 3: Câu hỏi mở / Ngữ nghĩa — Hybrid RAG)
+  if (Standalone & Hit Layer-2 Response Cache\nkhớp CurrentVersion?) then (Cache Hit — 0 LLM)
+    :Trả ngay ChatResponse từ IMemoryCache;
+  else (Cache Miss)
+    :Tiêu thụ AiRequestQuota (ChatPerHour)\nvà đặt deadline tổng 38s;
+    :Nạp Snapshot tài liệu (Layer-1 Cache theo Version);
+    fork
+      :Nhánh từ khóa: Okapi BM25\n(k1 = 1.5, b = 0.75, Title x2);
+    fork again
+      :Nhánh ngữ nghĩa: InMemoryEmbeddingIndex\n(Gemini embedContent timeout 4s + Cosine ≥ 0.35);
+      note right
+        Nếu lỗi mạng / timeout / tắt vector:
+        Trả rỗng để Graceful Fallback về BM25
+      end note
+    end fork
+    :Hợp nhất bằng RRF (k = 60)\nvà chọn Top-K ≤ 4 đoạn (≤ 4.500 ký tự);
+    if (Tìm thấy ngữ cảnh?) then (Không)
+      :Trả thông báo NoContext an toàn;
+    else (Có)
+      :Đóng gói GroundedChatPrompt (JSON Schema strict)\nvà gọi GeminiProvider.CompleteAsync (22s);
+      :Hậu kiểm: !IsUnsafeOutput, sourceIds hợp lệ,\nvà AreCurrentAsync() đối chiếu lại SQL;
+      if (Đạt toàn bộ hậu kiểm?) then (Có)
+        :Lưu Layer-2 Response Cache (5 phút)\nvà trả ChatResponse;
+      else (Không)
+        :Hủy câu trả lời, trả NoContext an toàn;
+      endif
+    endif
+  endif
+endif
+
+|Frontend (AiChatbox)|
+:safeSource() lọc whitelist route:\n• Game: ^/store/games/{guid}$\n• Guide: 12 route công khai (cấm /admin);
+:Render văn bản thuần {{ reply.answer }}\nvà chip điều hướng nội bộ [routerLink];
+stop
+@enduml
+

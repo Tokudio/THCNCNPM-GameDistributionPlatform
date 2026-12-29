@@ -1,0 +1,59 @@
+@startuml activity_us01_mua_tai_game
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+
+|Người dùng|
+start
+:Đăng nhập và chọn trò chơi\nđang phát hành (Published);
+:Bấm "Mua ngay" hoặc "Nhận miễn phí";
+
+|Backend (OrderService / VnPayService)|
+:Kiểm tra trạng thái Published\nvà quyền sở hữu trong UserLibraries;
+if (Đã sở hữu game?) then (Có)
+  :Trả 409 Conflict\n(game_already_owned);
+  stop
+else (Chưa)
+  :Tính giá cuối cùng bằng\nOrderPricing.Total(Price, DiscountPercent);
+  :Tạo Order (hoặc tái sử dụng đơn Pending);
+endif
+
+if (Tổng tiền == 0 ₫?) then (Miễn phí)
+  :Đánh dấu Order = Paid,\ncấp quyền vào UserLibraries\nvà tạo Notification FreeClaim;
+else (Trả phí > 0 ₫)
+  |Người dùng|
+  :Chọn / chuyển đổi phương thức tại Checkout\n(VNPay | Ví của tôi | Thanh toán mô phỏng);
+  |Backend (OrderService / VnPayService)|
+  :Đánh dấu các lượt thanh toán Pending cũ là Failed\nvà tăng AttemptNumber;
+  :Thực hiện thanh toán\n(Xác thực chữ ký HMAC-SHA512 VNPay\nhoặc trừ Ví nguyên tử qua WalletBalanceWriter);
+  if (Thanh toán thành công?) then (Có)
+    :Commit Transaction: Payment = Succeeded,\nOrder = Paid, thêm UserLibraries,\ntạo Notification;
+  else (Thất bại)
+    :Ghi nhận Payment = Failed,\ngiữ Order = Pending để thử phương thức khác;
+    stop
+  endif
+endif
+
+|Người dùng|
+:Mở Thư viện (/library) và bấm "Tải game";
+
+|Backend (GameDownloadService / LocalGamePackageStorage)|
+:Xác minh sở hữu thực tế trong UserLibraries\ntheo JWT claim sub (chống IDOR);
+if (Còn sở hữu game?) then (Không / Đã hoàn tiền)
+  :Trả 404 Not Found\n(library_game_not_found);
+  stop
+else (Có)
+  if (Có gói .zip tùy chỉnh ngoài wwwroot\ntại App_Data/game-packages/{id}.zip?) then (Tầng 1)
+    :Kiểm tra không phải ReparsePoint,\nkích thước ≤ 50MB & cấu trúc ZipArchive hợp lệ;
+  elseif (Có gói demo cấu hình sẵn\ntại DemoPackages/?) then (Tầng 2)
+    :Mở và kiểm tra gói demo ≤ 8MB;
+  else (Tầng 3 - Fallback)
+    :Đóng gói động in-memory .zip chứa\nREADME.txt & game-manifest.json (UTC+7);
+  endif
+  :Stream tệp {slug}-GameVault.zip\n(Content-Disposition: attachment);
+endif
+
+|Người dùng|
+:Nhận và lưu tệp cài đặt .zip về máy;
+stop
+@enduml
+

@@ -124,6 +124,55 @@ public sealed class DeploymentStartupTests
         using var factory = new DeploymentTestFactory(settings: settings);
         Assert.Contains(expected, Assert.Throws<InvalidOperationException>(() => factory.CreateApiClient()).Message);
     }
+
+    [Fact]
+    public void OptInDockerInternalTlsPermitsTrustServerCertificateWhileStillRejectingUnencrypted()
+    {
+        using var allowed = new DeploymentTestFactory(settings: new Dictionary<string, string?>
+        {
+            ["Deployment:AllowDockerInternalSqlServerTls"] = "true",
+            ["ConnectionStrings:DefaultConnection"] = "Server=tcp:sqlserver,1433;Database=GameDistributionPlatform_Prod;User Id=sa;Password=Fixture!123;Encrypt=True;TrustServerCertificate=True;"
+        });
+        using var client = allowed.CreateApiClient();
+        Assert.NotNull(client);
+
+        using var unencrypted = new DeploymentTestFactory(settings: new Dictionary<string, string?>
+        {
+            ["Deployment:AllowDockerInternalSqlServerTls"] = "true",
+            ["ConnectionStrings:DefaultConnection"] = "Server=tcp:sqlserver,1433;Database=GameDistributionPlatform_Prod;User Id=sa;Password=Fixture!123;Encrypt=False;TrustServerCertificate=True;"
+        });
+        Assert.Contains("ConnectionStrings:DefaultConnection",
+            Assert.Throws<InvalidOperationException>(() => unencrypted.CreateApiClient()).Message);
+    }
+
+    [Fact]
+    public async Task OptInProductionSeedingInitializesRolesCategoriesAndFirstAdminIdempotently()
+    {
+        var connectionString = $"Data Source=prod-seed-{Guid.NewGuid():N};Mode=Memory;Cache=Shared;Pooling=False";
+        await using var anchor = new SqliteConnection(connectionString);
+        await anchor.OpenAsync();
+
+        var settings = new Dictionary<string, string?>
+        {
+            ["Database:SeedRolesAndDefaultData"] = "true",
+            ["Database:AllowProductionBootstrapAdmin"] = "true",
+            ["BootstrapAdmin:Email"] = "vps-admin@example.test",
+            ["BootstrapAdmin:Password"] = "StrongProd!123",
+            ["BootstrapAdmin:DisplayName"] = "VPS Admin",
+            ["Cors:AllowedOrigins:0"] = "https://gamevault.vercel.app"
+        };
+
+        for (var restart = 0; restart < 2; restart++)
+        {
+            using var factory = new DeploymentTestFactory("Production", settings, fixtureDatabase: connectionString);
+            using var client = factory.CreateApiClient();
+            await using var scope = factory.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(2, await db.Roles.CountAsync());
+            Assert.Equal(SeedConstants.DefaultCategories.Count, await db.Categories.CountAsync());
+            Assert.Single(await db.Users.ToListAsync());
+        }
+    }
 }
 
 internal sealed class DeploymentTestFactory(

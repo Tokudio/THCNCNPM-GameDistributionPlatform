@@ -195,8 +195,49 @@ public sealed class HybridKnowledgeRetrievalService(
         }
 
         var snapshot = new KnowledgeSnapshot(version, categoryGuide.Content, partsByKey, bm25Docs, indexedDocs);
+        await HydrateVectorsFromStoreAsync(partsByKey, cancellationToken);
         cache.Set(cacheKey, snapshot, DocumentSnapshotOptions);
         return snapshot;
+    }
+
+    private async Task HydrateVectorsFromStoreAsync(
+        IReadOnlyDictionary<string, CachedKnowledgePart> partsByKey,
+        CancellationToken cancellationToken)
+    {
+        if (!options.EnableVectorSearch || partsByKey.Count == 0)
+            return;
+
+        var identity = options.EmbeddingIdentity;
+        var persisted = await db.AiKnowledgeChunks.AsNoTracking()
+            .Where(row => row.EmbeddingModel == identity && row.EmbeddingDimensions == options.Dimensions)
+            .Take(KnowledgeCatalog.MaxChunks)
+            .Select(row => new
+            {
+                row.SourceType,
+                row.SourceId,
+                row.Ordinal,
+                row.ContentHash,
+                row.EmbeddingModel,
+                row.EmbeddingData
+            })
+            .ToListAsync(cancellationToken);
+
+        foreach (var row in persisted)
+        {
+            // Enforce ordinal model identity comparison (SQL Server may be case-insensitive)
+            if (!string.Equals(row.EmbeddingModel, identity, StringComparison.Ordinal))
+                continue;
+
+            var key = BuildPartKey(row.SourceType, row.SourceId, row.Ordinal);
+            if (!partsByKey.TryGetValue(key, out var entry) ||
+                !string.Equals(entry.Part.Hash, row.ContentHash, StringComparison.Ordinal) ||
+                !KnowledgeVectors.IsValid(row.EmbeddingData, options.Dimensions))
+            {
+                continue;
+            }
+
+            embeddingIndex.Preload(key, row.ContentHash, KnowledgeVectors.Decode(row.EmbeddingData, options.Dimensions));
+        }
     }
 
     private static IReadOnlyList<Bm25Hit> FilterLexicalHits(string question, IReadOnlyList<Bm25Hit> rawHits)

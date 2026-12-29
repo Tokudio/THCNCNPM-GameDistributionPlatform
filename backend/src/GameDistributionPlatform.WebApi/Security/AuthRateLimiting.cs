@@ -9,17 +9,23 @@ internal static class AuthRateLimiting
 {
     public const string Login = "auth-login";
     public const string Register = "auth-register";
+    public const string ForgotPassword = "auth-forgot-password";
+    public const string ResetPassword = "auth-reset-password";
     private const int BucketCount = 16_384;
 
     public static void AddAuthRateLimiting(this IServiceCollection services, IConfiguration configuration)
     {
         var login = ReadPolicy(configuration.GetSection("AuthRateLimiting:Login"), 5, 60);
         var register = ReadPolicy(configuration.GetSection("AuthRateLimiting:Register"), 3, 300);
+        var forgotPassword = ReadPolicy(configuration.GetSection("AuthRateLimiting:ForgotPassword"), 5, 300);
+        var resetPassword = ReadPolicy(configuration.GetSection("AuthRateLimiting:ResetPassword"), 10, 300);
 
         services.AddRateLimiter(options =>
         {
             options.AddPolicy(Login, context => ForRemoteAddress(context, login));
             options.AddPolicy(Register, context => ForRemoteAddress(context, register));
+            options.AddPolicy(ForgotPassword, context => ForRemoteAddress(context, forgotPassword));
+            options.AddPolicy(ResetPassword, context => ForRemoteAddress(context, resetPassword));
             options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
             options.OnRejected = async (context, cancellationToken) =>
             {

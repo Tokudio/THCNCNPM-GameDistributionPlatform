@@ -101,7 +101,9 @@ public sealed class GameService(AppDbContext db, IAiKnowledgeCacheInvalidator? a
             .Skip((query.PageNumber - 1) * query.PageSize).Take(query.PageSize)
             .Select(game => new GameSummaryResponse(
                 game.Id, game.Title, game.Slug, game.Price, game.Currency, game.DiscountPercent,
-                game.Status, game.CoverImageUrl, game.CreatedAt, game.UpdatedAt))
+                game.Status, game.CoverImageUrl,
+                DateTime.SpecifyKind(game.CreatedAt, DateTimeKind.Utc),
+                game.UpdatedAt.HasValue ? DateTime.SpecifyKind(game.UpdatedAt.Value, DateTimeKind.Utc) : null))
             .ToListAsync(cancellationToken);
 
         return new PageResponse<GameSummaryResponse>(query.PageNumber, query.PageSize, count,
@@ -276,10 +278,17 @@ public sealed class GameService(AppDbContext db, IAiKnowledgeCacheInvalidator? a
     private static GameResponse ToResponse(Game game, bool includeInactiveCategories) =>
         new(game.Id, game.Title, game.Slug, game.Description, game.Price, game.Currency, game.DiscountPercent,
             game.Status, game.CoverImageUrl, game.BannerImageUrl, game.TrailerUrl, game.Publisher, game.Developer,
-            game.ReleaseDate, game.MinimumRequirements, game.RecommendedRequirements, game.CreatedAt, game.UpdatedAt,
+            game.ReleaseDate, game.MinimumRequirements, game.RecommendedRequirements,
+            SpecifyUtc(game.CreatedAt), SpecifyUtc(game.UpdatedAt),
             game.GameCategories.Select(link => link.Category)
                 .Where(category => includeInactiveCategories || category.IsActive)
                 .OrderBy(category => category.Name).ThenBy(category => category.Id).Select(CategoryService.ToResponse).ToArray(),
             game.Media.OrderBy(item => item.DisplayOrder).ThenBy(item => item.Id)
                 .Select(item => new GameMediaResponse(item.Id, item.MediaUrl, item.Type, item.DisplayOrder)).ToArray());
+
+    private static DateTime SpecifyUtc(DateTime value) =>
+        value.Kind == DateTimeKind.Utc ? value : DateTime.SpecifyKind(value, DateTimeKind.Utc);
+
+    private static DateTime? SpecifyUtc(DateTime? value) =>
+        value.HasValue ? SpecifyUtc(value.Value) : null;
 }

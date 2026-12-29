@@ -72,12 +72,12 @@
                   <span>{{ item.userDisplayName }} ({{ item.userEmail }})</span>
                 </div>
                 <div class="meta-row times">
-                  <span>Mua lúc <time [attr.datetime]="item.purchasedAt">{{ item.purchasedAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  <span>Mua lúc <time [attr.datetime]="item.purchasedAt">{{ item.purchasedAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></span>
                   <span>·</span>
-                  <span>Yêu cầu lúc <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  <span>Yêu cầu lúc <time [attr.datetime]="item.createdAt">{{ item.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></span>
                   @if (item.reviewedAt) {
                     <span>·</span>
-                    <span>Xử lý lúc <time [attr.datetime]="item.reviewedAt">{{ item.reviewedAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                    <span>Xử lý lúc <time [attr.datetime]="item.reviewedAt">{{ item.reviewedAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></span>
                   }
                 </div>
               </div>

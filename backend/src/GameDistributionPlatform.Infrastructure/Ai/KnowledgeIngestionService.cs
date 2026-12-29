@@ -10,8 +10,14 @@ public sealed class KnowledgeIndexGate
     internal SemaphoreSlim Lock { get; } = new(1, 1);
 }
 
-public sealed class KnowledgeIngestionService(AppDbContext db, IEmbeddingService embeddings, AiOptions options,
-    TimeProvider clock, KnowledgeIndexGate gate, IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null) : IKnowledgeIngestionService
+public sealed class KnowledgeIngestionService(
+    AppDbContext db,
+    IEmbeddingService embeddings,
+    AiOptions options,
+    TimeProvider clock,
+    KnowledgeIndexGate gate,
+    IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null,
+    InMemoryEmbeddingIndex? embeddingIndex = null) : IKnowledgeIngestionService
 {
     public async Task<KnowledgeIndexResult> ReindexAsync(CancellationToken cancellationToken)
     {
@@ -97,6 +103,17 @@ public sealed class KnowledgeIngestionService(AppDbContext db, IEmbeddingService
 
         db.AiKnowledgeChunks.RemoveRange(existing.Values);
         await db.SaveChangesAsync(ct);
+
+        if (embeddingIndex is not null)
+        {
+            for (var index = 0; index < changes.Count; index++)
+            {
+                var part = changes[index].Part;
+                var key = HybridKnowledgeRetrievalService.BuildPartKey(part.Document.Type, part.Document.Id, part.Ordinal);
+                embeddingIndex.Preload(key, part.Hash, newVectors[index]);
+            }
+        }
+
         aiCacheInvalidator?.Invalidate();
         return new(changes.Count, parts.Length - changes.Count, existing.Count);
     }

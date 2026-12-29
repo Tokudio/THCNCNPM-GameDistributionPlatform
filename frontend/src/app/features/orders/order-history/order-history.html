@@ -70,10 +70,10 @@
                   <span class="payment-method">{{ paymentMethodLabel(order) }}</span>
                 </div>
                 <div class="meta-line time-line">
-                  <span>Tạo lúc <time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                  <span>Tạo lúc <time [attr.datetime]="order.createdAt">{{ order.createdAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></span>
                   @if (order.paidAt) {
                     <span class="dot" aria-hidden="true">·</span>
-                    <span>Hoàn tất <time [attr.datetime]="order.paidAt">{{ order.paidAt | date:'dd/MM/yyyy HH:mm' }}</time></span>
+                    <span>Hoàn tất <time [attr.datetime]="order.paidAt">{{ order.paidAt | date:'dd/MM/yyyy HH:mm':'+0700' }}</time></span>
                   }
                 </div>
 

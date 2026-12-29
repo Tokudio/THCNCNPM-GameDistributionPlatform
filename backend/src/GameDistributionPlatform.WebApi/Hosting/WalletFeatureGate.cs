@@ -180,7 +180,7 @@ internal sealed class SqlServerWalletDatabaseGuard(WalletOptions options, Wallet
         if (!options.Enabled)
             throw WalletException.NotFound("wallet_unavailable", "Wallet is unavailable.");
         var mainTarget = string.Equals(options.AllowedCatalog, LocalMainWalletHosting.Catalog, StringComparison.OrdinalIgnoreCase);
-        if (!host.LocalEnvironment || host.PublishedDemo || !db.Database.IsSqlServer() ||
+        if (host.PublishedDemo || !db.Database.IsSqlServer() ||
             string.IsNullOrWhiteSpace(options.AllowedServer) || string.IsNullOrWhiteSpace(options.AllowedCatalog) ||
             options.AllowedServer != options.AllowedServer.Trim() || options.AllowedCatalog != options.AllowedCatalog.Trim() ||
             mainTarget != host.LocalMainDevelopment || ProtectedCatalogs.Contains(options.AllowedCatalog) ||

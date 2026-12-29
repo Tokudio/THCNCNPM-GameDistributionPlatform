@@ -17,7 +17,7 @@ public sealed class SmtpOptions
     public string FromEmail { get; set; } = string.Empty;
     public string FromName { get; set; } = "GameVault";
     public bool EnableSsl { get; set; } = true;
-    public bool UseDevelopmentConsoleFallback { get; set; } = true;
+    public bool UseDevelopmentConsoleFallback { get; set; } = false;
 
     public bool IsConfigured =>
         !string.IsNullOrWhiteSpace(Host) &&
@@ -26,6 +26,8 @@ public sealed class SmtpOptions
         !string.IsNullOrWhiteSpace(Password) &&
         !string.IsNullOrWhiteSpace(FromEmail);
 }
+
+public sealed record EmailEnvironmentSafety(bool AllowConsoleFallback);
 
 public interface IEmailSender
 {

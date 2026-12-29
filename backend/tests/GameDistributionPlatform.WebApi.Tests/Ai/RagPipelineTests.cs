@@ -183,7 +183,7 @@ public sealed class RagPipelineTests : IDisposable
         var gemini = new AiOptions
         {
             Provider = "Gemini", ApiKey = "fixture", FreeTierConfirmed = true, Dimensions = 8,
-            EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-3.5-flash-lite"
+            EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-2.5-flash-lite"
         };
         var retrieval = new KnowledgeRetrievalService(db, provider, gemini);
         var calls = provider.Inputs.Count;
@@ -239,7 +239,7 @@ public sealed class RagPipelineTests : IDisposable
         var gemini = new AiOptions
         {
             Provider = "Gemini", ApiKey = "fixture", FreeTierConfirmed = true, Dimensions = 8,
-            EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-3.5-flash-lite"
+            EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-2.5-flash-lite"
         };
         var failingProvider = new TestEmbeddings { FailAfterBatches = 1 };
         var index = new KnowledgeIngestionService(db, failingProvider, gemini, TimeProvider.System, new());

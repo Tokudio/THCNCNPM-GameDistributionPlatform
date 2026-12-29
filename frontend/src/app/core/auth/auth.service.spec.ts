@@ -1,8 +1,10 @@
 import { HttpClient, HttpContext, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { AUTH_API, REQUIRES_AUTH } from './auth-api';
+import { postLoginUrl } from './auth.guards';
 import { authInterceptor, shouldAttachBearerToken } from './auth.interceptor';
 import { AuthResponse } from './auth.models';
 import { AuthService } from './auth.service';
@@ -216,5 +218,24 @@ describe('AuthService and authInterceptor', () => {
     expect(auth.isAuthenticated()).toBe(false);
     expect(auth.currentUser()).toBeNull();
     expect(sessionStorage.getItem(storageKey)).toBeNull();
+  });
+
+  it('preserves safe post-login return URLs including VNPay return, orders, support, and admin pages', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const router = TestBed.inject(Router);
+
+    for (const allowed of [
+      '/checkout/vnpay-return?vnp_TxnRef=abc123&vnp_ResponseCode=00',
+      '/orders',
+      '/support',
+      '/admin/refunds',
+      '/admin/support',
+      '/admin/wallet-topups',
+    ]) {
+      expect(router.serializeUrl(postLoginUrl(router, allowed))).toBe(allowed);
+    }
+
+    expect(router.serializeUrl(postLoginUrl(router, 'https://evil.example/checkout/vnpay-return'))).toBe('/profile');
   });
 });

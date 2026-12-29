@@ -9,7 +9,7 @@
           <strong class="title">{{ item.title }}</strong>
         }
         <p>{{ item.message }}</p>
-        <time [attr.datetime]="item.createdAtUtc">{{ item.createdAtUtc | date: 'dd/MM/yyyy, HH:mm' }}</time>
+        <time [attr.datetime]="item.createdAtUtc">{{ item.createdAtUtc | date: 'dd/MM/yyyy, HH:mm':'+0700' }}</time>
       </div>
       @if (!item.isRead) {
         <button class="button button-quiet" type="button" [disabled]="disabled()" (click)="read.emit(item)">

@@ -4,8 +4,14 @@
 
 # Visual Studio
 .vs/
+backend/.vs/
 *.user
 *.suo
+
+# Logs & runtime uploads / packages
+*.log
+backend/src/GameDistributionPlatform.WebApi/wwwroot/uploads/
+backend/src/GameDistributionPlatform.WebApi/App_Data/game-packages/
 
 # Node.js / Angular
 node_modules/

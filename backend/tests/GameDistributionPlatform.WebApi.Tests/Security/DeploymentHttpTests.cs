@@ -99,6 +99,31 @@ public sealed class DeploymentHttpTests
     }
 
     [Fact]
+    public async Task ProductionAllowsLoopbackHttpHealthProbeForDockerHealthcheck()
+    {
+        using var factory = new DeploymentTestFactory(settings: new Dictionary<string, string?> { ["HTTPS_PORT"] = "" });
+        var loopbackHealth = await factory.Server.SendAsync(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Loopback;
+            context.Request.Scheme = "http";
+            context.Request.Host = new HostString(DeploymentTestFactory.Host);
+            context.Request.Method = "GET";
+            context.Request.Path = "/health/live";
+        });
+        Assert.Equal(StatusCodes.Status200OK, loopbackHealth.Response.StatusCode);
+
+        var remoteHealth = await factory.Server.SendAsync(context =>
+        {
+            context.Connection.RemoteIpAddress = IPAddress.Parse(ClientAddress);
+            context.Request.Scheme = "http";
+            context.Request.Host = new HostString(DeploymentTestFactory.Host);
+            context.Request.Method = "GET";
+            context.Request.Path = "/health/live";
+        });
+        Assert.Equal(StatusCodes.Status400BadRequest, remoteHealth.Response.StatusCode);
+    }
+
+    [Fact]
     public async Task AllowedHostsUsesActualHostAndIgnoresForwardedHost()
     {
         using var factory = new DeploymentTestFactory(settings: new Dictionary<string, string?>

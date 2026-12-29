@@ -1,0 +1,37 @@
+flowchart LR
+  subgraph DataSync["Luồng đồng bộ tri thức & Tự động hủy Cache"]
+    AdminEdit["Admin CRUD Game / Category\n(GameService / CategoryService)"] -->|"Invalidate()\nInterlocked.Increment"| Version["AiKnowledgeCacheInvalidator\n(CurrentVersion = vN)"]
+    SQL_Source[("SQL Server:\nGames (Published)\n+ Categories (IsActive)")] --> Snapshot["KnowledgeCatalog\n• Game Documents + Cấu hình\n• 19 Static Guides + 1 Category Guide\n• Split ≤ 800 ký tự + SHA-256 Hash"]
+    Version --> SnapCache["Layer-1 Document Snapshot Cache\n(IMemoryCache: ai:hybrid:docs:vN, TTL 10p)"]
+    Snapshot --> SnapCache
+    SnapCache --> VecCache["Document Vector Cache\n(IMemoryCache: ai:demb:key:hash\nSliding 30p / Max 2h)"]
+  end
+
+  subgraph QueryPipe["Luồng xử lý truy vấn Online (RagChatService.AskAsync)"]
+    Q["Câu hỏi người dùng\n+ History (≤ 4 lượt)"] --> Pre["1. Tiền kiểm & Guardrails\n• Length 2..500\n• Chặn PII (Email/JWT/API Key)\n• ValidateAndSliceHistory"]
+    Pre --> Classifier["2. AiIntentClassifier\n(Tiếng Việt có dấu & FoldVietnamese)"]
+
+    Classifier -->|"Chào hỏi / 19+ Hướng dẫn /\nTính năng chưa hỗ trợ /\nPrivacy* / OutOfScope"| B1["Nhánh 1: Local Handler\nAiConversationHandler\n(0 LLM, 0 Quota)"]
+    Classifier -->|"Đếm game / Miễn phí / Sale /\nRẻ-Đắt nhất / Cấu hình /\nSo sánh / Follow-up đa lượt"| B2["Nhánh 2: SQL Live Discovery\nAiContextResolver +\nAiGameDiscoveryService\n(0 LLM, 0 Quota)"]
+    Classifier -->|"Câu hỏi mở /\nTìm kiếm ngữ nghĩa"| L2Check{"3. Layer-2 Response Cache\nai:rag:resp:vN:query\n(chỉ standalone)"}
+
+    L2Check -->|"Hit"| Out["Trả JSON {answer, sources}\n→ Frontend safeSource() Whitelist"]
+    L2Check -->|"Miss (Trừ Quota, Deadline 38s)"| B3
+
+    subgraph B3["Nhánh 3: Hybrid Retrieval + Grounded Generation"]
+      direction TB
+      SnapCache -.-> BM25["Okapi BM25 Scorer\nk1=1.5, b=0.75, Title x2\nScore ≥ 0.65"]
+      SnapCache -.-> Vec["InMemoryEmbeddingIndex\nGemini embedContent (4s)\nCosine ≥ 0.35"]
+      Vec -.->|"Timeout / Lỗi / Tắt → Rỗng\n(Graceful Fallback)"| RRF
+      BM25 --> RRF["RRF Fusion (k = 60)\n1/(60+r_BM25) + 1/(60+r_Vec)\nTop-K ≤ 4, ≤ 4.500 ký tự\n+ Ghép giá sau giảm live"]
+      Vec --> RRF
+      RRF --> LLM["GeminiProvider.CompleteAsync\n(22s, JSON Schema strict:\nanswer + sourceIds)"]
+      LLM --> Post["Hậu kiểm Anti-Hallucination\n• !IsUnsafeOutput (cấm URL/HTML)\n• sourceIds hợp lệ\n• AreCurrentAsync() khớp SQL"]
+    end
+
+    B1 --> Out
+    B2 --> Out
+    Post -->|"Đạt"| Out
+    Post -->|"Không đạt"| NoCtx["Fallback an toàn: NoContext"]
+  end
+

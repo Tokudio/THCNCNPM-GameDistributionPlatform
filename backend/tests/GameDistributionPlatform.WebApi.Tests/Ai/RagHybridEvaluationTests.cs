@@ -7,6 +7,7 @@ using GameDistributionPlatform.Infrastructure.Ai;
 using GameDistributionPlatform.Infrastructure.Data;
 using GameDistributionPlatform.Infrastructure.Services;
 using GameDistributionPlatform.WebApi.Tests.Fixtures;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
@@ -24,7 +25,7 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
         ApiKey = "offline-eval-fixture",
         FreeTierConfirmed = true,
         EmbeddingModel = "gemini-embedding-001",
-        ChatModel = "gemini-3.5-flash-lite",
+        ChatModel = "gemini-2.5-flash-lite",
         Dimensions = 12,
         TopK = 3,
         MinimumSimilarity = 0.35,
@@ -265,6 +266,217 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
         Assert.NotNull(sp.GetRequiredService<InMemoryEmbeddingIndex>());
         Assert.NotNull(sp.GetRequiredService<ITextEmbeddingProvider>());
         Assert.NotNull(sp.GetRequiredService<IMemoryCache>());
+    }
+
+    [Fact]
+    public async Task IsUnsafeOutput_AllowsNaturalVietnameseSlashesWhileBlockingSensitivePathsAndUrls()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rpg = AddCategory(db, "Action", Guid.Parse("30000000-0000-0000-0000-000000000009"));
+        AddGame(db, "Action RPG Showcase", 120_000m, 0, [rpg],
+            "Trò chơi nhập vai hành động khám phá hầm ngục kỳ ảo.",
+            id: Guid.Parse("40000000-0000-0000-0000-000000000009"));
+        await db.SaveChangesAsync();
+
+        using var memoryCache = new MemoryCache(new MemoryCacheOptions());
+        var invalidator = new AiKnowledgeCacheInvalidator();
+        using var index = new InMemoryEmbeddingIndex(memoryCache, EvalOptions);
+        var retrieval = new HybridKnowledgeRetrievalService(
+            db, EvalOptions, memoryCache, invalidator, index, new CountingFakeSemanticEmbeddingProvider());
+        var completion = new ConfigurableCompletion();
+        var discovery = new AiGameDiscoveryService(db, new AiContextResolver(db));
+        var rag = new RagChatService(EvalOptions, retrieval, completion, discovery);
+
+        // Safe Vietnamese/gaming slash phrases must pass output validation
+        foreach (var safeAnswer in new[]
+        {
+            "GameVault hỗ trợ thanh toán qua VNPay/Ví và chuyển chế độ Sáng/Tối.",
+            "Thể loại Action/RPG chạy mượt trên PC/Laptop với cấu hình Tối thiểu/Đề nghị.",
+            "Tựa game Fate/Stay đạt điểm đánh giá 9/10."
+        })
+        {
+            completion.Answer = safeAnswer;
+            var ok = await rag.AskAsync(new("Gợi ý game hầm ngục kỳ ảo"), default);
+            Assert.Equal(safeAnswer, ok.Answer);
+            Assert.NotEmpty(ok.Sources);
+        }
+
+        // External URLs, HTML/script tags, backslashes, and internal/admin routes must be blocked
+        foreach (var unsafeAnswer in new[]
+        {
+            "Truy cập https://evil.example để tải.",
+            "Xem quản trị tại /admin/games ngay.",
+            "Gọi endpoint /api/v1/admin/users để xem.",
+            "Đọc tệp C:\\Windows\\System32\\config.",
+            "Cảnh báo <script>alert(1)</script>.",
+            "Mở www.phishing.com để nhận quà."
+        })
+        {
+            completion.Answer = unsafeAnswer;
+            var blocked = await rag.AskAsync(new("Gợi ý game hầm ngục kỳ ảo"), default);
+            Assert.Empty(blocked.Sources);
+            Assert.DoesNotContain(unsafeAnswer, blocked.Answer, StringComparison.Ordinal);
+        }
+    }
+
+    [Fact]
+    public async Task UnaccentedVietnamese_RoutesPrivacyFollowUpAndDirectLookupToZeroLlm()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var strat = AddCategory(db, "Strategy", Guid.Parse("30000000-0000-0000-0000-000000000001"));
+        var tiny = AddGame(db, "Tiny Tactics", 49_000m, 0, [strat],
+            "Chiến thuật theo lượt nhẹ nhàng cho máy văn phòng.",
+            "Windows 10, RAM 2GB", "Windows 11, RAM 4GB",
+            Guid.Parse("40000000-0000-0000-0000-000000000001"));
+        await db.SaveChangesAsync();
+
+        using var memoryCache = new MemoryCache(new MemoryCacheOptions());
+        var invalidator = new AiKnowledgeCacheInvalidator();
+        var index = new InMemoryEmbeddingIndex(memoryCache, EvalOptions);
+        var retrieval = new HybridKnowledgeRetrievalService(
+            db, EvalOptions, memoryCache, invalidator, index, new CountingFakeSemanticEmbeddingProvider());
+        var completion = new EchoContextPriceCompletion();
+        var discovery = new AiGameDiscoveryService(db, new AiContextResolver(db));
+        var rag = new RagChatService(EvalOptions, retrieval, completion, discovery,
+            cache: memoryCache, cacheInvalidator: invalidator);
+
+        // 1. Unaccented privacy guardrails (other user + personal wallet/orders/library)
+        var otherUser = await rag.AskAsync(new("so du vi cua nguoi dung khac"), default);
+        Assert.Contains("quyền riêng tư", otherUser.Answer, StringComparison.OrdinalIgnoreCase);
+        Assert.Empty(otherUser.Sources);
+
+        var myWallet = await rag.AskAsync(new("vi cua toi con bao nhieu"), default);
+        Assert.Contains("/wallet", myWallet.Answer);
+
+        var myOrders = await rag.AskAsync(new("don hang cua toi dau"), default);
+        Assert.Contains("/orders", myOrders.Answer);
+
+        // 2. Unaccented direct SQL lookup
+        var directPrice = await rag.AskAsync(new("Tiny Tactics gia bao nhieu"), default);
+        Assert.Contains("49.000 ₫", directPrice.Answer);
+
+        var directAvail = await rag.AskAsync(new("Tiny Tactics co dang phat hanh khong"), default);
+        Assert.Contains("Tiny Tactics", directAvail.Answer);
+
+        // 3. Unaccented contextual follow-up referencing prior game turn
+        var history = new[]
+        {
+            new ChatHistoryTurn("Tiny Tactics gia bao nhieu", directPrice.Answer, directPrice.Sources)
+        };
+        var followUpPrice = await rag.AskAsync(new("gia cua no bao nhieu", history), default);
+        Assert.Contains("49.000 ₫", followUpPrice.Answer);
+
+        var followUpFree = await rag.AskAsync(new("no co mien phi khong", history), default);
+        Assert.Contains("49.000 ₫", followUpFree.Answer);
+
+        Assert.Equal(0, completion.Calls);
+    }
+
+    [Fact]
+    public async Task InMemoryEmbeddingIndex_CoalescesConcurrentColdStartRequestsAndHydratesFromDatabase()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rpg = AddCategory(db, "RPG", Guid.Parse("30000000-0000-0000-0000-000000000002"));
+        var game = AddGame(db, "Skyline ColdStart", 120_000m, 0, [rpg],
+            "Thiết kế siêu đô thị tương lai và hạ tầng giao thông hiện đại.",
+            id: Guid.Parse("40000000-0000-0000-0000-000000000002"));
+        await db.SaveChangesAsync();
+
+        // 1. Concurrent cold-start requests must coalesce document embedding via single-flight lock
+        using var memoryCache = new MemoryCache(new MemoryCacheOptions());
+        var embeddingProvider = new DelayedBatchCountingEmbeddingProvider();
+        using var index = new InMemoryEmbeddingIndex(memoryCache, EvalOptions);
+        var docs = new[]
+        {
+            new IndexedDocument("Game:cold:0", "HASH-1", "Skyline ColdStart đô thị"),
+            new IndexedDocument("Game:cold:1", "HASH-2", "Echoes Aether kỳ ảo"),
+            new IndexedDocument("Game:cold:2", "HASH-3", "Midnight Signal trinh thám")
+        };
+
+        var concurrent = await Task.WhenAll(
+            index.SearchAsync("quy hoạch đô thị", docs, embeddingProvider),
+            index.SearchAsync("trinh thám kỳ bí", docs, embeddingProvider),
+            index.SearchAsync("phiêu lưu kỳ ảo", docs, embeddingProvider));
+
+        Assert.All(concurrent, hits => Assert.NotEmpty(hits));
+        Assert.Equal(1, embeddingProvider.BatchCalls);
+        Assert.Equal(docs.Length, embeddingProvider.DocumentItemsEmbedded);
+
+        // 2. Reindex persists vectors to AiKnowledgeChunks; a brand-new cold cache hydrates from SQL with 0 doc embedding calls!
+        var seedProvider = new CountingFakeSemanticEmbeddingProvider();
+        var ingestionOptions = new AiOptions
+        {
+            Provider = EvalOptions.Provider,
+            ApiKey = EvalOptions.ApiKey,
+            FreeTierConfirmed = EvalOptions.FreeTierConfirmed,
+            EmbeddingModel = EvalOptions.EmbeddingModel,
+            ChatModel = EvalOptions.ChatModel,
+            Dimensions = 14,
+            TopK = EvalOptions.TopK,
+            MinimumSimilarity = EvalOptions.MinimumSimilarity,
+            EnableVectorSearch = true,
+            EnableResponseCache = true,
+            RrfK = EvalOptions.RrfK
+        };
+        var reindexResult = await new KnowledgeIngestionService(
+            db, seedProvider, ingestionOptions, TimeProvider.System, new()).ReindexAsync(default);
+        Assert.True(reindexResult.Embedded > 0);
+
+        using var coldCache = new MemoryCache(new MemoryCacheOptions());
+        using var coldIndex = new InMemoryEmbeddingIndex(coldCache, ingestionOptions);
+        var invalidator = new AiKnowledgeCacheInvalidator();
+        var spyProvider = new CountingFakeSemanticEmbeddingProvider();
+        var retrieval = new HybridKnowledgeRetrievalService(
+            db, ingestionOptions, coldCache, invalidator, coldIndex, spyProvider);
+
+        var breakdown = await retrieval.EvaluateRetrievalAsync("quy hoạch siêu đô thị giao thông", default);
+        Assert.True(breakdown.VectorSearchUsed);
+        Assert.Equal(0, spyProvider.DocumentCalls);
+        Assert.Equal(1, spyProvider.QueryCalls);
+        var key = HybridKnowledgeRetrievalService.BuildPartKey("Game", game.Id, 0);
+        Assert.Contains(key, breakdown.HybridTopKKeys);
+    }
+
+    [Fact]
+    public async Task Layer2ResponseCache_DoesNotCacheDegradedBm25OnlyResponsesWhenVectorSearchFails()
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var rpg = AddCategory(db, "RPG", Guid.Parse("30000000-0000-0000-0000-000000000003"));
+        AddGame(db, "Echoes Fallback Test", 150_000m, 0, [rpg],
+            "Phiêu lưu kỳ ảo khám phá cổ vật ma pháp trong thế giới giả tưởng.",
+            id: Guid.Parse("40000000-0000-0000-0000-000000000003"));
+        await db.SaveChangesAsync();
+
+        using var memoryCache = new MemoryCache(new MemoryCacheOptions());
+        var invalidator = new AiKnowledgeCacheInvalidator();
+        using var index = new InMemoryEmbeddingIndex(memoryCache, EvalOptions);
+        var toggleableProvider = new ToggleableEmbeddingProvider(new CountingFakeSemanticEmbeddingProvider()) { Fail = true };
+        var retrieval = new HybridKnowledgeRetrievalService(
+            db, EvalOptions, memoryCache, invalidator, index, toggleableProvider);
+        var completion = new EchoContextPriceCompletion();
+        var discovery = new AiGameDiscoveryService(db, new AiContextResolver(db));
+        var rag = new RagChatService(EvalOptions, retrieval, completion, discovery,
+            cache: memoryCache, cacheInvalidator: invalidator);
+
+        // 1st call: embedding fails -> degrades to BM25-only -> MUST NOT populate Layer-2 response cache
+        var degraded = await rag.AskAsync(new("Gợi ý game khám phá cổ vật ma pháp"), default);
+        Assert.NotEmpty(degraded.Sources);
+        Assert.Equal(1, completion.Calls);
+
+        // Embedding recovers -> 2nd identical call MUST NOT hit poisoned cache; runs full Hybrid and THEN caches
+        toggleableProvider.Fail = false;
+        var recovered = await rag.AskAsync(new("Gợi ý game khám phá cổ vật ma pháp"), default);
+        Assert.NotEmpty(recovered.Sources);
+        Assert.Equal(2, completion.Calls);
+
+        // 3rd identical call -> hits clean Hybrid Layer-2 cache -> 0 additional completion calls!
+        var cached = await rag.AskAsync(new("Gợi ý game khám phá cổ vật ma pháp"), default);
+        Assert.Equal(recovered.Answer, cached.Answer);
+        Assert.Equal(2, completion.Calls);
     }
 
     #endregion
@@ -600,10 +812,22 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
     /// Controlled offline semantic embedding provider mapping Vietnamese/English concepts and synonyms
     /// onto a deterministic 12-dimensional unit vector space.
     /// </summary>
-    private sealed class CountingFakeSemanticEmbeddingProvider : ITextEmbeddingProvider
+    private sealed class CountingFakeSemanticEmbeddingProvider : ITextEmbeddingProvider, IEmbeddingService
     {
         public int QueryCalls { get; private set; }
         public int DocumentCalls { get; private set; }
+
+        public Task<float[][]> EmbedAsync(IReadOnlyList<string> input, EmbeddingTask task, CancellationToken cancellationToken)
+        {
+            var results = new float[input.Count][];
+            for (var i = 0; i < input.Count; i++)
+            {
+                if (task == EmbeddingTask.Query) QueryCalls++;
+                else DocumentCalls++;
+                results[i] = Embed(input[i], task);
+            }
+            return Task.FromResult(results);
+        }
 
         private static readonly (int Axis, string[] Signals)[] ConceptAxes =
         [
@@ -707,6 +931,53 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
 
         public Task<IReadOnlyList<float[]?>> GenerateEmbeddingsAsync(IReadOnlyList<string> texts, EmbeddingTask task = EmbeddingTask.Document, CancellationToken ct = default) =>
             Task.FromResult<IReadOnlyList<float[]?>>(new float[]?[texts.Count]);
+    }
+
+    private sealed class DelayedBatchCountingEmbeddingProvider : ITextEmbeddingProvider
+    {
+        private int _batchCalls;
+        private int _documentItems;
+        public int BatchCalls => Volatile.Read(ref _batchCalls);
+        public int DocumentItemsEmbedded => Volatile.Read(ref _documentItems);
+
+        public Task<float[]?> GenerateEmbeddingAsync(string text, EmbeddingTask task = EmbeddingTask.Document, CancellationToken ct = default)
+        {
+            var vec = new float[EvalOptions.Dimensions];
+            vec[0] = 1f;
+            return Task.FromResult<float[]?>(vec);
+        }
+
+        public async Task<IReadOnlyList<float[]?>> GenerateEmbeddingsAsync(IReadOnlyList<string> texts, EmbeddingTask task = EmbeddingTask.Document, CancellationToken ct = default)
+        {
+            Interlocked.Increment(ref _batchCalls);
+            Interlocked.Add(ref _documentItems, texts.Count);
+            await Task.Delay(60, ct);
+            var vec = new float[EvalOptions.Dimensions];
+            vec[0] = 1f;
+            return texts.Select(_ => (float[]?)vec).ToArray();
+        }
+    }
+
+    private sealed class ToggleableEmbeddingProvider(ITextEmbeddingProvider inner) : ITextEmbeddingProvider
+    {
+        public bool Fail { get; set; }
+
+        public Task<float[]?> GenerateEmbeddingAsync(string text, EmbeddingTask task = EmbeddingTask.Document, CancellationToken ct = default) =>
+            Fail ? Task.FromResult<float[]?>(null) : inner.GenerateEmbeddingAsync(text, task, ct);
+
+        public Task<IReadOnlyList<float[]?>> GenerateEmbeddingsAsync(IReadOnlyList<string> texts, EmbeddingTask task = EmbeddingTask.Document, CancellationToken ct = default) =>
+            Fail ? Task.FromResult<IReadOnlyList<float[]?>>(new float[]?[texts.Count]) : inner.GenerateEmbeddingsAsync(texts, task, ct);
+    }
+
+    private sealed class ConfigurableCompletion : IChatCompletionService
+    {
+        public string Answer { get; set; } = string.Empty;
+
+        public Task<ChatCompletion> CompleteAsync(
+            string question,
+            IReadOnlyList<KnowledgeContext> context,
+            CancellationToken cancellationToken) =>
+            Task.FromResult(new ChatCompletion(Answer, [1]));
     }
 
     private sealed class EchoContextPriceCompletion : IChatCompletionService

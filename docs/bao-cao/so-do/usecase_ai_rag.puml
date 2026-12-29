@@ -1,0 +1,38 @@
+@startuml usecase_ai_rag
+left to right direction
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+
+actor "Khách vãng lai /\nNgười dùng" as User
+actor "Quản trị viên\n(Admin)" as Admin
+actor "Google Gemini API\n(Embedding & LLM)" as Gemini <<External>>
+
+rectangle "Phân hệ Trợ lý AI Hybrid RAG (GameVault AI Assistant)" {
+  usecase "Giao tiếp xã giao & Hỏi đáp\nhướng dẫn tính năng (0 LLM)" as UC_Local
+  usecase "Tra cứu dữ liệu cấu trúc SQL\n(Đếm game, rẻ/đắt nhất, miễn phí,\nsale, cấu hình, so sánh 2 game)" as UC_Sql
+  usecase "Hỏi tiếp nối theo ngữ cảnh\nđa lượt (≤ 4 lượt gần nhất)" as UC_Context
+  usecase "Tìm kiếm ngữ nghĩa mở & Gợi ý\ngame (Hybrid BM25 + Vector + RRF)" as UC_Hybrid
+  usecase "Kiểm duyệt bảo mật & Chống ảo giác\n(Chặn PII, Out-of-Scope, Whitelist Route)" as UC_Guard
+  usecase "Chuyển tiếp nhanh sang\nChat trực tiếp với Admin (/support)" as UC_Escalate
+  usecase "Tự động hủy cache tri thức khi\ncập nhật Game / Category" as UC_Invalidate
+  usecase "Kích hoạt lập chỉ mục tri thức\n(POST /api/v1/ai/knowledge/reindex)" as UC_Reindex
+}
+
+User --> UC_Local
+User --> UC_Sql
+User --> UC_Context
+User --> UC_Hybrid
+User --> UC_Escalate
+
+UC_Local ..> UC_Guard : <<include>>
+UC_Sql ..> UC_Guard : <<include>>
+UC_Context ..> UC_Sql : <<extend>>
+UC_Hybrid ..> UC_Guard : <<include>>
+UC_Hybrid --> Gemini
+
+Admin --> UC_Reindex
+Admin ..> UC_Invalidate : <<trigger via\nGame/Category CRUD>>
+UC_Reindex --> Gemini
+@enduml
+

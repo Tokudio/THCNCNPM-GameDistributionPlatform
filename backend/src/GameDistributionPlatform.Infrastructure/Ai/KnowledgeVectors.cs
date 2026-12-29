@@ -28,6 +28,14 @@ internal static class KnowledgeVectors
         return data;
     }
 
+    public static float[] Decode(byte[] data, int dimensions)
+    {
+        var vector = new float[dimensions];
+        for (var index = 0; index < dimensions; index++)
+            vector[index] = BinaryPrimitives.ReadSingleLittleEndian(data.AsSpan(index * sizeof(float)));
+        return vector;
+    }
+
     public static double Cosine(float[] query, byte[] stored)
     {
         if (stored.Length != query.Length * sizeof(float)) return -1;

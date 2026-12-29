@@ -100,9 +100,10 @@ public sealed class GeminiProvider(HttpClient http, AiOptions options, GeminiReq
             generationConfig = new
             {
                 candidateCount = 1,
-                maxOutputTokens = 700,
+                maxOutputTokens = 1024,
                 responseMimeType = "application/json",
-                responseJsonSchema = GroundedChatPrompt.AnswerSchema
+                responseJsonSchema = GroundedChatPrompt.AnswerSchema,
+                thinkingConfig = new { thinkingBudget = 0 }
             }
         }, cancellationToken);
         try

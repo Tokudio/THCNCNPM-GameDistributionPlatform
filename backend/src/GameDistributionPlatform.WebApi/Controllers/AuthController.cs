@@ -47,6 +47,7 @@ public class AuthController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("forgot-password")]
+    [EnableRateLimiting(AuthRateLimiting.ForgotPassword)]
     public async Task<ActionResult<PasswordResetMessageResponse>> ForgotPassword(
         [FromBody] ForgotPasswordRequest request,
         CancellationToken cancellationToken)
@@ -57,6 +58,7 @@ public class AuthController : ControllerBase
 
     [AllowAnonymous]
     [HttpPost("reset-password")]
+    [EnableRateLimiting(AuthRateLimiting.ResetPassword)]
     public async Task<ActionResult<PasswordResetMessageResponse>> ResetPassword(
         [FromBody] ResetPasswordRequest request,
         CancellationToken cancellationToken)

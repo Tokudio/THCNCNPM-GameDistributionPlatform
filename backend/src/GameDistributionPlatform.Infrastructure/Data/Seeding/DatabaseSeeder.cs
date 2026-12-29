@@ -42,6 +42,46 @@ public static class DatabaseSeeder
         logger.LogInformation("Database seeding process completed successfully.");
     }
 
+    public static async Task SeedProductionAsync(
+        IServiceProvider serviceProvider,
+        IConfiguration configuration,
+        bool allowInitialAdminBootstrap)
+    {
+        var loggerFactory = serviceProvider.GetRequiredService<ILoggerFactory>();
+        var logger = loggerFactory.CreateLogger(typeof(DatabaseSeeder));
+
+        var context = serviceProvider.GetRequiredService<AppDbContext>();
+        var roleManager = serviceProvider.GetRequiredService<RoleManager<IdentityRole<Guid>>>();
+        var userManager = serviceProvider.GetRequiredService<UserManager<ApplicationUser>>();
+
+        logger.LogInformation("Starting opt-in production database seeding...");
+
+        var canConnect = await context.Database.CanConnectAsync();
+        if (!canConnect)
+        {
+            logger.LogCritical("Database connection check failed during production seeding.");
+            throw new InvalidOperationException("Database connection check failed. Ensure SQL Server is accessible and migrations have been applied.");
+        }
+
+        await SeedRolesAsync(roleManager, logger);
+        await SeedCategoriesAsync(context, logger);
+
+        if (allowInitialAdminBootstrap)
+        {
+            var existingAdmins = await userManager.GetUsersInRoleAsync(SeedConstants.AppRoles.Admin);
+            if (existingAdmins.Count == 0)
+            {
+                await BootstrapAdminAsync(userManager, roleManager, configuration, logger);
+            }
+            else
+            {
+                logger.LogInformation("Production database already has {AdminCount} Admin account(s). Skipping initial Admin bootstrap.", existingAdmins.Count);
+            }
+        }
+
+        logger.LogInformation("Opt-in production database seeding completed successfully.");
+    }
+
     public static async Task SeedRolesAsync(RoleManager<IdentityRole<Guid>> roleManager, ILogger logger)
     {
         string[] roles = [SeedConstants.AppRoles.Admin, SeedConstants.AppRoles.User];

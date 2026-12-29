@@ -92,8 +92,8 @@ public sealed partial class RagChatService(
         deadline.CancelAfter(TimeSpan.FromSeconds(38));
         try
         {
-            var ragResponse = await AnswerAsync(question, deadline.Token);
-            if (canUseResponseCache && responseCacheKey is not null && ragResponse.Sources.Count > 0)
+            var (ragResponse, canCacheResult) = await AnswerAsync(question, deadline.Token);
+            if (canUseResponseCache && responseCacheKey is not null && canCacheResult)
             {
                 cache!.Set(responseCacheKey, ragResponse, new MemoryCacheEntryOptions
                 {
@@ -109,12 +109,24 @@ public sealed partial class RagChatService(
         }
     }
 
-    private async Task<ChatResponse> AnswerAsync(string question, CancellationToken cancellationToken)
+    private async Task<(ChatResponse Response, bool CanCache)> AnswerAsync(string question, CancellationToken cancellationToken)
     {
         IReadOnlyList<KnowledgeContext> context;
+        var vectorSearchUsed = true;
         using (new AiStageTiming(logger, "retrieval_total"))
-            context = await retrieval.RetrieveAsync(question, cancellationToken);
-        if (context.Count == 0) return NoContext;
+        {
+            if (retrieval is HybridKnowledgeRetrievalService hybrid)
+            {
+                var breakdown = await hybrid.EvaluateRetrievalAsync(question, cancellationToken);
+                context = breakdown.Contexts;
+                vectorSearchUsed = breakdown.VectorSearchUsed;
+            }
+            else
+            {
+                context = await retrieval.RetrieveAsync(question, cancellationToken);
+            }
+        }
+        if (context.Count == 0) return (NoContext, false);
 
         ChatCompletion response;
         using (new AiStageTiming(logger, "chat_generation"))
@@ -124,14 +136,17 @@ public sealed partial class RagChatService(
         if (answer.Length is 0 or > 1800 || UnsafeOutput().IsMatch(answer) || response.SourceIds.Count == 0 ||
             response.SourceIds.Any(id => id <= 0 || id > context.Count) ||
             !await retrieval.AreCurrentAsync(context, cancellationToken))
-            return NoContext;
+            return (NoContext, false);
         var sources = response.SourceIds.Select(id => context[id - 1].Source).Distinct().ToArray();
-        return new(answer, sources);
+        var canCache = sources.Length > 0 && (!options.EnableVectorSearch || vectorSearchUsed);
+        return (new(answer, sources), canCache);
     }
 
     internal static bool IsUnsafeOutput(string text) => UnsafeOutput().IsMatch(text);
 
-    [GeneratedRegex(@"https?\s*:|www\.|[\w-]+\.(com|net|org|vn|io)\b|[/\\](?!\s|\p{N})|[<>]", RegexOptions.IgnoreCase)]
+    // Block external URLs/domains, javascript:, HTML tags, Windows/UNC backslashes, and internal/admin/API routes,
+    // while allowing natural Vietnamese/gaming slash phrases such as "VNPay/Ví", "Sáng/Tối", "Action/RPG", "PC/Laptop".
+    [GeneratedRegex(@"https?\s*:|javascript\s*:|www\.|[\w-]+\.(com|net|org|vn|io)\b|\\|(?<![\p{L}\p{N}])/(?:admin|api|swagger|openapi|hubs|uploads|app_data|etc|var|usr|home|root|bin|windows)\b|[<>]", RegexOptions.IgnoreCase)]
     private static partial Regex UnsafeOutput();
 }
 

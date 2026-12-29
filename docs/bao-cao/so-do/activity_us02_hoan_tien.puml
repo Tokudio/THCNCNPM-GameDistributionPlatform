@@ -1,0 +1,46 @@
+@startuml activity_us02_hoan_tien
+skinparam shadowing false
+skinparam defaultFontName "DejaVu Sans"
+
+|Người dùng|
+start
+:Mở Lịch sử đơn hàng (/orders)\nvà gửi Yêu cầu hoàn tiền\n(lý do 10–500 ký tự);
+
+|Backend (RefundService.CreateAsync)|
+:Xác thực chính chủ Order theo JWT sub;
+:Kiểm tra điều kiện:\n• Order.Status == Paid\n• TotalAmount > 0 ₫\n• UtcNow - (PaidAt ?? CreatedAt) ≤ 48 giờ\n• Game vẫn còn trong UserLibraries\n• Chưa có RefundRequest Pending/Approved;
+if (Đủ điều kiện?) then (Không)
+  :Từ chối kèm thông báo tiếng Việt\n(400 BadRequest hoặc 409 Conflict);
+  stop
+else (Có)
+  :Tạo bản ghi RefundRequest (Status = Pending);
+endif
+
+|Quản trị viên (Admin)|
+:Mở /admin/refunds, xem chi tiết yêu cầu\nvà chọn Duyệt hoặc Từ chối;
+
+|Backend (RefundService.ApproveAsync / RejectAsync)|
+if (Quyết định của Admin?) then (Từ chối)
+  :Kiểm tra ghi chú Admin (5–500 ký tự);
+  :Cập nhật RefundRequest = Rejected;\nGiữ nguyên game trong UserLibraries;\nGửi Notification kết quả từ chối;
+  stop
+else (Duyệt hoàn tiền)
+  :Mở giao dịch SQL\nIsolationLevel.Serializable;
+  if (RefundRequest đã Approved trước đó?) then (Idempotent Replay)
+    :Commit và trả kết quả hiện có\n(Tuyệt đối không cộng tiền lần 2);
+    stop
+  else (Pending)
+    :1. Khởi tạo/kiểm tra Ví VND đang Active\nvà cộng tiền nguyên tử qua IWalletBalanceWriter;
+    :2. Ghi biên lai WalletOperation (RefundCredit)\nvà sổ cái bất biến WalletTransaction;
+    :3. Xóa quyền sở hữu game khỏi UserLibraries\n(tự động chặn tải lại gói .zip);
+    :4. Cập nhật RefundRequest = Approved\nvà Order.Status = Refunded;
+    :5. Tạo Notification (chống trùng qua EventKey);
+    :Commit Transaction;
+  endif
+endif
+
+|Người dùng|
+:Nhận thông báo & số dư Ví cập nhật tức thì;
+stop
+@enduml
+

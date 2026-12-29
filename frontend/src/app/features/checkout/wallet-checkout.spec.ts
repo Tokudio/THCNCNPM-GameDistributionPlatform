@@ -257,6 +257,28 @@ describe('Wallet checkout', () => {
     expect(TestBed.inject(Router).url).toBe(route);
   });
 
+  it('allows switching from a prior pending or failed VNPay attempt to Wallet on a pending order', async () => {
+    const withPendingVnPay: Order = {
+      ...pending,
+      paymentMethod: PaymentMethod.VnPay,
+      paymentStatus: PaymentStatus.Pending,
+    };
+    await open(withPendingVnPay);
+    chooseWallet();
+    expect(view().textContent).not.toContain('không đủ điều kiện thanh toán bằng ví');
+    expect(button('Thanh toán bằng ví')).toBeDefined();
+    confirm();
+    const request = post();
+    request.flush(receipt);
+    render();
+    read(orderUrl).flush(paid);
+    read(libraryUrl).flush({ gameId: game, isOwned: true });
+    render();
+    read(walletUrl).flush({ ...wallet, balance: '74999.50' });
+    render();
+    expect(view().textContent).toContain('Thanh toán bằng ví thành công');
+  });
+
   it('labels Wallet as a simulated method without changing prior enum labels', () => {
     expect(paymentMethodLabel(PaymentMethod.Mock)).toBe('Thanh toán mô phỏng');
     expect(paymentMethodLabel(PaymentMethod.VnPay)).toBe('VnPay');

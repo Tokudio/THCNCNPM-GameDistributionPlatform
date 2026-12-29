@@ -431,7 +431,7 @@ describe('Public Store', () => {
     expect(view().querySelector('[role=alert]')).toBeNull();
   });
 
-  it('shows published details, ordered images, trailer, exact price and a disabled Phase 7 CTA', async () => {
+  it('shows published details, ordered images, trailer, exact price and an enabled buy CTA', async () => {
     await open(`/store/games/${game.id}`);
     expect(view().textContent).toContain('Đang tải thông tin trò chơi');
     detail().flush(game);
@@ -442,7 +442,7 @@ describe('Public Store', () => {
     expect(view().textContent).not.toContain('Đề nghị');
     expect(view().querySelector('.price')?.textContent).toContain('459.000 ₫');
     expect(view().querySelector('.price')?.textContent).toContain('344.250 ₫');
-    expect(button('.buy').disabled).toBe(true);
+    expect(button('.buy').disabled).toBe(false);
     expect(view().querySelector('.video-links a')?.getAttribute('rel')).toBe('noopener noreferrer');
     expect(view().querySelectorAll('.video-links a')).toHaveLength(2);
     const third = button('[aria-label="Xem ảnh 3"]');

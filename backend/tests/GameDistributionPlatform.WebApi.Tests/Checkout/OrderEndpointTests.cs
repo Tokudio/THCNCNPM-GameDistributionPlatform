@@ -302,13 +302,18 @@ public sealed class OrderEndpointTests : IDisposable
         using var client = Client(factory, subject);
         var game = await client.GetFromJsonAsync<GameResponse>($"/api/v1/games/{gameId}");
         Assert.False(game!.MockPaymentAvailable);
-        using var create = await client.PostAsJsonAsync(Orders, new { gameId });
-        await AssertProblem(create, HttpStatusCode.Forbidden, "checkout_unavailable");
-        using var payment = await Pay(client, Guid.NewGuid(), MockPaymentOutcome.Success);
+
+        // Creating a Pending order must succeed in Production/Staging (for VNPay & Wallet checkout)
+        var order = await Create(client, gameId);
+        Assert.Equal(OrderStatus.Pending, order.Status);
+        Assert.False(order.MockPaymentAvailable);
+
+        // Simulated Mock Payment endpoint must remain strictly blocked outside Development/Testing
+        using var payment = await Pay(client, order.Id, MockPaymentOutcome.Success);
         await AssertProblem(payment, HttpStatusCode.Forbidden, "checkout_unavailable");
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Empty(db.Orders);
+        Assert.Single(await db.Orders.ToListAsync());
         Assert.Empty(db.Payments);
         Assert.Empty(db.UserLibraries);
     }
@@ -318,33 +323,50 @@ public sealed class OrderEndpointTests : IDisposable
     [InlineData("Testing", true)]
     [InlineData("Production", false)]
     [InlineData("Staging", false)]
-    public async Task FreeClaimUsesOnlyTheHostEnvironmentAndCannotBeDuplicated(string environment, bool available)
+    public async Task FreeClaimUsesOnlyTheHostEnvironmentAndCannotBeDuplicated(string environment, bool mockAvailable)
     {
         using var factory = new CheckoutFactory(environment);
         using var buyer = Client(factory, await SeedUser(factory));
         var gameId = await SeedGame(factory, price: 0);
         var game = await buyer.GetFromJsonAsync<GameResponse>($"/api/v1/games/{gameId}");
-        Assert.Equal(available, game!.MockPaymentAvailable);
-        using var response = await buyer.PostAsJsonAsync(Orders + "?environment=Development", new { gameId });
-        if (available)
-        {
-            Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-            var order = (await response.Content.ReadFromJsonAsync<OrderResponse>())!;
-            Assert.Equal(OrderStatus.Paid, order.Status);
-            Assert.True(order.OwnershipGranted);
-            using var duplicate = await buyer.PostAsJsonAsync(Orders, new { gameId });
-            await AssertProblem(duplicate, HttpStatusCode.Conflict, "game_already_owned");
-        }
-        else
-        {
-            await AssertProblem(response, HttpStatusCode.Forbidden, "checkout_unavailable");
-        }
+        Assert.Equal(mockAvailable, game!.MockPaymentAvailable);
+
+        // Free game claiming (0 VND) works in ALL environments including Production/Staging
+        using var response = await buyer.PostAsJsonAsync(Orders, new { gameId });
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var order = (await response.Content.ReadFromJsonAsync<OrderResponse>())!;
+        Assert.Equal(OrderStatus.Paid, order.Status);
+        Assert.True(order.OwnershipGranted);
+        using var duplicate = await buyer.PostAsJsonAsync(Orders, new { gameId });
+        await AssertProblem(duplicate, HttpStatusCode.Conflict, "game_already_owned");
 
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Assert.Equal(available ? 1 : 0, await db.Orders.CountAsync());
-        Assert.Equal(available ? 1 : 0, await db.UserLibraries.CountAsync());
+        Assert.Equal(1, await db.Orders.CountAsync());
+        Assert.Equal(1, await db.UserLibraries.CountAsync());
         Assert.Empty(db.Payments);
+    }
+
+    [Fact]
+    public async Task OrderAndOrderHistoryTimestampsSerializeWithUtcSuffixZ()
+    {
+        var user = await SeedUser(_factory);
+        using var client = Client(_factory, user);
+        var gameId = await SeedGame(_factory, price: 0m);
+        var created = await Create(client, gameId);
+
+        using var detailResp = await client.GetAsync($"{Orders}/{created.Id}");
+        detailResp.EnsureSuccessStatusCode();
+        using var detailDoc = JsonDocument.Parse(await detailResp.Content.ReadAsStringAsync());
+        Assert.EndsWith("Z", detailDoc.RootElement.GetProperty("createdAt").GetString(), StringComparison.Ordinal);
+        Assert.EndsWith("Z", detailDoc.RootElement.GetProperty("paidAt").GetString(), StringComparison.Ordinal);
+
+        using var historyResp = await client.GetAsync($"{Orders}/my");
+        historyResp.EnsureSuccessStatusCode();
+        using var historyDoc = JsonDocument.Parse(await historyResp.Content.ReadAsStringAsync());
+        var firstItem = historyDoc.RootElement.GetProperty("items")[0];
+        Assert.EndsWith("Z", firstItem.GetProperty("createdAt").GetString(), StringComparison.Ordinal);
+        Assert.EndsWith("Z", firstItem.GetProperty("paidAt").GetString(), StringComparison.Ordinal);
     }
 
     private sealed class CheckoutFactory(string environment = "Testing") : CustomWebApplicationFactory

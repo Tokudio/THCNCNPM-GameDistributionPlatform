@@ -113,7 +113,7 @@ export class GameDetail {
   }
 
   protected buy(game: StoreGameDetails): void {
-    if (!game.mockPaymentAvailable || this.purchasing() || this.ownership() !== 'available') return;
+    if (this.purchasing() || this.ownership() !== 'available') return;
     const user = this.auth.currentUser();
     if (!user || !this.auth.hasVerifiedSession()) {
       void this.router.navigateByUrl(this.signInLink(game.id));
