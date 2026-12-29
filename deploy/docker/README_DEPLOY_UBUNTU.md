@@ -124,7 +124,7 @@ curl -fsS https://<APP_DOMAIN>/api/v1/categories | head -c 200
 4. **Live Support Chat Realtime (SignalR):** Mở 2 trình duyệt (User ở `/support` và Admin ở `/admin/support`), nhắn tin qua lại → kiểm tra hiển thị tức thì (WebSocket `wss://`) và badge chưa đọc cập nhật chuẩn múi giờ `+07:00`.
 5. **Trợ lý AI Hybrid RAG:** Mở khung **GameVault AI**, hỏi:
    - Câu Local/SQL 0-LLM: `"Game nào đang miễn phí?"`, `"Chính sách hoàn tiền thế nào?"`, `"so du vi cua nguoi dung khac"` (kiểm tra chặn riêng tư không dấu).
-   - Câu ngữ nghĩa mở (Gemini `gemini-2.5-flash-lite` + `gemini-embedding-001`): `"Gợi ý game chơi nhẹ trên laptop văn phòng"` → trả lời tiếng Việt kèm citation hợp lệ.
+   - Câu ngữ nghĩa mở (Gemini `gemini-3.5-flash-lite` + `gemini-embedding-001`): `"Gợi ý game chơi nhẹ trên laptop văn phòng"` → trả lời tiếng Việt kèm citation hợp lệ.
 
 ---
 

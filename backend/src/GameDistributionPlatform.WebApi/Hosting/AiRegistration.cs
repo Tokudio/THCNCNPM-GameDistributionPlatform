@@ -18,7 +18,7 @@ internal static class AiRegistration
             var gemini = configuration.GetSection("Gemini");
             settings.ApiKey = gemini["ApiKey"];
             settings.EmbeddingModel = gemini["EmbeddingModel"] ?? "gemini-embedding-001";
-            settings.ChatModel = gemini["ChatModel"] ?? "gemini-2.5-flash-lite";
+            settings.ChatModel = gemini["ChatModel"] ?? "gemini-3.5-flash-lite";
             settings.Dimensions = gemini.GetValue("EmbeddingDimensions", 512);
             settings.FreeTierConfirmed = gemini.GetValue("FreeTierConfirmed", false);
         }

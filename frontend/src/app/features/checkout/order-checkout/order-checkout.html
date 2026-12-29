@@ -28,8 +28,10 @@
 
       @if (confirm() && (order.status === status.Pending || walletSelected)) {
         <div class="payment-methods" role="group" aria-label="Phương thức thanh toán">
-          <button class="button button-secondary" type="button" [attr.aria-pressed]="!walletSelected && !vnpaySelected"
-            [disabled]="processing() || walletPayment.blocksPayment(order.id)" (click)="selectMock(order.id)">Thanh toán mô phỏng</button>
+          @if (order.mockPaymentAvailable) {
+            <button class="button button-secondary" type="button" [attr.aria-pressed]="!walletSelected && !vnpaySelected"
+              [disabled]="processing() || walletPayment.blocksPayment(order.id)" (click)="selectMock(order.id)">Thanh toán mô phỏng</button>
+          }
           <button class="button button-secondary" type="button" [attr.aria-pressed]="vnpaySelected"
             [disabled]="processing() || walletPayment.blocksPayment(order.id) || statusCheckRequired(order.id)" (click)="selectVnPay(order.id)">VNPay</button>
           <button class="button button-secondary" type="button" [attr.aria-pressed]="walletSelected"

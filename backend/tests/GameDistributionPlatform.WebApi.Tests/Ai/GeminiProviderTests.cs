@@ -13,7 +13,7 @@ public sealed class GeminiProviderTests
     private static AiOptions Settings() => new()
     {
         Provider = "Gemini", ApiKey = "fixture-key", FreeTierConfirmed = true,
-        EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-2.5-flash-lite", Dimensions = 512
+        EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-3.5-flash-lite", Dimensions = 512
     };
 
     [Theory]
@@ -104,7 +104,7 @@ public sealed class GeminiProviderTests
     {
         using var http = Client(async (request, ct) =>
         {
-            Assert.EndsWith("/models/gemini-2.5-flash-lite:generateContent", request.RequestUri!.AbsolutePath);
+            Assert.EndsWith("/models/gemini-3.5-flash-lite:generateContent", request.RequestUri!.AbsolutePath);
             using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
             var root = payload.RootElement;
             var instructions = root.GetProperty("systemInstruction").GetProperty("parts")[0].GetProperty("text").GetString()!;
@@ -118,6 +118,8 @@ public sealed class GeminiProviderTests
             Assert.DoesNotContain("/store/games", input);
             Assert.False(root.TryGetProperty("tools", out _));
             var generation = root.GetProperty("generationConfig");
+            Assert.Equal(2048, generation.GetProperty("maxOutputTokens").GetInt32());
+            Assert.False(generation.TryGetProperty("thinkingConfig", out _));
             Assert.Equal("application/json", generation.GetProperty("responseMimeType").GetString());
             Assert.Equal("object", generation.GetProperty("responseJsonSchema").GetProperty("type").GetString());
             return Reply(HttpStatusCode.OK, JsonSerializer.Serialize(new

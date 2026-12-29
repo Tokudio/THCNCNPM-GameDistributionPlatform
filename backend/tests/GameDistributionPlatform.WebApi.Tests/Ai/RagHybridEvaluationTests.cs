@@ -25,7 +25,7 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
         ApiKey = "offline-eval-fixture",
         FreeTierConfirmed = true,
         EmbeddingModel = "gemini-embedding-001",
-        ChatModel = "gemini-2.5-flash-lite",
+        ChatModel = "gemini-3.5-flash-lite",
         Dimensions = 12,
         TopK = 3,
         MinimumSimilarity = 0.35,

@@ -158,7 +158,7 @@ describe('Phase 7 checkout', () => {
     expect(view().querySelector(`a[href="/library/${gameId}"]`)).not.toBeNull();
   });
 
-  it('disables only Mock Payment on checkout when backend disables Mock Payment while keeping Buy button enabled', async () => {
+  it('hides Mock Payment and defaults to VNPay when backend disables Mock Payment while keeping Buy button enabled', async () => {
     await open(gameRoute);
     http.expectOne(gameUrl).flush({ ...game, mockPaymentAvailable: false });
     render();
@@ -167,8 +167,11 @@ describe('Phase 7 checkout', () => {
     await harness.navigateByUrl(orderRoute + '/payment');
     http.expectOne(orderUrl).flush({ ...pending, mockPaymentAvailable: false });
     render();
-    expect(view().querySelector('[role=alert]')?.textContent).toContain('không khả dụng');
-    expect(view().querySelector('.primary-action')).toBeNull();
+    const methodButtons = [...view().querySelectorAll<HTMLButtonElement>('.payment-methods button')];
+    expect(methodButtons.map(btn => btn.textContent?.trim())).toEqual(['VNPay', 'Ví của tôi']);
+    expect(methodButtons[0].getAttribute('aria-pressed')).toBe('true');
+    expect(view().querySelector('[role=alert]')).toBeNull();
+    expect(view().querySelector('.primary-action')?.textContent?.trim()).toBe('Thanh toán qua VNPay');
     http.expectNone(orderUrl + '/mock-payment');
   });
 

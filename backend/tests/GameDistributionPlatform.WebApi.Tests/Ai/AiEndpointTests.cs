@@ -40,7 +40,7 @@ public sealed class AiEndpointTests : IDisposable
         var options = services.GetRequiredService<AiOptions>();
         Assert.Equal("Gemini", options.Provider);
         Assert.Equal("gemini-embedding-001", options.EmbeddingModel);
-        Assert.Equal("gemini-2.5-flash-lite", options.ChatModel);
+        Assert.Equal("gemini-3.5-flash-lite", options.ChatModel);
         Assert.Equal(512, options.Dimensions);
         Assert.False(options.IsConfigured);
         var embeddings = Assert.IsType<GeminiProvider>(services.GetRequiredService<IEmbeddingService>());

@@ -47,7 +47,12 @@ export class OrderCheckout {
   protected useVnPay(id: string): boolean {
     if (this.walletPayment.blocksPayment(id)) return false;
     const choice = this.selection();
-    return choice?.id === id && choice.scope === this.auth.verifiedSessionScope() && choice.mode === 'vnpay';
+    if (choice?.id === id && choice.scope === this.auth.verifiedSessionScope()) {
+      return choice.mode === 'vnpay';
+    }
+    const state = this.checkout.state();
+    return this.confirm() && state.kind === 'ready' && state.order.id === id &&
+      state.order.status === OrderStatus.Pending && !state.order.mockPaymentAvailable;
   }
 
   protected selectWallet(id: string): void {

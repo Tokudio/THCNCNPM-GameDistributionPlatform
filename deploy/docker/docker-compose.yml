@@ -96,7 +96,7 @@ services:
       # Hybrid RAG & Gemini Free Tier (Note: AiOptions validates Ai__ChatPerHour in range 1..120)
       Ai__Provider: "Gemini"
       Gemini__ApiKey: "${GEMINI_API_KEY:-}"
-      Gemini__ChatModel: "${GEMINI_CHAT_MODEL:-gemini-2.5-flash-lite}"
+      Gemini__ChatModel: "${GEMINI_CHAT_MODEL:-gemini-3.5-flash-lite}"
       Gemini__EmbeddingModel: "${GEMINI_EMBEDDING_MODEL:-gemini-embedding-001}"
       Gemini__EmbeddingDimensions: "${GEMINI_EMBEDDING_DIMENSIONS:-512}"
       Gemini__FreeTierConfirmed: "${GEMINI_FREE_TIER_CONFIRMED:-true}"
