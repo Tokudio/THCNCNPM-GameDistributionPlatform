@@ -19,11 +19,16 @@ public sealed record WalletSummary(bool Exists, Guid? Id, string Balance, string
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
     public bool DemoInstantTopupAvailable { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool VnPayTopupAvailable { get; init; }
 }
 public sealed record WalletTransactionResponse(Guid Id, string Sequence, WalletTransactionType Type, string Amount,
-    string BalanceBefore, string BalanceAfter, Guid? TopupRequestId, Guid? PaymentId, DateTime PostedAtUtc);
+    string BalanceBefore, string BalanceAfter, Guid? TopupRequestId, Guid? PaymentId, DateTime PostedAtUtc,
+    Guid? VnPayTopupId = null);
 public sealed record WalletTopupResponse(Guid Id, string Amount, string Currency, WalletTopupStatus Status,
-    DateTime RequestedAtUtc, DateTime? ReviewedAtUtc, string? RejectionReason);
+    DateTime RequestedAtUtc, DateTime? ReviewedAtUtc, string? RejectionReason,
+    string Channel = "Manual", string? ProviderTransactionNo = null, string? TxnRef = null);
 public sealed record AdminWalletTopupResponse(
     Guid UserId,
     Guid? ReviewedByUserId,
@@ -32,6 +37,26 @@ public sealed record AdminWalletTopupResponse(
     bool AllowSelfReview = false);
 public sealed record WalletOperationReceipt(Guid Id, int HttpStatus, string OutcomeCode,
     DateTime CompletedAtUtc, WalletTopupResponse Topup);
+
+public sealed record CreateWalletVnPayTopupResponse(
+    Guid TopupId,
+    string TxnRef,
+    string Amount,
+    string Currency,
+    string PaymentUrl,
+    DateTime ExpiresAtUtc);
+
+public sealed record WalletVnPayConfirmResponse(
+    Guid TopupId,
+    string TxnRef,
+    VnPayTopupStatus Status,
+    string Amount,
+    string Currency,
+    string? BalanceAfter,
+    bool AlreadyProcessed,
+    string ResponseCode,
+    string? TransactionNo,
+    string Message);
 
 public sealed record WalletCheckoutReceipt(Guid Id, Guid OrderId, Guid PaymentId, Guid WalletTransactionId,
     string Amount, string Currency, string BalanceAfter, OrderStatus OrderStatus, PaymentStatus PaymentStatus,

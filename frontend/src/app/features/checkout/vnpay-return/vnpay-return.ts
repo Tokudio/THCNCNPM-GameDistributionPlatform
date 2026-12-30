@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectionStrategy, Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { OrderStatus, PaymentStatus, VnPayConfirmResult } from '../../../core/models/order.models';
 import { OrderService } from '../../../core/services/order.service';
 import { formatMoney } from '../../store/store-presentation';
@@ -19,6 +19,7 @@ type ReturnState =
 })
 export class VnPayReturn {
   private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly orders = inject(OrderService);
   private readonly destroyRef = inject(DestroyRef);
 
@@ -50,6 +51,11 @@ export class VnPayReturn {
         kind: 'error',
         message: 'Thiếu tham số xác thực từ VNPay. Vui lòng kiểm tra lại đơn hàng của bạn.',
       });
+      return;
+    }
+
+    if (params['vnp_TxnRef'].toUpperCase().startsWith('WTP-')) {
+      void this.router.navigate(['/wallet/vnpay-return'], { queryParams: params, replaceUrl: true });
       return;
     }
 

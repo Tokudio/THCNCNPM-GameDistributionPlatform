@@ -8,4 +8,5 @@ public enum NotificationType
     RefundRejected = 3,
     AdminWalletTopupRequest = 4,
     AdminSupportMessage = 5,
+    WalletVnPayTopupCredited = 6,
 }

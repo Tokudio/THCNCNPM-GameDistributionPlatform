@@ -40,15 +40,78 @@ public sealed class WalletService(AppDbContext db) : IWalletService
         var items = page.Take(query.Limit).Select(row => new WalletTransactionResponse(row.Id,
             row.Sequence.ToString(CultureInfo.InvariantCulture), row.Type, WalletMoneyPolicy.Format(row.Amount),
             WalletMoneyPolicy.Format(row.BalanceBefore), WalletMoneyPolicy.Format(row.BalanceAfter), row.TopupRequestId,
-            row.PaymentId, Utc(row.PostedAtUtc))).ToArray();
+            row.PaymentId, Utc(row.PostedAtUtc), row.VnPayTopupId)).ToArray();
         return new(items, page.Count > query.Limit ? items[^1].Sequence : null);
     }
 
     public async Task<WalletPage<WalletTopupResponse>> GetTopupsAsync(Guid userId, WalletTopupStatus? status,
         WalletPageQuery query, CancellationToken cancellationToken)
     {
-        var result = await ReadTopupsAsync(Topups().Where(row => row.UserId == userId), status, query, cancellationToken);
-        return new(result.Items.Select(ToResponse).ToArray(), result.NextCursor);
+        ValidateLimit(query.Limit);
+        if (status is { } value && !Enum.IsDefined(value))
+            throw WalletException.Invalid("wallet_invalid_topup_status", "Choose a valid top-up status.");
+
+        DateTime? cursorTime = null;
+        Guid? cursorId = null;
+        if (query.Cursor is { } cursor)
+        {
+            var (parsedTime, parsedId) = ParseCursor(cursor);
+            cursorTime = parsedTime;
+            cursorId = parsedId;
+        }
+
+        var manualQuery = Topups().Where(row => row.UserId == userId);
+        if (status is { } manualStatus)
+            manualQuery = manualQuery.Where(row => row.Topup.Status == manualStatus);
+        if (cursorTime.HasValue && cursorId.HasValue)
+        {
+            var time = cursorTime.Value;
+            var lastId = cursorId.Value;
+            manualQuery = manualQuery.Where(row => row.Topup.RequestedAtUtc < time ||
+                (row.Topup.RequestedAtUtc == time && row.Topup.Id.CompareTo(lastId) < 0));
+        }
+
+        var vnPayQuery = db.VnPayTopups.AsNoTracking().Where(row => row.UserId == userId && row.Currency == Wallet.Vnd);
+        if (status is { } vnpayFilter)
+        {
+            var mappedStatus = vnpayFilter switch
+            {
+                WalletTopupStatus.Pending => VnPayTopupStatus.Pending,
+                WalletTopupStatus.Approved => VnPayTopupStatus.Credited,
+                WalletTopupStatus.Rejected => VnPayTopupStatus.Failed,
+                _ => VnPayTopupStatus.Pending,
+            };
+            vnPayQuery = vnPayQuery.Where(row => row.Status == mappedStatus);
+        }
+        if (cursorTime.HasValue && cursorId.HasValue)
+        {
+            var time = cursorTime.Value;
+            var lastId = cursorId.Value;
+            vnPayQuery = vnPayQuery.Where(row => row.CreatedAtUtc < time ||
+                (row.CreatedAtUtc == time && row.Id.CompareTo(lastId) < 0));
+        }
+
+        var manualRows = await manualQuery
+            .OrderByDescending(row => row.Topup.RequestedAtUtc).ThenByDescending(row => row.Topup.Id)
+            .Take(query.Limit + 1)
+            .ToListAsync(cancellationToken);
+        var vnPayRows = await vnPayQuery
+            .OrderByDescending(row => row.CreatedAtUtc).ThenByDescending(row => row.Id)
+            .Take(query.Limit + 1)
+            .ToListAsync(cancellationToken);
+
+        var combined = manualRows.Select(ToResponse)
+            .Concat(vnPayRows.Select(ToVnPayResponse))
+            .OrderByDescending(row => row.RequestedAtUtc)
+            .ThenByDescending(row => row.Id)
+            .Take(query.Limit + 1)
+            .ToArray();
+
+        var items = combined.Take(query.Limit).ToArray();
+        var next = combined.Length > query.Limit
+            ? string.Create(CultureInfo.InvariantCulture, $"{items[^1].RequestedAtUtc.Ticks}.{items[^1].Id:N}")
+            : null;
+        return new(items, next);
     }
 
     public async Task<WalletTopupResponse> GetTopupAsync(Guid userId, Guid id, CancellationToken cancellationToken) =>
@@ -106,13 +169,7 @@ public sealed class WalletService(AppDbContext db) : IWalletService
 
         if (query.Cursor is { } cursor)
         {
-            var parts = cursor.Split('.', 2);
-            if (parts.Length != 2 || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) ||
-                ticks < DateTime.MinValue.Ticks || ticks > DateTime.MaxValue.Ticks ||
-                !Guid.TryParseExact(parts[1], "N", out var lastId) || lastId == Guid.Empty)
-                throw InvalidCursor();
-
-            var time = new DateTime(ticks, DateTimeKind.Utc);
+            var (time, lastId) = ParseCursor(cursor);
             rows = rows.Where(row => row.Topup.RequestedAtUtc < time ||
                 (row.Topup.RequestedAtUtc == time && row.Topup.Id.CompareTo(lastId) < 0));
         }
@@ -134,6 +191,37 @@ public sealed class WalletService(AppDbContext db) : IWalletService
 
     private static WalletException InvalidCursor() =>
         WalletException.Invalid("wallet_invalid_cursor", "The wallet pagination cursor is invalid.");
+
+    private static (DateTime Time, Guid LastId) ParseCursor(string cursor)
+    {
+        var parts = cursor.Split('.', 2);
+        if (parts.Length != 2 || !long.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var ticks) ||
+            ticks < DateTime.MinValue.Ticks || ticks > DateTime.MaxValue.Ticks ||
+            !Guid.TryParseExact(parts[1], "N", out var lastId) || lastId == Guid.Empty)
+            throw InvalidCursor();
+        return (new DateTime(ticks, DateTimeKind.Utc), lastId);
+    }
+
+    private static WalletTopupResponse ToVnPayResponse(VnPayTopup row)
+    {
+        var mappedStatus = row.Status switch
+        {
+            VnPayTopupStatus.Credited => WalletTopupStatus.Approved,
+            VnPayTopupStatus.Failed => WalletTopupStatus.Rejected,
+            _ => WalletTopupStatus.Pending,
+        };
+        return new WalletTopupResponse(
+            row.Id,
+            WalletMoneyPolicy.Format(row.Amount),
+            row.Currency,
+            mappedStatus,
+            Utc(row.CreatedAtUtc),
+            row.CompletedAtUtc is { } completed ? Utc(completed) : null,
+            RejectionReason: null,
+            Channel: "Vnpay",
+            ProviderTransactionNo: row.ProviderTransactionNo,
+            TxnRef: row.TxnRef);
+    }
 
     private static WalletTopupResponse ToResponse(TopupRow row) => ToTopupResponse(row.Topup);
     private static AdminWalletTopupResponse ToAdminResponse(TopupRow row) =>

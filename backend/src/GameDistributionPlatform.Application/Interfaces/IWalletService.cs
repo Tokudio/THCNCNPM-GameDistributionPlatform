@@ -1,4 +1,5 @@
 using GameDistributionPlatform.Application.DTOs;
+using GameDistributionPlatform.Application.Payments;
 using GameDistributionPlatform.Domain.Enums;
 
 namespace GameDistributionPlatform.Application.Interfaces;
@@ -23,6 +24,24 @@ public interface IWalletTopupService
     Task<WalletOperationReceipt> CreateDemoAsync(Guid userId, Guid key, CreateWalletTopupRequest request,
         CancellationToken cancellationToken);
     Task<WalletOperationReceipt> ReviewAsync(Guid adminId, Guid id, Guid key, ReviewWalletTopupRequest request,
+        CancellationToken cancellationToken);
+}
+
+public interface IWalletVnPayTopupService
+{
+    Task<CreateWalletVnPayTopupResponse> CreateAsync(
+        Guid userId,
+        CreateWalletTopupRequest request,
+        string? clientIp,
+        CancellationToken cancellationToken);
+
+    Task<WalletVnPayConfirmResponse> ConfirmReturnAsync(
+        Guid userId,
+        IReadOnlyDictionary<string, string> queryParameters,
+        CancellationToken cancellationToken);
+
+    Task<VnPayIpnResponse> ProcessIpnAsync(
+        IReadOnlyDictionary<string, string> queryParameters,
         CancellationToken cancellationToken);
 }
 

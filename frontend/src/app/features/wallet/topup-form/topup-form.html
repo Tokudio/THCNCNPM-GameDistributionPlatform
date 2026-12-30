@@ -20,13 +20,33 @@
     </div>
   } @else if (state.value) {
     <section class="panel amount-panel">
-      <h2>Thông tin nạp tiền</h2>
-      <p class="muted">Số dư được cập nhật sau khi yêu cầu được duyệt.</p>
+      @if (vnPayAvailable()) {
+        <div class="method-switch" role="group" aria-label="Chọn phương thức nạp ví">
+          <button type="button" class="method-tab" [class.active]="mode() === 'manual'"
+            [attr.aria-pressed]="mode() === 'manual'" (click)="selectMode('manual')">Thủ công (chờ duyệt)</button>
+          <button type="button" class="method-tab" [class.active]="mode() === 'vnpay'"
+            [attr.aria-pressed]="mode() === 'vnpay'" (click)="selectMode('vnpay')">Nạp qua VNPay</button>
+        </div>
+      }
+      <h2>{{ mode() === 'vnpay' ? 'Nạp ví tự động qua VNPay' : 'Thông tin nạp tiền' }}</h2>
+      <p class="muted">
+        {{ mode() === 'vnpay'
+          ? 'Số dư được cộng ngay sau khi VNPay xác nhận thanh toán thành công, không cần chờ Admin duyệt.'
+          : 'Số dư được cập nhật sau khi yêu cầu được duyệt.' }}
+      </p>
+      @if (mode() === 'vnpay') {
+        <div class="vnpay-presets" role="group" aria-label="Chọn nhanh số tiền nạp">
+          @for (preset of vnPayPresets; track preset) {
+            <button type="button" class="preset-chip" [class.active]="amount.value === preset"
+              [disabled]="vnPaySubmitting()" (click)="selectPreset(preset)">{{ money(preset) }}</button>
+          }
+        </div>
+      }
       <form [formGroup]="form" novalidate (ngSubmit)="submit()">
         <label for="wallet-amount">Số tiền muốn nạp</label>
         <div class="amount-field">
           <input id="wallet-amount" type="text" inputmode="numeric" autocomplete="off" spellcheck="false"
-            formControlName="amount" [readOnly]="wallet.locked()" required
+            formControlName="amount" [readOnly]="wallet.locked() || vnPaySubmitting()" required
             [attr.aria-invalid]="showError() && !!error()" aria-describedby="wallet-amount-hint wallet-amount-error" />
           <span aria-label="Đồng Việt Nam">VND</span>
         </div>
@@ -37,8 +57,17 @@
           @if (showError() && error()) { {{ error() }} }
           @else if (formatted(); as preview) { {{ preview }} }
         </p>
+        @if (vnPayApiError(); as apiErr) {
+          <p class="notice notice-error" role="alert">{{ apiErr }}</p>
+        }
         <div class="actions">
-          <button class="button button-primary" type="submit" [disabled]="wallet.locked()">Gửi yêu cầu nạp tiền</button>
+          @if (mode() === 'vnpay') {
+            <button class="button button-primary" type="submit" [disabled]="vnPaySubmitting()">
+              {{ vnPaySubmitting() ? 'Đang chuyển tới VNPay…' : 'Tiếp tục thanh toán VNPay' }}
+            </button>
+          } @else {
+            <button class="button button-primary" type="submit" [disabled]="wallet.locked()">Gửi yêu cầu nạp tiền</button>
+          }
           <a class="button button-quiet" routerLink="/wallet">Quay lại</a>
         </div>
       </form>

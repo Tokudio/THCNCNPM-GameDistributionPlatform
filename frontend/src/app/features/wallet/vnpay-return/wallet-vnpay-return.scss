@@ -1,0 +1,16 @@
+@use '../wallet';
+@include wallet.page;
+
+.result-panel { display: grid; gap: .9rem; }
+.result-mark { width: 3rem; height: 3rem; border-radius: 50%; display: grid; place-items: center;
+  font-size: 1.5rem; font-weight: 800; }
+.result-panel.success .result-mark { background: color-mix(in srgb, var(--success) 18%, transparent); color: var(--success); }
+.result-panel.failed .result-mark { background: color-mix(in srgb, var(--danger) 18%, transparent); color: var(--danger); }
+.result-panel h2, .result-panel p { margin: 0; }
+dl { margin: .25rem 0; display: grid; gap: .55rem; }
+dl > div { display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+  padding-top: .55rem; border-top: 1px solid var(--border); }
+dt { color: var(--muted); font-size: .88rem; }
+dd { margin: 0; font-weight: 700; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: .35rem; }
+

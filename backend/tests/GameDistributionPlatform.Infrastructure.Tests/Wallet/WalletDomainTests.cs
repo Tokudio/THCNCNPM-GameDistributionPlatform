@@ -118,4 +118,42 @@ public sealed class WalletDomainTests
         Assert.Throws<ArgumentOutOfRangeException>(() => new WalletTransaction(wallet, operation, WalletTransactionType.PurchaseDebit,
             1m, 0m, -1m, 1, null, Guid.NewGuid(), now));
     }
+
+    [Fact]
+    public void VnPayTopupTxnRefAndStateTransitionsAndLedgerEnforceInvariants()
+    {
+        var now = DateTime.UtcNow;
+        var userId = Guid.NewGuid();
+        var walletId = Guid.NewGuid();
+        var topup = new VnPayTopup(userId, walletId, 200_000m, "TEST_TMN_EXTRA", "127.0.0.1", now, now.AddMinutes(15));
+
+        Assert.Equal("TEST_TMN", topup.Merchant);
+        Assert.StartsWith("WTP-", topup.TxnRef);
+        Assert.True(VnPayTopup.TryParseTxnRef(topup.TxnRef, out var parsedId));
+        Assert.Equal(topup.Id, parsedId);
+        Assert.False(VnPayTopup.TryParseTxnRef(topup.Id.ToString("N"), out _));
+        Assert.False(VnPayTopup.TryParseTxnRef("ORD-12345", out _));
+        Assert.Equal(VnPayTopupStatus.Pending, topup.Status);
+
+        var opId = Guid.NewGuid();
+        topup.MarkCredited("14422574", opId, now.AddMinutes(1));
+        Assert.Equal(VnPayTopupStatus.Credited, topup.Status);
+        Assert.Equal("14422574", topup.ProviderTransactionNo);
+        Assert.Equal(opId, topup.CreditOperationId);
+        Assert.Throws<InvalidOperationException>(() => topup.MarkFailed(now.AddMinutes(2)));
+
+        var failed = new VnPayTopup(userId, walletId, 50_000m, "TESTTMN1", "127.0.0.1", now, now.AddMinutes(15));
+        failed.MarkFailed(now.AddMinutes(1));
+        Assert.Equal(VnPayTopupStatus.Failed, failed.Status);
+        Assert.Null(failed.ProviderTransactionNo);
+        Assert.Null(failed.CreditOperationId);
+        Assert.Throws<InvalidOperationException>(() => failed.MarkCredited("999", Guid.NewGuid(), now.AddMinutes(2)));
+
+        var ledger = WalletTransaction.CreateVnPayCredit(walletId, opId, 200_000m, 10_000m, 210_000m, 2, topup.Id, now);
+        Assert.Equal(WalletTransactionType.VnPayCredit, ledger.Type);
+        Assert.Equal(topup.Id, ledger.VnPayTopupId);
+        Assert.Equal(210_000m, ledger.BalanceAfter);
+        Assert.Throws<ArgumentException>(() =>
+            WalletTransaction.CreateVnPayCredit(walletId, opId, 200_000m, 10_000m, 100_000m, 2, topup.Id, now));
+    }
 }

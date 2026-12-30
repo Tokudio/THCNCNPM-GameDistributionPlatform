@@ -11,6 +11,7 @@ public sealed class VnPayOptions
     public string HashSecret { get; set; } = string.Empty;
     public string BaseUrl { get; set; } = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
     public string ReturnUrl { get; set; } = "http://localhost:4200/checkout/vnpay-return";
+    public string? WalletReturnUrl { get; set; }
     public string Version { get; set; } = "2.1.0";
     public string Command { get; set; } = "pay";
     public string CurrCode { get; set; } = "VND";
@@ -25,6 +26,19 @@ public sealed class VnPayOptions
         (baseUri.Scheme == Uri.UriSchemeHttp || baseUri.Scheme == Uri.UriSchemeHttps) &&
         Uri.TryCreate(ReturnUrl, UriKind.Absolute, out var returnUri) &&
         (returnUri.Scheme == Uri.UriSchemeHttp || returnUri.Scheme == Uri.UriSchemeHttps);
+
+    public string ResolveWalletReturnUrl()
+    {
+        if (!string.IsNullOrWhiteSpace(WalletReturnUrl) &&
+            Uri.TryCreate(WalletReturnUrl.Trim(), UriKind.Absolute, out var explicitUri) &&
+            (explicitUri.Scheme == Uri.UriSchemeHttp || explicitUri.Scheme == Uri.UriSchemeHttps))
+        {
+            return WalletReturnUrl.Trim();
+        }
+
+        var orderReturnUri = new Uri(ReturnUrl.Trim(), UriKind.Absolute);
+        return $"{orderReturnUri.GetLeftPart(UriPartial.Authority)}/wallet/vnpay-return";
+    }
 }
 
 public sealed record CreateVnPayPaymentResponse(

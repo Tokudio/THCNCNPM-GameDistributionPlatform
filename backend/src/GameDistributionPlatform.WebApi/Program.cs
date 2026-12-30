@@ -177,6 +177,7 @@ builder.Services.AddScoped<IWalletDatabaseGuard, SqlServerWalletDatabaseGuard>()
 builder.Services.AddScoped<WalletFeatureGate>();
 builder.Services.AddScoped<IWalletService, WalletService>();
 builder.Services.AddScoped<IWalletTopupService, WalletTopupService>();
+builder.Services.AddScoped<IWalletVnPayTopupService, WalletVnPayTopupService>();
 builder.Services.AddScoped<IWalletBalanceWriter, SqlServerWalletBalanceWriter>();
 builder.Services.AddScoped<WalletOperationService>();
 builder.Services.AddScoped<IWalletOperationReader>(services => services.GetRequiredService<WalletOperationService>());

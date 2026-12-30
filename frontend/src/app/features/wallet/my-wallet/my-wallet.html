@@ -29,9 +29,56 @@
         }
       </div>
       @if (!demo() && balance.status !== frozen) {
-        <a class="button button-primary" routerLink="/wallet/topups/new">Yêu cầu nạp tiền</a>
+        <div class="balance-actions">
+          <a class="button button-primary" routerLink="/wallet/topups/new">Yêu cầu nạp tiền</a>
+          @if (vnPayAvailable()) {
+            <button type="button" class="button button-secondary vnpay-trigger"
+              [attr.aria-expanded]="vnPayOpen()" aria-controls="vnpay-topup-panel"
+              (click)="toggleVnPay()">Nạp qua VNPay</button>
+          }
+        </div>
       }
     </section>
+    @if (!demo() && vnPayAvailable() && vnPayOpen() && balance.status !== frozen) {
+      <section id="vnpay-topup-panel" class="panel vnpay-topup" aria-labelledby="vnpay-topup-title">
+        <div class="vnpay-header">
+          <div>
+            <h2 id="vnpay-topup-title">Nạp ví tự động qua VNPay</h2>
+            <p class="muted">Số dư được cộng ngay sau khi VNPay xác nhận thanh toán thành công, không cần chờ Admin duyệt.</p>
+          </div>
+          <button type="button" class="button button-quiet" (click)="toggleVnPay()">Đóng</button>
+        </div>
+        <div class="vnpay-presets" role="group" aria-label="Chọn nhanh số tiền nạp">
+          @for (preset of vnPayPresets; track preset) {
+            <button type="button" class="preset-chip" [class.active]="vnPayAmount.value === preset"
+              [disabled]="vnPaySubmitting()" (click)="selectPreset(preset)">{{ money(preset) }}</button>
+          }
+        </div>
+        <form [formGroup]="vnPayForm" (ngSubmit)="submitVnPay()" novalidate>
+          <label for="vnpay-wallet-amount">Số tiền muốn nạp (VND)</label>
+          <div class="vnpay-input-row">
+            <input id="vnpay-wallet-amount" type="text" inputmode="numeric" autocomplete="off"
+              formControlName="amount" placeholder="Ví dụ: 200000" required [readOnly]="vnPaySubmitting()"
+              [attr.aria-invalid]="!!vnPayFieldError()" aria-describedby="vnpay-amount-hint vnpay-amount-error"
+              (input)="vnPayFieldError.set(null); vnPayApiError.set(null)" />
+            <span class="unit" aria-label="Đồng Việt Nam">VND</span>
+          </div>
+          <p id="vnpay-amount-hint" class="muted">Hạn mức 10.000–5.000.000 ₫ cho mỗi giao dịch.</p>
+          <p id="vnpay-amount-error" [class.field-error]="!!vnPayFieldError()" aria-live="polite">
+            @if (vnPayFieldError(); as err) { {{ err }} }
+            @else if (vnPayPreview(); as preview) { {{ preview }} }
+          </p>
+          @if (vnPayApiError(); as apiErr) {
+            <p class="notice notice-error" role="alert">{{ apiErr }}</p>
+          }
+          <div class="vnpay-actions">
+            <button class="button button-primary" type="submit" [disabled]="vnPaySubmitting()">
+              {{ vnPaySubmitting() ? 'Đang chuyển tới VNPay…' : 'Tiếp tục thanh toán VNPay' }}
+            </button>
+          </div>
+        </form>
+      </section>
+    }
     @if (demo()) {
       @if (balance.status === frozen) {
         <p class="notice frozen" role="status">Ví đang bị khóa.</p>
@@ -62,12 +109,21 @@
           <ul class="records">
             @for (entry of page.items; track entry.id) {
               <li class="record transaction">
-                <strong>{{ transaction(entry.type) }}</strong>
+                <div class="record-title">
+                  <strong>{{ transaction(entry.type) }}</strong>
+                  @if (entry.type === txType.VnPayCredit) {
+                    <span class="method-badge vnpay">VNPay</span>
+                  } @else if (entry.type === txType.TopupCredit) {
+                    <span class="method-badge manual">Thủ công</span>
+                  }
+                </div>
                 <strong class="amount">{{ money(entry.amount) }}</strong>
                 <time class="muted" [attr.datetime]="entry.postedAtUtc">{{ date(entry.postedAtUtc) }}</time>
                 <span class="muted amount">Số dư sau giao dịch {{ money(entry.balanceAfter) }}</span>
                 @if (entry.topupRequestId; as id) {
                   <a class="code" [routerLink]="['/wallet/topups', id]">Xem yêu cầu nạp</a>
+                } @else if (entry.vnPayTopupId; as id) {
+                  <span class="code muted">Nạp tự động VNPay</span>
                 } @else if (entry.paymentId; as id) {
                   <span class="code muted">Mã thanh toán {{ id }}</span>
                 }
@@ -100,10 +156,22 @@
           <ul class="records">
             @for (request of page.items; track request.id) {
               <li class="record request">
-                <strong>{{ money(request.amount, request.currency) }}</strong>
-                <span class="status" [class]="tone(request.status)">{{ label(request.status) }}</span>
+                <div class="record-title">
+                  <strong>{{ money(request.amount, request.currency) }}</strong>
+                  <span class="method-badge" [class.vnpay]="request.channel === 'Vnpay'" [class.manual]="request.channel !== 'Vnpay'">
+                    {{ channelLabel(request.channel) }}
+                  </span>
+                </div>
+                <span class="status" [class]="tone(request.status)">{{ label(request) }}</span>
                 <time class="muted" [attr.datetime]="request.requestedAtUtc">{{ date(request.requestedAtUtc) }}</time>
-                <a [routerLink]="['/wallet/topups', request.id]" [attr.aria-label]="'Xem yêu cầu nạp ' + money(request.amount, request.currency)">Xem chi tiết</a>
+                @if (request.channel === 'Vnpay') {
+                  <span class="code muted vnpay-ref">
+                    @if (request.providerTransactionNo; as txNo) { Mã GD: {{ txNo }} }
+                    @else if (request.txnRef; as ref) { {{ ref }} }
+                  </span>
+                } @else {
+                  <a [routerLink]="['/wallet/topups', request.id]" [attr.aria-label]="'Xem yêu cầu nạp ' + money(request.amount, request.currency)">Xem chi tiết</a>
+                }
                 @if (request.rejectionReason; as reason) { <span class="reason muted">{{ reason }}</span> }
               </li>
             } @empty { <li class="state">Không có yêu cầu nạp phù hợp.</li> }

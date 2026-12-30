@@ -95,6 +95,13 @@ export const routes: Routes = [
     loadComponent: () => import('./features/wallet/my-wallet/my-wallet').then(m => m.MyWallet),
   },
   {
+    path: 'wallet/vnpay-return',
+    title: 'Kết quả nạp ví VNPay | GameVault',
+    canActivate: [authGuard],
+    data: { store: true, protected: true, lang: 'vi' },
+    loadComponent: () => import('./features/wallet/vnpay-return/wallet-vnpay-return').then(m => m.WalletVnPayReturn),
+  },
+  {
     path: 'wallet/topups/new',
     title: 'Yêu cầu nạp tiền | GameVault',
     canActivate: [authGuard],

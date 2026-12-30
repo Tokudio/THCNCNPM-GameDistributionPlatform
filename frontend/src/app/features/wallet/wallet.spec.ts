@@ -11,13 +11,13 @@ import { AUTH_API } from '../../core/auth/auth-api';
 import { postLoginUrl } from '../../core/auth/auth.guards';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
-import { WalletStatus, WalletTopup, WalletTopupStatus } from '../../core/models/wallet.models';
+import { VnPayTopupStatus, WalletStatus, WalletTopup, WalletTopupStatus, WalletTransactionType } from '../../core/models/wallet.models';
 import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from '../store/components/store-header/store-header';
 import { NotificationApiService } from '../../core/services/notification-api.service';
 import { AdminPendingStore } from '../../core/services/admin-pending.store';
 import { SUPPORT_HUB_FACTORY } from '../../core/services/support-chat.service';
-import { amountError, money } from './wallet-presentation';
+import { amountError, money, WALLET_VNPAY_REDIRECT } from './wallet-presentation';
 
 const api = '/api/v1/wallet/my';
 const admin = '/api/v1/admin/wallet/topups';
@@ -37,6 +37,7 @@ describe('Wallet screens and routes', () => {
   let auth: AuthService;
   let router: Router;
   let harness: RouterTestingHarness;
+  let redirectSpy: ReturnType<typeof vi.fn>;
   const view = () => harness.routeNativeElement!;
   const render = () => { TestBed.tick(); harness.detectChanges(); };
   const button = (label: string) => [...view().querySelectorAll('button')].find(el => el.textContent?.trim() === label);
@@ -54,11 +55,13 @@ describe('Wallet screens and routes', () => {
 
   beforeEach(async () => {
     sessionStorage.clear();
+    redirectSpy = vi.fn();
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
       { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
       { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
       { provide: SUPPORT_HUB_FACTORY, useValue: () => ({ state: HubConnectionState.Disconnected, start: () => Promise.resolve(), stop: () => Promise.resolve(), on: () => undefined, onreconnecting: () => undefined, onreconnected: () => undefined, onclose: () => undefined }) },
+      { provide: WALLET_VNPAY_REDIRECT, useValue: redirectSpy },
     ] });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
@@ -447,5 +450,132 @@ describe('Wallet screens and routes', () => {
     expect(amountError('1')).toBeNull();
     expect(amountError('9999999999999999')).toBeNull();
     expect(amountError('10000000000000000')).not.toBeNull();
+  });
+
+  it('shows Nạp qua VNPay alongside Yêu cầu nạp tiền, validates amount, displays channel badges, and redirects', async () => {
+    await login();
+    await open('/wallet');
+    get(api).flush({ ...wallet, vnPayTopupAvailable: true });
+    render();
+    get(api + '/transactions').flush(page([
+      {
+        id: 'tx-vnpay',
+        sequence: '2',
+        type: WalletTransactionType.VnPayCredit,
+        amount: '200000.00',
+        balanceBefore: '0.00',
+        balanceAfter: '200000.00',
+        topupRequestId: null,
+        paymentId: null,
+        vnPayTopupId: id,
+        postedAtUtc: time,
+      },
+      {
+        id: 'tx-manual',
+        sequence: '1',
+        type: WalletTransactionType.TopupCredit,
+        amount: '50000.00',
+        balanceBefore: '0.00',
+        balanceAfter: '50000.00',
+        topupRequestId: id,
+        paymentId: null,
+        vnPayTopupId: null,
+        postedAtUtc: time,
+      },
+    ]));
+    get(api + '/topups').flush(page([
+      {
+        ...topup,
+        id: 'vnpay-row',
+        amount: '200000.00',
+        status: WalletTopupStatus.Approved,
+        channel: 'Vnpay',
+        providerTransactionNo: '14422574',
+        txnRef: 'WTP-1234',
+      },
+      { ...topup, channel: 'Manual' },
+    ]));
+    render();
+
+    expect(view().querySelector('a[href="/wallet/topups/new"]')?.textContent).toContain('Yêu cầu nạp tiền');
+    const vnPayBtn = button('Nạp qua VNPay')!;
+    expect(vnPayBtn).toBeDefined();
+    expect(view().textContent).toContain('VNPay');
+    expect(view().textContent).toContain('Thủ công');
+    expect(view().textContent).toContain('14422574');
+
+    vnPayBtn.click();
+    render();
+    submit();
+    expect(view().textContent).toContain('Hãy nhập số tiền muốn nạp.');
+    http.expectNone(r => r.url.endsWith('/topups/vnpay'));
+
+    button('200.000 ₫')!.click();
+    render();
+    submit();
+    const createReq = http.expectOne({ method: 'POST', url: api + '/topups/vnpay' });
+    expect(createReq.request.body).toEqual({ amount: '200000', currency: 'VND' });
+    createReq.flush({
+      topupId: id,
+      txnRef: 'WTP-12345678111141118111123456789012',
+      amount: '200000.00',
+      currency: 'VND',
+      paymentUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=20000000',
+      expiresAtUtc: time,
+    });
+    expect(redirectSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=20000000');
+  });
+
+  it('verifies /wallet/vnpay-return callback and renders credited balance and failure states cleanly', async () => {
+    await login();
+    await open('/wallet/vnpay-return?vnp_TxnRef=WTP-12345678111141118111123456789012&vnp_Amount=20000000&vnp_ResponseCode=00&vnp_SecureHash=abc');
+    const confirmReq = http.expectOne({ method: 'POST', url: api + '/topups/vnpay/return' });
+    expect(confirmReq.request.body['vnp_TxnRef']).toBe('WTP-12345678111141118111123456789012');
+    confirmReq.flush({
+      topupId: id,
+      txnRef: 'WTP-12345678111141118111123456789012',
+      status: VnPayTopupStatus.Credited,
+      amount: '200000.00',
+      currency: 'VND',
+      balanceAfter: '325000.50',
+      alreadyProcessed: false,
+      responseCode: '00',
+      transactionNo: '14422574',
+      message: 'Nạp tiền vào ví qua VNPay thành công.',
+    });
+    // WalletBalanceStore refreshes balance summary after successful credit.
+    http.match(api).forEach(req => req.flush({ ...wallet, balance: '325000.50' }));
+    render();
+
+    expect(view().textContent).toContain('Nạp ví VNPay thành công');
+    expect(view().querySelector('[data-testid="vnpay-balance-after"]')?.textContent).toContain('325.000,50 ₫');
+    expect(view().querySelector('a[href="/wallet"]')).not.toBeNull();
+  });
+
+  it('also lets users switch to Nạp qua VNPay inside /wallet/topups/new when VNPay is available', async () => {
+    await login();
+    await open('/wallet/topups/new');
+    get(api).flush({ ...wallet, vnPayTopupAvailable: true });
+    render();
+
+    const tab = button('Nạp qua VNPay')!;
+    expect(tab).toBeDefined();
+    tab.click();
+    render();
+    button('100.000 ₫')!.click();
+    render();
+    submit();
+
+    const req = http.expectOne({ method: 'POST', url: api + '/topups/vnpay' });
+    expect(req.request.body).toEqual({ amount: '100000', currency: 'VND' });
+    req.flush({
+      topupId: id,
+      txnRef: 'WTP-12345678111141118111123456789012',
+      amount: '100000.00',
+      currency: 'VND',
+      paymentUrl: 'https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=10000000',
+      expiresAtUtc: time,
+    });
+    expect(redirectSpy).toHaveBeenCalledWith('https://sandbox.vnpayment.vn/paymentv2/vpcpay.html?vnp_Amount=10000000');
   });
 });

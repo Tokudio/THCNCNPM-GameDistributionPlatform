@@ -66,7 +66,8 @@ public static class VnPayProtocol
         decimal amount,
         string orderInfo,
         string? clientIp,
-        DateTimeOffset utcNow)
+        DateTimeOffset utcNow,
+        string? returnUrlOverride = null)
     {
         ArgumentNullException.ThrowIfNull(options);
         if (!options.IsConfigured)
@@ -79,6 +80,9 @@ public static class VnPayProtocol
             throw new ArgumentException("Transaction reference is required.", nameof(txnRef));
         }
 
+        var returnUrl = string.IsNullOrWhiteSpace(returnUrlOverride)
+            ? options.ReturnUrl.Trim()
+            : returnUrlOverride.Trim();
         var expireMinutes = options.ExpireMinutes > 0 ? options.ExpireMinutes : 15;
         var expiresAt = utcNow.AddMinutes(expireMinutes);
         var vnPayAmount = ToVnPayAmount(amount);
@@ -95,7 +99,7 @@ public static class VnPayProtocol
             ["vnp_Locale"] = string.IsNullOrWhiteSpace(options.Locale) ? "vn" : options.Locale.Trim(),
             ["vnp_OrderInfo"] = string.IsNullOrWhiteSpace(orderInfo) ? $"Thanh toan don hang {txnRef}" : orderInfo.Trim(),
             ["vnp_OrderType"] = string.IsNullOrWhiteSpace(options.OrderType) ? "other" : options.OrderType.Trim(),
-            ["vnp_ReturnUrl"] = options.ReturnUrl.Trim(),
+            ["vnp_ReturnUrl"] = returnUrl,
             ["vnp_TxnRef"] = txnRef.Trim(),
             ["vnp_ExpireDate"] = FormatVietnamTime(expiresAt),
         };

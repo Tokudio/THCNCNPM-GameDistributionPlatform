@@ -11,18 +11,39 @@
 .balance { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 1rem;
   background: var(--wallet-balance-bg);
   padding: clamp(1.15rem, 5vw, 2rem); }
+.balance-actions { display: flex; flex-wrap: wrap; gap: .65rem; align-items: center; }
 .balance h2 { color: var(--wallet-balance-heading); font-size: .95rem; }
 .balance-value { font-size: clamp(1.8rem, 6vw, 3.35rem); letter-spacing: -.04em; line-height: 1.15;
   font-weight: 780; font-variant-numeric: tabular-nums; margin: .35rem 0 .6rem; overflow-wrap: anywhere; }
 .balance-info { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; margin: 0; }
 .timestamp { margin: .5rem 0 0; font-size: .85rem; }
 .frozen { margin: .8rem 0 0; }
+.vnpay-topup { display: grid; gap: .85rem; margin-top: 1rem; border-color: var(--accent); }
+.vnpay-header { display: flex; align-items: start; justify-content: space-between; gap: .75rem; }
+.vnpay-header h2 { margin: 0; font-size: 1.05rem; }
+.vnpay-header p { margin: .3rem 0 0; font-size: .88rem; }
+.vnpay-presets { display: flex; flex-wrap: wrap; gap: .5rem; }
+.preset-chip { border: 1px solid var(--border); background: var(--input); color: var(--text);
+  border-radius: .55rem; padding: .42rem .85rem; font: inherit; font-size: .88rem; font-weight: 650; cursor: pointer; }
+.preset-chip:hover { border-color: var(--accent); }
+.preset-chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.vnpay-topup form { display: grid; gap: .55rem; }
+.vnpay-topup form p { margin: 0; }
+.vnpay-topup form p:empty { display: none; }
+.vnpay-input-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; align-items: center; }
+.vnpay-input-row .unit { font-weight: 700; color: var(--muted); }
+.vnpay-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: .2rem; }
 .sections { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 1rem; }
 .record { grid-template-columns: minmax(0, 1fr) minmax(0, auto); align-items: start; }
 .record > * { overflow-wrap: anywhere; }
-.record .status, .request a { justify-self: end; }
+.record-title { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+.method-badge { display: inline-flex; align-items: center; padding: .12rem .48rem; border-radius: 999px;
+  font-size: .72rem; font-weight: 700; letter-spacing: .01em; border: 1px solid var(--border); }
+.method-badge.vnpay { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
+.method-badge.manual { background: var(--raised); color: var(--muted); }
+.record .status, .request a, .request .vnpay-ref { justify-self: end; }
 .reason { grid-column: 1 / -1; white-space: pre-wrap; }
 .amount { text-align: end; font-variant-numeric: tabular-nums; }
 .list-heading label { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem; }
 @media (max-width: 54rem) { .sections { grid-template-columns: 1fr; } }
-@media (max-width: 29rem) { .balance .button { width: 100%; } }
+@media (max-width: 29rem) { .balance-actions, .balance .button { width: 100%; } }

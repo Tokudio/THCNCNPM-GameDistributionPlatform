@@ -123,6 +123,33 @@ public sealed class Notification
         CreatedAtUtc = updatedAtUtc > CreatedAtUtc ? updatedAtUtc : CreatedAtUtc.AddMilliseconds(1);
     }
 
+    public static Notification CreateWalletVnPayTopupCredited(
+        Guid userId,
+        Guid vnPayTopupId,
+        decimal amount,
+        string? providerTransactionNo,
+        DateTime createdAtUtc)
+    {
+        var formattedAmount = amount.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+        var suffix = string.IsNullOrWhiteSpace(providerTransactionNo)
+            ? string.Empty
+            : $" (Mã GD VNPay: {providerTransactionNo.Trim()})";
+        var message = $"Bạn đã nạp thành công {formattedAmount} ₫ vào Ví qua VNPay{suffix}.";
+        if (message.Length > 500) message = message[..497] + "...";
+
+        return new Notification
+        {
+            Id = Guid.NewGuid(),
+            UserId = userId,
+            Type = NotificationType.WalletVnPayTopupCredited,
+            Title = "Nạp ví VNPay thành công",
+            Message = message,
+            TargetUrl = "/wallet",
+            EventKey = $"wallet:vnpay:{vnPayTopupId:N}:credited",
+            CreatedAtUtc = createdAtUtc,
+        };
+    }
+
     private static string BuildAdminSupportMessage(string senderDisplay, string messageContent)
     {
         var sender = string.IsNullOrWhiteSpace(senderDisplay) ? "Người dùng" : senderDisplay.Trim();

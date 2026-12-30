@@ -3,11 +3,14 @@ using System.Security.Claims;
 using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
 using GameDistributionPlatform.Application.Interfaces;
+using GameDistributionPlatform.Application.Payments;
 using GameDistributionPlatform.Application.Wallet;
 using GameDistributionPlatform.Domain.Enums;
+using GameDistributionPlatform.Infrastructure.Payments;
 using GameDistributionPlatform.WebApi.Hosting;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
 
 namespace GameDistributionPlatform.WebApi.Controllers;
 
@@ -16,14 +19,23 @@ namespace GameDistributionPlatform.WebApi.Controllers;
 [ServiceFilter(typeof(WalletFeatureGate))]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
 [Route("api/v1/wallet/my")]
-public sealed class WalletController(IWalletService wallet, IWalletTopupService topups, IWalletOperationReader receipts)
+public sealed class WalletController(
+    IWalletService wallet,
+    IWalletTopupService topups,
+    IWalletOperationReader receipts,
+    IWalletVnPayTopupService? vnPayTopups = null,
+    IOptions<VnPayOptions>? vnPayOptions = null)
     : ControllerBase
 {
     [HttpGet]
     public async Task<WalletSummary> Get(CancellationToken cancellationToken)
     {
         var summary = await wallet.GetAsync(WalletRequest.UserId(User), cancellationToken);
-        return summary with { DemoInstantTopupAvailable = DemoTopupAllowed() };
+        return summary with
+        {
+            DemoInstantTopupAvailable = DemoTopupAllowed(),
+            VnPayTopupAvailable = vnPayTopups is not null && vnPayOptions?.Value.IsConfigured == true,
+        };
     }
 
     [HttpGet("transactions")]
@@ -45,6 +57,33 @@ public sealed class WalletController(IWalletService wallet, IWalletTopupService 
     {
         var receipt = await topups.CreateAsync(WalletRequest.UserId(User), WalletRequest.Key(Request), request, cancellationToken);
         return CreatedAtAction(nameof(Topup), new { id = receipt.Topup.Id }, receipt.Topup);
+    }
+
+    [HttpPost("topups/vnpay")]
+    [HttpPost("/api/wallet/topups/vnpay")]
+    public Task<CreateWalletVnPayTopupResponse> CreateVnPayTopup(CreateWalletTopupRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (vnPayTopups is null)
+            throw WalletException.NotFound("wallet_vnpay_unavailable", "Nạp ví qua VNPay hiện chưa được cấu hình.");
+
+        var clientIp = VnPayProtocol.NormalizeClientIp(HttpContext.Connection.RemoteIpAddress);
+        return vnPayTopups.CreateAsync(WalletRequest.UserId(User), request, clientIp, cancellationToken);
+    }
+
+    [HttpPost("topups/vnpay/return")]
+    [HttpPost("/api/wallet/topups/vnpay/return")]
+    public Task<WalletVnPayConfirmResponse> ConfirmVnPayTopupReturn(
+        [FromBody] Dictionary<string, string>? queryParameters,
+        CancellationToken cancellationToken)
+    {
+        if (vnPayTopups is null)
+            throw WalletException.NotFound("wallet_vnpay_unavailable", "Nạp ví qua VNPay hiện chưa được cấu hình.");
+
+        return vnPayTopups.ConfirmReturnAsync(
+            WalletRequest.UserId(User),
+            queryParameters ?? new Dictionary<string, string>(StringComparer.Ordinal),
+            cancellationToken);
     }
 
     [HttpPost("demo-topup")]

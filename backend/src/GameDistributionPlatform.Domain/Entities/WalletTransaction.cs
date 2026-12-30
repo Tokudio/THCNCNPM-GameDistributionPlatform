@@ -84,6 +84,38 @@ public sealed class WalletTransaction
         };
     }
 
+    public static WalletTransaction CreateVnPayCredit(
+        Guid walletId,
+        Guid operationId,
+        decimal amount,
+        decimal before,
+        decimal after,
+        long sequence,
+        Guid vnPayTopupId,
+        DateTime postedAtUtc)
+    {
+        ArgumentOutOfRangeException.ThrowIfEqual(walletId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfEqual(operationId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfEqual(vnPayTopupId, Guid.Empty);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sequence);
+        if (amount <= 0 || !FitsMoney(amount) || !FitsMoney(before) || !FitsMoney(after) || after != before + amount)
+            throw new ArgumentException("VNPay top-up ledger amounts do not match.");
+
+        return new WalletTransaction
+        {
+            Id = Guid.NewGuid(),
+            WalletId = walletId,
+            WalletOperationId = operationId,
+            Type = WalletTransactionType.VnPayCredit,
+            Amount = amount,
+            BalanceBefore = before,
+            BalanceAfter = after,
+            Sequence = sequence,
+            VnPayTopupId = vnPayTopupId,
+            PostedAtUtc = postedAtUtc,
+        };
+    }
+
     private static bool FitsMoney(decimal value) =>
         value >= 0 && value <= Wallet.MaximumAmount && decimal.Round(value, 2) == value;
 }

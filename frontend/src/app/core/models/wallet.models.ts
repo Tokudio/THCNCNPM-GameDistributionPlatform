@@ -1,6 +1,8 @@
 export enum WalletStatus { Active = 0, Frozen = 1 }
 export enum WalletTopupStatus { Pending = 0, Approved = 1, Rejected = 2 }
+export enum VnPayTopupStatus { Pending = 0, Credited = 1, Failed = 2 }
 export enum WalletTransactionType { TopupCredit = 0, PurchaseDebit = 1, VnPayCredit = 2, RefundCredit = 3 }
+export type WalletTopupChannel = 'Manual' | 'Vnpay';
 export type WalletOperation = 'create-topup' | 'review-topup';
 
 export interface WalletPage<T> {
@@ -16,6 +18,7 @@ export interface WalletSummary {
   status: WalletStatus | null;
   updatedAtUtc: string | null;
   demoInstantTopupAvailable?: boolean;
+  vnPayTopupAvailable?: boolean;
 }
 
 export interface WalletTransaction {
@@ -27,6 +30,7 @@ export interface WalletTransaction {
   balanceAfter: string;
   topupRequestId: string | null;
   paymentId: string | null;
+  vnPayTopupId?: string | null;
   postedAtUtc: string;
 }
 
@@ -38,6 +42,31 @@ export interface WalletTopup {
   requestedAtUtc: string;
   reviewedAtUtc: string | null;
   rejectionReason: string | null;
+  channel?: WalletTopupChannel;
+  providerTransactionNo?: string | null;
+  txnRef?: string | null;
+}
+
+export interface CreateWalletVnPayTopupResponse {
+  topupId: string;
+  txnRef: string;
+  amount: string;
+  currency: string;
+  paymentUrl: string;
+  expiresAtUtc: string;
+}
+
+export interface WalletVnPayConfirmResponse {
+  topupId: string;
+  txnRef: string;
+  status: VnPayTopupStatus;
+  amount: string;
+  currency: string;
+  balanceAfter: string | null;
+  alreadyProcessed: boolean;
+  responseCode: string;
+  transactionNo: string | null;
+  message: string;
 }
 
 export interface AdminWalletTopup {

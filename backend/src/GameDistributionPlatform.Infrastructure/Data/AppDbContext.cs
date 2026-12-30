@@ -26,6 +26,7 @@ public class AppDbContext : IdentityDbContext<ApplicationUser, IdentityRole<Guid
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<Wallet> Wallets => Set<Wallet>();
     public DbSet<WalletTopupRequest> WalletTopupRequests => Set<WalletTopupRequest>();
+    public DbSet<VnPayTopup> VnPayTopups => Set<VnPayTopup>();
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
     public DbSet<WalletOperation> WalletOperations => Set<WalletOperation>();
     public DbSet<SupportConversation> SupportConversations => Set<SupportConversation>();

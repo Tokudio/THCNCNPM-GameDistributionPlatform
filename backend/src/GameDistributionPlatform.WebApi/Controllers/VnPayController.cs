@@ -1,7 +1,9 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using GameDistributionPlatform.Application.Exceptions;
+using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Payments;
+using GameDistributionPlatform.Domain.Entities;
 using GameDistributionPlatform.Infrastructure.Payments;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,7 +12,10 @@ namespace GameDistributionPlatform.WebApi.Controllers;
 
 [ApiController]
 [ResponseCache(Location = ResponseCacheLocation.None, NoStore = true)]
-public sealed class VnPayController(IVnPayService vnPay, ILogger<VnPayController> logger) : ControllerBase
+public sealed class VnPayController(
+    IVnPayService vnPay,
+    ILogger<VnPayController> logger,
+    IWalletVnPayTopupService? walletVnPay = null) : ControllerBase
 {
     [Authorize]
     [HttpPost("api/v1/orders/{id:guid}/vnpay-payment")]
@@ -52,7 +57,10 @@ public sealed class VnPayController(IVnPayService vnPay, ILogger<VnPayController
             }
         }
 
-        var result = await vnPay.ProcessIpnAsync(query, cancellationToken);
+        query.TryGetValue("vnp_TxnRef", out var txnRef);
+        var result = walletVnPay is not null && VnPayTopup.TryParseTxnRef(txnRef, out _)
+            ? await walletVnPay.ProcessIpnAsync(query, cancellationToken)
+            : await vnPay.ProcessIpnAsync(query, cancellationToken);
         logger.LogInformation("Processed VNPay IPN with RspCode {RspCode}.", result.RspCode);
         return Ok(result);
     }

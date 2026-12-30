@@ -3,8 +3,9 @@ import { inject, Injectable } from '@angular/core';
 import { TimeoutError, timeout } from 'rxjs';
 import { API_BASE, REQUIRES_AUTH } from '../auth/auth-api';
 import {
-  AdminWalletTopup, CreateWalletTopup, ReviewWalletTopup, WalletOperation, WalletPage, WalletQuery,
-  WalletCheckoutReceipt, WalletReceipt, WalletSummary, WalletTopup, WalletTransaction,
+  AdminWalletTopup, CreateWalletTopup, CreateWalletVnPayTopupResponse, ReviewWalletTopup, WalletOperation,
+  WalletPage, WalletQuery, WalletCheckoutReceipt, WalletReceipt, WalletSummary, WalletTopup,
+  WalletTransaction, WalletVnPayConfirmResponse,
 } from '../models/wallet.models';
 
 const my = API_BASE + '/wallet/my';
@@ -57,6 +58,16 @@ export class WalletApiService {
     return this.http.post<WalletReceipt>(my + '/demo-topup', body, options(key)).pipe(timeout(requestTimeout));
   }
 
+  createVnPayTopup(body: CreateWalletTopup) {
+    return this.http.post<CreateWalletVnPayTopupResponse>(my + '/topups/vnpay', body, options()).pipe(timeout(requestTimeout));
+  }
+
+  confirmVnPayTopupReturn(queryParameters: Record<string, string>) {
+    return this.http.post<WalletVnPayConfirmResponse>(
+      my + '/topups/vnpay/return', queryParameters, options(),
+    ).pipe(timeout(requestTimeout));
+  }
+
   adminTopups(page: WalletQuery = {}) {
     return this.http.get<WalletPage<AdminWalletTopup>>(admin + '/topups', {
       ...options(), params: query(page),
@@ -98,6 +109,7 @@ export interface WalletProblem {
 
 const messages = new Map<string, string>([
   ['wallet_unavailable', 'Ví hiện chưa được mở trong môi trường này.'],
+  ['wallet_vnpay_unavailable', 'Nạp ví qua VNPay hiện chưa khả dụng trong môi trường này.'],
   ['wallet_demo_unavailable', 'Nạp tiền ảo chỉ khả dụng trong chế độ Wallet Demo trên máy cục bộ.'],
   ['wallet_not_ready', 'Môi trường hiện tại chưa sẵn sàng cho ví. Vui lòng thử lại sau.'],
   ['wallet_frozen', 'Ví đang bị khóa. Bạn vẫn có thể xem số dư và lịch sử.'],

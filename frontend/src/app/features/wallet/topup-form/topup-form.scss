@@ -3,6 +3,16 @@
 @include wallet.fields;
 .amount-panel { max-width: 40rem; }
 .amount-panel > p { margin: .5rem 0 1.2rem; }
+.method-switch { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.method-tab { border: 1px solid var(--border); background: var(--input); color: var(--text);
+  border-radius: .55rem; padding: .48rem .95rem; font: inherit; font-size: .88rem; font-weight: 650; cursor: pointer; }
+.method-tab:hover { border-color: var(--accent); }
+.method-tab.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.vnpay-presets { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; }
+.preset-chip { border: 1px solid var(--border); background: var(--input); color: var(--text);
+  border-radius: .55rem; padding: .4rem .8rem; font: inherit; font-size: .85rem; font-weight: 650; cursor: pointer; }
+.preset-chip:hover { border-color: var(--accent); }
+.preset-chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
 .amount-field { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .65rem; align-items: center; }
 .amount-field > span { font-size: .85rem; color: var(--muted); }
 .hint { margin: .35rem 0; font-size: .875rem; }
