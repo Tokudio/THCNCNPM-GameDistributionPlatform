@@ -3,16 +3,20 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
+import { HubConnectionState } from '@microsoft/signalr';
 import { firstValueFrom } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
+import { AdminPendingStore } from '../../core/services/admin-pending.store';
 import { InAppNotification } from '../../core/services/notification-api.service';
+import { SUPPORT_HUB_FACTORY, SupportHubClient } from '../../core/services/support-chat.service';
 import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from '../store/components/store-header/store-header';
 import { gameArtworkUrl } from '../store/store-presentation';
+import { parseNotificationDestination } from './notification-list';
 
 const api = '/api/v1/notifications';
 const item: InAppNotification = { id: 'note', type: 0, title: 'Mua game thành công', message: 'Neon Drift đã vào thư viện.',
@@ -22,6 +26,8 @@ describe('Notification Center', () => {
   let http: HttpTestingController;
   let auth: AuthService;
   let fixture: ComponentFixture<StoreHeader>;
+  let handlers: Map<string, (...args: unknown[]) => void>;
+  let fakeHub: SupportHubClient;
   const count = () => http.expectOne({ method: 'GET', url: `${api}/unread-count` });
   const text = (element: HTMLElement) => element.textContent;
   const button = (element: HTMLElement, name: string) => [...element.querySelectorAll('button')]
@@ -31,8 +37,20 @@ describe('Notification Center', () => {
 
   beforeEach(() => {
     sessionStorage.clear();
+    handlers = new Map();
+    fakeHub = {
+      state: HubConnectionState.Disconnected,
+      start: async () => { (fakeHub as { state: HubConnectionState }).state = HubConnectionState.Connected; },
+      stop: async () => { (fakeHub as { state: HubConnectionState }).state = HubConnectionState.Disconnected; },
+      on: (methodName, callback) => { handlers.set(methodName, callback); },
+      onreconnecting: () => undefined,
+      onreconnected: () => undefined,
+      onclose: () => undefined,
+    };
     TestBed.configureTestingModule({ providers: [provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])),
       provideHttpClientTesting(),
+      { provide: SUPPORT_HUB_FACTORY, useValue: () => fakeHub },
+      { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
       { provide: WalletBalanceStore, useValue: { summary: () => null, ensureLoaded: () => undefined, refresh: () => undefined, setSummary: () => undefined } }] });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);
@@ -40,11 +58,11 @@ describe('Notification Center', () => {
 
   afterEach(() => { http.verify(); sessionStorage.clear(); });
 
-  async function login(name = 'owner') {
+  async function login(name = 'owner', roles: string[] = ['User']) {
     const result = firstValueFrom(auth.login({ email: `${name}@example.test`, password: 'Fixture!123' }));
     http.expectOne(AUTH_API.login).flush({ accessToken: `${name}.test.signature`, tokenType: 'Bearer',
       expiresAt: new Date(Date.now() + 60_000).toISOString() });
-    http.expectOne(AUTH_API.me).flush({ id: name, email: `${name}@example.test`, roles: ['User'], displayName: name });
+    http.expectOne(AUTH_API.me).flush({ id: name, email: `${name}@example.test`, roles, displayName: name });
     await result;
     render();
   }
@@ -173,5 +191,67 @@ describe('Notification Center', () => {
     expect(gameArtworkUrl('/store/sample-games/../../outside.svg')).toBeNull();
     expect(gameArtworkUrl('//outside.example/cover.svg')).toBeNull();
     expect(gameArtworkUrl('/store/sample-games/neon-drift.svg\n')).toBeNull();
+  });
+
+  it('refreshes Admin bell unread badge via SignalR and routes Admin top-up and support links safely', async () => {
+    const topupId = '11111111-1111-4111-8111-111111111111';
+    const convId = '22222222-2222-4222-8222-222222222222';
+    expect(parseNotificationDestination(`/admin/wallet/topups/${topupId}`)).toEqual({ path: `/admin/wallet/topups/${topupId}` });
+    expect(parseNotificationDestination(`/admin/support?conversationId=${convId}`)).toEqual({
+      path: '/admin/support',
+      queryParams: { conversationId: convId },
+    });
+    expect(parseNotificationDestination('//evil.test/admin/support')).toBeNull();
+    expect(parseNotificationDestination('/admin/support?conversationId=not-a-guid')).toBeNull();
+
+    const root = header();
+    await login('admin', ['Admin']);
+    count().flush({ count: 0 });
+    render();
+    expect(root.querySelector('.badge')).toBeNull();
+
+    // Realtime SignalR event refreshes unread badge automatically for signed-in Admin.
+    handlers.get('AdminNotificationReceived')?.();
+    count().flush({ count: 2 });
+    render();
+    expect(root.querySelector('.badge')?.textContent?.trim()).toBe('2');
+
+    const topupNote: InAppNotification = {
+      id: 'n-topup',
+      type: 4,
+      title: 'Yêu cầu nạp tiền mới',
+      message: 'Nguyễn Văn A vừa gửi yêu cầu nạp 200.000 ₫ cần duyệt.',
+      targetUrl: `/admin/wallet/topups/${topupId}`,
+      isRead: false,
+      createdAtUtc: '2026-12-30T01:00:00Z',
+      readAtUtc: null,
+    };
+    const supportNote: InAppNotification = {
+      id: 'n-support',
+      type: 5,
+      title: 'Tin nhắn hỗ trợ mới',
+      message: 'Minh Player vừa gửi tin nhắn hỗ trợ: "Cần hỗ trợ đơn hàng"',
+      targetUrl: `/admin/support?conversationId=${convId}`,
+      isRead: false,
+      createdAtUtc: '2026-12-30T01:01:00Z',
+      readAtUtc: null,
+    };
+
+    toggle(root);
+    list().flush({ items: [supportNote, topupNote], nextCursor: null });
+    render();
+
+    const topupLink = root.querySelector<HTMLAnchorElement>(`a[href="/admin/wallet/topups/${topupId}"]`);
+    const supportLink = root.querySelector<HTMLAnchorElement>(`a[href="/admin/support?conversationId=${convId}"]`);
+    expect(topupLink).not.toBeNull();
+    expect(supportLink).not.toBeNull();
+
+    // Clicking the notification link marks it as read and refreshes badge count.
+    topupLink!.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
+    http.expectOne({ method: 'PATCH', url: `${api}/${topupNote.id}/read` })
+      .flush({ ...topupNote, isRead: true, readAtUtc: '2026-12-30T01:02:00Z' });
+    count().flush({ count: 1 });
+    render();
+    expect(root.querySelector('.badge')?.textContent?.trim()).toBe('1');
   });
 });

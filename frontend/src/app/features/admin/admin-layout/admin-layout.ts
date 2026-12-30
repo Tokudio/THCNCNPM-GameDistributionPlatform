@@ -5,6 +5,7 @@ import { filter } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { AdminPendingStore } from '../../../core/services/admin-pending.store';
 import { ThemeToggle } from '../../../shared/theme-toggle/theme-toggle';
+import { NotificationBell } from '../../notifications/notification-bell';
 import { accountInitial } from '../admin-presentation';
 
 interface AdminNavLink {
@@ -16,7 +17,7 @@ interface AdminNavLink {
 }
 
 @Component({
-  imports: [RouterLink, RouterLinkActive, RouterOutlet, ThemeToggle],
+  imports: [RouterLink, RouterLinkActive, RouterOutlet, ThemeToggle, NotificationBell],
   templateUrl: './admin-layout.html',
   styleUrl: './admin-layout.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,

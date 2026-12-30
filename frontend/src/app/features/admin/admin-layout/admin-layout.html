@@ -7,6 +7,7 @@
     <div class="toolbar-actions">
       <app-theme-toggle />
       @if (auth.currentUser(); as user) {
+        <app-notification-bell />
         <a class="account" routerLink="/profile" aria-label="Hồ sơ tài khoản của bạn">
           <span class="avatar" aria-hidden="true">{{ initial(user.displayName, user.email) }}</span>
           <span>{{ user.displayName || 'Admin' }}</span>

@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
+import { HubConnectionState } from '@microsoft/signalr';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { postLoginUrl } from '../../core/auth/auth.guards';
@@ -13,6 +14,8 @@ import { AdminOrderSummary, AdminUserSummary, DashboardSummary } from '../../cor
 import { Page } from '../../core/models/game-store.models';
 import { OrderStatus, PaymentStatus } from '../../core/models/order.models';
 import { AdminPendingStore } from '../../core/services/admin-pending.store';
+import { NotificationApiService } from '../../core/services/notification-api.service';
+import { SUPPORT_HUB_FACTORY } from '../../core/services/support-chat.service';
 
 const dashboardUrl = '/api/v1/admin/dashboard/summary';
 const ordersUrl = '/api/v1/admin/orders';
@@ -48,9 +51,20 @@ describe('Phase 9 admin management', () => {
 
   beforeEach(async () => {
     sessionStorage.clear();
+    const noopHub = {
+      state: HubConnectionState.Disconnected,
+      start: () => Promise.resolve(),
+      stop: () => Promise.resolve(),
+      on: () => undefined,
+      onreconnecting: () => undefined,
+      onreconnected: () => undefined,
+      onclose: () => undefined,
+    };
     TestBed.configureTestingModule({ providers: [
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
       { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
+      { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }), list: () => of({ items: [], nextCursor: null }) } },
+      { provide: SUPPORT_HUB_FACTORY, useValue: () => noopHub },
     ] });
     http = TestBed.inject(HttpTestingController);
     router = TestBed.inject(Router);
@@ -372,5 +386,36 @@ describe('Phase 9 admin management', () => {
 
     expect(view().querySelector('.notice-success')?.textContent).toContain('Quản trị viên');
     expect(button('.role-change').textContent).toContain('Hạ xuống Người dùng');
+  });
+
+  it('displays the Refunded order status bar and hides simulated payment note in Production', async () => {
+    await signIn();
+    await open('/admin');
+    get(dashboardUrl).flush({
+      ...empty,
+      orders: { total: 5, paid: 2, pending: 1, cancelled: 1, refunded: 1 },
+      mockPaymentAvailable: false,
+    });
+    render();
+
+    expect(view().querySelector('[data-order-status="refunded"]')?.textContent?.trim()).toBe('1');
+    expect(view().querySelector('.distribution')?.textContent).toContain('Đã hoàn tiền');
+    const subtitle = view().querySelector('[data-testid="dashboard-subtitle"]')?.textContent ?? '';
+    expect(subtitle).toContain('không gồm đơn đã hoàn tiền');
+    expect(subtitle).not.toContain('thanh toán mô phỏng');
+
+    // Reload with mockPaymentAvailable = true (Development)
+    const btn30 = [...view().querySelectorAll<HTMLButtonElement>('.range-btn')]
+      .find(b => b.textContent?.trim() === '30 ngày')!;
+    btn30.click();
+    render();
+    get(dashboardUrl).flush({
+      ...empty,
+      orders: { total: 5, paid: 2, pending: 1, cancelled: 1, refunded: 1 },
+      revenueDays: 30,
+      mockPaymentAvailable: true,
+    });
+    render();
+    expect(view().querySelector('[data-testid="dashboard-subtitle"]')?.textContent).toContain('thanh toán mô phỏng');
   });
 });

@@ -62,7 +62,7 @@ export interface DashboardSummary {
   games: { total: number; published: number; draft: number; archived: number };
   totalCategories: number;
   users: { total: number; active: number; inactive: number };
-  orders: { total: number; pending: number; paid: number; cancelled: number };
+  orders: { total: number; pending: number; paid: number; cancelled: number; refunded?: number };
   revenue: Revenue[];
   revenueStartDate: string;
   dailyRevenue: (Revenue & { date: string })[];
@@ -74,6 +74,7 @@ export interface DashboardSummary {
   openSupportConversationsCount?: number;
   topSellingGames?: AdminTopSellingGame[];
   revenueDays?: number;
+  mockPaymentAvailable?: boolean;
 }
 
 export interface AdminUserSummary {

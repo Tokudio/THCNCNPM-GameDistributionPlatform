@@ -42,6 +42,7 @@ meter::-webkit-meter-optimum-value { background: linear-gradient(to right, var(-
 .distribution progress { grid-column: 1 / -1; width: 100%; height: .55rem; accent-color: var(--accent); }
 .distribution progress.positive { accent-color: var(--success); }
 .distribution progress.pending { accent-color: #ffd08c; }
+.distribution progress.refunded { accent-color: var(--danger); }
 .bottom-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); gap: 1.1rem; }
 .top-list { list-style: none; padding: 0; margin: .8rem 0 0; }
 .top-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: .75rem; padding: .7rem 0; border-bottom: 1px solid var(--border); font-size: .875rem; }

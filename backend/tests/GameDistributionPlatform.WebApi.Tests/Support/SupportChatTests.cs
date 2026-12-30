@@ -190,6 +190,66 @@ public sealed class SupportChatTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, adminTooLong.StatusCode);
     }
 
+    [Fact]
+    public async Task UserSupportMessagesNotifyActiveAdminsAndCoalesceConsecutiveUnreadMessages()
+    {
+        var userId = await SeedUserAsync("Minh Player", "User");
+        var adminId = await SeedUserAsync("Vault Admin", "Admin");
+        var inactiveAdminId = await SeedUserAsync("Inactive Admin", "Admin", active: false);
+        using var user = CreateClient(userId, "User");
+        using var admin = CreateClient(adminId, "Admin");
+
+        // Send 3 consecutive messages while Admin has NOT read the notification yet.
+        SupportMessageDto? msg1;
+        using (var r1 = await user.PostAsJsonAsync("/api/v1/support/messages", new { content = "Chào admin, mình cần hỏi đơn hàng." }))
+        {
+            Assert.Equal(HttpStatusCode.Created, r1.StatusCode);
+            msg1 = await r1.Content.ReadFromJsonAsync<SupportMessageDto>();
+        }
+        using (var r2 = await user.PostAsJsonAsync("/api/v1/support/messages", new { content = "Mã đơn là ORD-12345." }))
+            Assert.Equal(HttpStatusCode.Created, r2.StatusCode);
+        using (var r3 = await user.PostAsJsonAsync("/api/v1/support/messages", new { content = "Nhờ admin kiểm tra sớm giúp mình nhé!" }))
+            Assert.Equal(HttpStatusCode.Created, r3.StatusCode);
+
+        var conversationId = msg1!.ConversationId;
+
+        // Active Admin receives exactly 1 coalesced unread notification pointing to the exact conversation.
+        var unread = await admin.GetFromJsonAsync<NotificationUnreadCount>("/api/v1/notifications/unread-count");
+        Assert.Equal(1, unread!.Count);
+
+        var page = await admin.GetFromJsonAsync<NotificationPage>("/api/v1/notifications");
+        var note = Assert.Single(page!.Items);
+        Assert.Equal(NotificationType.AdminSupportMessage, note.Type);
+        Assert.False(note.IsRead);
+        Assert.Equal($"/admin/support?conversationId={conversationId:D}", note.TargetUrl);
+        Assert.Contains("Minh Player", note.Message);
+        Assert.Contains("Nhờ admin kiểm tra sớm giúp mình nhé!", note.Message);
+
+        // User and inactive Admin receive 0 admin notifications.
+        var userUnread = await user.GetFromJsonAsync<NotificationUnreadCount>("/api/v1/notifications/unread-count");
+        Assert.Equal(0, userUnread!.Count);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            Assert.Equal(0, await db.Notifications.CountAsync(n => n.UserId == inactiveAdminId));
+        }
+
+        // Once Admin marks the notification read, a subsequent message creates a fresh unread notification.
+        using (var markRead = await admin.PatchAsync($"/api/v1/notifications/{note.Id:D}/read", null))
+            Assert.Equal(HttpStatusCode.OK, markRead.StatusCode);
+        Assert.Equal(0, (await admin.GetFromJsonAsync<NotificationUnreadCount>("/api/v1/notifications/unread-count"))!.Count);
+
+        using (var r4 = await user.PostAsJsonAsync("/api/v1/support/messages", new { content = "Mình gửi thêm ảnh hóa đơn." }))
+            Assert.Equal(HttpStatusCode.Created, r4.StatusCode);
+
+        Assert.Equal(1, (await admin.GetFromJsonAsync<NotificationUnreadCount>("/api/v1/notifications/unread-count"))!.Count);
+        var pageAfter = await admin.GetFromJsonAsync<NotificationPage>("/api/v1/notifications");
+        Assert.Equal(2, pageAfter!.Items.Count);
+        Assert.False(pageAfter.Items[0].IsRead);
+        Assert.Contains("Mình gửi thêm ảnh hóa đơn.", pageAfter.Items[0].Message);
+        Assert.True(pageAfter.Items[1].IsRead);
+    }
+
     private HttpClient CreateClient(Guid userId, string role)
     {
         var client = _factory.CreateClient();
@@ -198,7 +258,7 @@ public sealed class SupportChatTests : IDisposable
         return client;
     }
 
-    private async Task<Guid> SeedUserAsync(string displayName, string role)
+    private async Task<Guid> SeedUserAsync(string displayName, string role, bool active = true)
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -210,7 +270,7 @@ public sealed class SupportChatTests : IDisposable
             UserName = email,
             Email = email,
             DisplayName = displayName,
-            IsActive = true,
+            IsActive = active,
             EmailConfirmed = true,
         });
         var roleId = await db.Roles.Where(r => r.Name == role).Select(r => r.Id).SingleAsync();

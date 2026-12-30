@@ -1,9 +1,17 @@
-import { computed, DestroyRef, inject, Injectable, signal } from '@angular/core';
+import { DOCUMENT } from '@angular/common';
+import { computed, DestroyRef, inject, Injectable, InjectionToken, signal } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
-import { catchError, EMPTY, filter, map, Observable, of, startWith, Subject, switchMap, takeUntil } from 'rxjs';
+import { catchError, EMPTY, filter, interval, map, merge, Observable, of, startWith, Subject, switchMap, takeUntil } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { AdminPendingStore } from './admin-pending.store';
 import { InAppNotification, NotificationApiService } from './notification-api.service';
+import { SupportChatService } from './support-chat.service';
+
+export const ADMIN_NOTIFICATION_POLL_MS = new InjectionToken<number>('ADMIN_NOTIFICATION_POLL_MS', {
+  providedIn: 'root',
+  factory: () => 30_000,
+});
 
 interface State {
   readonly session: symbol | null;
@@ -23,8 +31,13 @@ const empty: State = { session: null, items: [], cursor: null, unread: null,
 @Injectable({ providedIn: 'root' })
 export class NotificationStore {
   private readonly api = inject(NotificationApiService);
+  private readonly auth = inject(AuthService);
+  private readonly support = inject(SupportChatService);
+  private readonly adminPending = inject(AdminPendingStore);
+  private readonly document = inject(DOCUMENT);
+  private readonly pollMs = inject(ADMIN_NOTIFICATION_POLL_MS);
   private readonly destroy = inject(DestroyRef);
-  private readonly session = inject(AuthService).verifiedSessionScope;
+  private readonly session = this.auth.verifiedSessionScope;
   private readonly sessions = toObservable(this.session);
   private readonly data = signal<State>(empty);
   private readonly counts = new Subject<void>();
@@ -40,9 +53,14 @@ export class NotificationStore {
     this.sessions.pipe(
       switchMap(session => {
         if (this.data().session !== session) this.data.set({ ...empty, session });
-        return session ? this.counts.pipe(startWith(undefined), switchMap(() => this.api.unreadCount().pipe(
+        if (!session) return EMPTY;
+        const isAdmin = this.auth.currentUser()?.roles.includes('Admin') === true;
+        const poll$ = isAdmin && this.pollMs > 0
+          ? interval(this.pollMs).pipe(filter(() => this.document.visibilityState !== 'hidden'))
+          : EMPTY;
+        return merge(this.counts, poll$).pipe(startWith(undefined), switchMap(() => this.api.unreadCount().pipe(
           map(result => ({ session, count: result.count })), catchError(() => of({ session, count: null })),
-        ))) : EMPTY;
+        )));
       }),
       takeUntilDestroyed(this.destroy),
     ).subscribe(({ session, count }) => this.update(session, { unread: count }));
@@ -63,6 +81,15 @@ export class NotificationStore {
       this.update(request.session, { items, cursor: page.nextCursor, loading: false, listError: false });
     });
 
+    this.support.adminNotification$.pipe(
+      filter(() => !!this.session() && this.auth.currentUser()?.roles.includes('Admin') === true),
+      takeUntilDestroyed(this.destroy),
+    ).subscribe(() => {
+      this.counts.next();
+      this.adminPending.refresh();
+      if (this.view().items.length > 0) this.fetchPage(null);
+    });
+
     inject(Router).events.pipe(
       filter((event): event is NavigationEnd => event instanceof NavigationEnd),
       filter(event => /^\/checkout\/[^/]+\/result(?:[?#]|$)/.test(event.urlAfterRedirects)),
@@ -71,6 +98,10 @@ export class NotificationStore {
   }
 
   load(): void { this.fetchPage(null); }
+
+  refreshUnread(): void {
+    if (this.session()) this.counts.next();
+  }
 
   retry(): void { this.fetchPage(this.view().failedCursor); }
 

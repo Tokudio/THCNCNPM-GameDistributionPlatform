@@ -4,6 +4,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { firstValueFrom, of } from 'rxjs';
+import { HubConnectionState } from '@microsoft/signalr';
 import { describe, beforeEach, afterEach, it, expect, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
@@ -15,6 +16,7 @@ import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { StoreHeader } from '../store/components/store-header/store-header';
 import { NotificationApiService } from '../../core/services/notification-api.service';
 import { AdminPendingStore } from '../../core/services/admin-pending.store';
+import { SUPPORT_HUB_FACTORY } from '../../core/services/support-chat.service';
 import { amountError, money } from './wallet-presentation';
 
 const api = '/api/v1/wallet/my';
@@ -56,6 +58,7 @@ describe('Wallet screens and routes', () => {
       provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
       { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }) } },
       { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
+      { provide: SUPPORT_HUB_FACTORY, useValue: () => ({ state: HubConnectionState.Disconnected, start: () => Promise.resolve(), stop: () => Promise.resolve(), on: () => undefined, onreconnecting: () => undefined, onreconnected: () => undefined, onclose: () => undefined }) },
     ] });
     http = TestBed.inject(HttpTestingController);
     auth = TestBed.inject(AuthService);

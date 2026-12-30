@@ -12,6 +12,7 @@ public sealed class SupportChatHub : Hub
     public const string AdminsGroup = "admins";
     public const string ReceiveMessageEvent = "ReceiveSupportMessage";
     public const string ConversationUpdatedEvent = "ConversationUpdated";
+    public const string AdminNotificationReceivedEvent = "AdminNotificationReceived";
 
     public static string UserGroup(Guid userId) => $"user:{userId:D}";
 

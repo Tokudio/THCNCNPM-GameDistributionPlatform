@@ -12,6 +12,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { finalize } from 'rxjs';
 import {
   SupportConversationStatus,
@@ -30,9 +31,11 @@ import { SupportChatService } from '../../../core/services/support-chat.service'
 })
 export class AdminSupportPage {
   protected readonly support = inject(SupportChatService);
+  private readonly route = inject(ActivatedRoute);
   private readonly pendingStore = inject(AdminPendingStore);
   private readonly destroyRef = inject(DestroyRef);
   private readonly messageFeed = viewChild<ElementRef<HTMLElement>>('messageFeed');
+  private requestedConversationId: string | null = null;
 
   protected readonly statusEnum = SupportConversationStatus;
   protected readonly roleEnum = SupportSenderRole;
@@ -70,8 +73,23 @@ export class AdminSupportPage {
   ];
 
   constructor() {
+    this.requestedConversationId = this.route.snapshot.queryParamMap.get('conversationId');
     this.loadConversations();
-    void this.support.connect();
+    const releaseConnection = this.support.retainConnection();
+
+    this.route.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(params => {
+        const targetId = params.get('conversationId');
+        if (!targetId) return;
+        this.requestedConversationId = targetId;
+        if (this.loadingList() || this.selectedId() === targetId) return;
+        const match = this.conversations().find(item => item.id === targetId);
+        this.selectedId.set(targetId);
+        this.draft.set('');
+        this.requestedConversationId = null;
+        this.loadMessages(targetId, match ? match.unreadCount > 0 : true);
+      });
 
     this.support.conversationUpdated$
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -90,7 +108,7 @@ export class AdminSupportPage {
       });
 
     this.destroyRef.onDestroy(() => {
-      void this.support.disconnect();
+      releaseConnection();
     });
   }
 
@@ -195,6 +213,14 @@ export class AdminSupportPage {
     ).subscribe({
       next: page => {
         this.conversations.set(page.items);
+        const requestedId = this.requestedConversationId;
+        if (requestedId) {
+          this.requestedConversationId = null;
+          const requested = page.items.find(item => item.id === requestedId);
+          this.selectedId.set(requestedId);
+          this.loadMessages(requestedId, requested ? requested.unreadCount > 0 : true);
+          return;
+        }
         const activeId = this.selectedId();
         if (activeId && page.items.some(item => item.id === activeId)) {
           return;

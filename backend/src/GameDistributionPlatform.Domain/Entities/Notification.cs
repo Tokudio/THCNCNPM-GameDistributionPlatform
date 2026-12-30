@@ -65,4 +65,70 @@ public sealed class Notification
             CreatedAtUtc = createdAtUtc,
         };
     }
+
+    public static Notification CreateAdminWalletTopupRequest(
+        Guid adminUserId,
+        Guid topupId,
+        string requesterDisplay,
+        decimal amount,
+        string currency,
+        DateTime createdAtUtc)
+    {
+        var sender = string.IsNullOrWhiteSpace(requesterDisplay) ? "Người dùng" : requesterDisplay.Trim();
+        var formattedAmount = amount.ToString("#,##0.##", System.Globalization.CultureInfo.GetCultureInfo("vi-VN"));
+        var unit = string.Equals(currency, "VND", StringComparison.OrdinalIgnoreCase) ? "₫" : currency;
+        var message = $"{sender} vừa gửi yêu cầu nạp {formattedAmount} {unit} cần duyệt.";
+        if (message.Length > 500) message = message[..497] + "...";
+
+        return new Notification
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminUserId,
+            Type = NotificationType.AdminWalletTopupRequest,
+            Title = "Yêu cầu nạp tiền mới",
+            Message = message,
+            TargetUrl = $"/admin/wallet/topups/{topupId:D}",
+            EventKey = $"admin:topup:{topupId:N}",
+            CreatedAtUtc = createdAtUtc,
+        };
+    }
+
+    public static Notification CreateAdminSupportMessage(
+        Guid adminUserId,
+        Guid conversationId,
+        Guid messageId,
+        string senderDisplay,
+        string messageContent,
+        DateTime createdAtUtc) =>
+        new()
+        {
+            Id = Guid.NewGuid(),
+            UserId = adminUserId,
+            Type = NotificationType.AdminSupportMessage,
+            Title = "Tin nhắn hỗ trợ mới",
+            Message = BuildAdminSupportMessage(senderDisplay, messageContent),
+            TargetUrl = $"/admin/support?conversationId={conversationId:D}",
+            EventKey = $"admin:support:{conversationId:N}:msg:{messageId:N}",
+            CreatedAtUtc = createdAtUtc,
+        };
+
+    public void UpdateAdminSupportMessage(string senderDisplay, string messageContent, DateTime updatedAtUtc)
+    {
+        if (IsRead || Type != NotificationType.AdminSupportMessage)
+        {
+            throw new InvalidOperationException("Only unread support notifications can be coalesced.");
+        }
+
+        Message = BuildAdminSupportMessage(senderDisplay, messageContent);
+        CreatedAtUtc = updatedAtUtc > CreatedAtUtc ? updatedAtUtc : CreatedAtUtc.AddMilliseconds(1);
+    }
+
+    private static string BuildAdminSupportMessage(string senderDisplay, string messageContent)
+    {
+        var sender = string.IsNullOrWhiteSpace(senderDisplay) ? "Người dùng" : senderDisplay.Trim();
+        var singleLine = string.Join(' ', (messageContent ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        var excerpt = singleLine.Length <= 180 ? singleLine : singleLine[..177] + "...";
+        var message = $"{sender} vừa gửi tin nhắn hỗ trợ: \"{excerpt}\"";
+        return message.Length <= 500 ? message : message[..497] + "...";
+    }
 }

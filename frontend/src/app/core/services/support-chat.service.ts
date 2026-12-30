@@ -48,14 +48,17 @@ export class SupportChatService {
   private readonly stateSignal = signal<SupportConnectionState>('disconnected');
   private readonly messageSubject = new Subject<SupportMessage>();
   private readonly conversationSubject = new Subject<SupportConversationSummary>();
+  private readonly adminNotificationSubject = new Subject<void>();
 
   private connection: SupportHubClient | null = null;
   private connectedScope: symbol | null = null;
   private connectingPromise: Promise<void> | null = null;
+  private activeConsumers = 0;
 
   readonly connectionState = this.stateSignal.asReadonly();
   readonly incomingMessage$ = this.messageSubject.asObservable();
   readonly conversationUpdated$ = this.conversationSubject.asObservable();
+  readonly adminNotification$ = this.adminNotificationSubject.asObservable();
 
   constructor() {
     effect(() => {
@@ -88,7 +91,13 @@ export class SupportChatService {
 
     await this.disconnect();
 
-    const hub = this.createHub(() => this.auth.getAccessToken() ?? '');
+    let hub: SupportHubClient;
+    try {
+      hub = this.createHub(() => this.auth.getAccessToken() ?? '');
+    } catch {
+      this.stateSignal.set('offline');
+      return;
+    }
     this.connection = hub;
     this.connectedScope = scope;
     this.stateSignal.set('connecting');
@@ -102,6 +111,12 @@ export class SupportChatService {
     hub.on('ConversationUpdated', (payload: unknown) => {
       if (this.connectedScope === scope && payload && typeof payload === 'object') {
         this.conversationSubject.next(payload as SupportConversationSummary);
+      }
+    });
+
+    hub.on('AdminNotificationReceived', () => {
+      if (this.connectedScope === scope) {
+        this.adminNotificationSubject.next();
       }
     });
 
@@ -139,11 +154,26 @@ export class SupportChatService {
     return this.connectingPromise;
   }
 
+  retainConnection(): () => void {
+    this.activeConsumers++;
+    void this.connect();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.activeConsumers = Math.max(0, this.activeConsumers - 1);
+      if (this.activeConsumers === 0) {
+        void this.disconnect();
+      }
+    };
+  }
+
   async disconnect(): Promise<void> {
     const existing = this.connection;
     this.connection = null;
     this.connectedScope = null;
     this.connectingPromise = null;
+    this.activeConsumers = 0;
     this.stateSignal.set('disconnected');
     if (existing) {
       try {

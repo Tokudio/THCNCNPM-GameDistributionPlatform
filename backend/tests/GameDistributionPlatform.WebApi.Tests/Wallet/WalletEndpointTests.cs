@@ -366,6 +366,57 @@ public sealed class WalletEndpointTests
         await AssertState(host, 1, 1, 2, 1, 10000m);
     }
 
+    [Fact]
+    public async Task CreatingWalletTopupNotifiesActiveAdminsWithAmountAndLinkWithoutNotifyingRequesterOrDuplicatingOnReplay()
+    {
+        using var host = new WalletTestHost();
+        var userId = await host.CreateAccountAsync("User");
+        var admin1Id = await host.CreateAccountAsync("Admin");
+        var admin2Id = await host.CreateAccountAsync("Admin");
+        var inactiveAdminId = await host.CreateAccountAsync("Admin", active: false);
+        await host.WithDb(async db =>
+        {
+            var requester = await db.Users.SingleAsync(u => u.Id == userId);
+            requester.DisplayName = "Nguyễn Văn A";
+            await db.SaveChangesAsync();
+        });
+
+        using var user = host.For(userId);
+        using var admin1 = host.For(admin1Id);
+        using var admin2 = host.For(admin2Id);
+
+        var key = Key();
+        var topup = await Create(user, key, amount: "200000");
+
+        // Idempotent replay with the same key must NOT create duplicate notifications.
+        using (var replay = await Post(user, My + "/topups", Topup("200000"), key))
+        {
+            Assert.Equal(HttpStatusCode.Created, replay.StatusCode);
+        }
+
+        // Requesting user receives 0 notifications.
+        var userCount = await user.GetFromJsonAsync<NotificationUnreadCount>("/api/v1/notifications/unread-count");
+        Assert.Equal(0, userCount!.Count);
+
+        // Each active Admin receives exactly 1 notification with amount and navigation link.
+        foreach (var adminClient in new[] { admin1, admin2 })
+        {
+            var unread = await adminClient.GetFromJsonAsync<NotificationUnreadCount>("/api/v1/notifications/unread-count");
+            Assert.Equal(1, unread!.Count);
+            var page = await adminClient.GetFromJsonAsync<NotificationPage>("/api/v1/notifications");
+            var note = Assert.Single(page!.Items);
+            Assert.Equal(NotificationType.AdminWalletTopupRequest, note.Type);
+            Assert.False(note.IsRead);
+            Assert.Contains("Nguyễn Văn A", note.Message);
+            Assert.Contains("200.000 ₫", note.Message);
+            Assert.Equal($"/admin/wallet/topups/{topup.Id:D}", note.TargetUrl);
+        }
+
+        // Inactive Admin receives 0 notifications.
+        await host.WithDb(async db =>
+            Assert.Equal(0, await db.Notifications.CountAsync(n => n.UserId == inactiveAdminId)));
+    }
+
     private static async Task AssertState(WalletTestHost host, int wallets, int topups, int receipts, int ledger, decimal balance)
     {
         await host.WithDb(async db =>

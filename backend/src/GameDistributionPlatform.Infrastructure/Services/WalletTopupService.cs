@@ -12,18 +12,20 @@ using Microsoft.EntityFrameworkCore;
 namespace GameDistributionPlatform.Infrastructure.Services;
 
 public sealed class WalletTopupService(AppDbContext db, WalletOperationService operations, IWalletBalanceWriter balanceWriter,
-    WalletOptions options, TimeProvider clock, IWalletDatabaseGuard guard) : IWalletTopupService
+    WalletOptions options, TimeProvider clock, IWalletDatabaseGuard guard,
+    IAdminNotificationDispatcher? adminNotifications = null) : IWalletTopupService
 {
     private static readonly Guid DemoReviewerId = Guid.Parse("8e9ed1de-4448-4c8e-b108-535c302ae46d");
     private const string DemoReviewerName = "GameDistributionPlatform.Wallet.Demo.System";
 
-    public Task<WalletOperationReceipt> CreateAsync(Guid userId, Guid key, CreateWalletTopupRequest request,
+    public async Task<WalletOperationReceipt> CreateAsync(Guid userId, Guid key, CreateWalletTopupRequest request,
         CancellationToken cancellationToken)
     {
         var amount = WalletMoneyPolicy.ParseTopup(request.Amount, request.Currency);
         var limits = options.GetApprovedLimits();
         var fingerprint = WalletRequestFingerprint.CreateTopup(amount);
-        return operations.ExecuteAsync(userId, WalletOperationType.CreateTopup, key, fingerprint,
+        var created = false;
+        var receipt = await operations.ExecuteAsync(userId, WalletOperationType.CreateTopup, key, fingerprint,
             ownerId: null, async token =>
             {
                 WalletMoneyPolicy.CheckTopupLimits(amount, limits);
@@ -34,12 +36,21 @@ public sealed class WalletTopupService(AppDbContext db, WalletOperationService o
                 var now = clock.GetUtcNow().UtcDateTime;
                 var walletId = existing?.Id ?? AddWallet(userId, now);
                 var topup = new WalletTopupRequest(walletId, amount, now);
-                var receipt = WalletOperationService.Complete(userId, WalletOperationType.CreateTopup, key, fingerprint,
+                var operationReceipt = WalletOperationService.Complete(userId, WalletOperationType.CreateTopup, key, fingerprint,
                     topup.Id, 201, "topup_created", now);
                 db.WalletTopupRequests.Add(topup);
-                db.WalletOperations.Add(receipt);
-                return WalletOperationService.ToReceipt(receipt, topup);
+                db.WalletOperations.Add(operationReceipt);
+                created = true;
+                return WalletOperationService.ToReceipt(operationReceipt, topup);
             }, cancellationToken);
+
+        if (created && receipt.OutcomeCode == "topup_created" && adminNotifications is not null)
+        {
+            await adminNotifications.NotifyWalletTopupCreatedAsync(
+                userId, receipt.Topup.Id, amount, Wallet.Vnd, receipt.CompletedAtUtc, cancellationToken);
+        }
+
+        return receipt;
     }
 
     public Task<WalletOperationReceipt> CreateDemoAsync(Guid userId, Guid key, CreateWalletTopupRequest request,

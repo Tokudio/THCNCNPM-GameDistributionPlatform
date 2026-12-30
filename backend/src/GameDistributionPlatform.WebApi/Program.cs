@@ -155,6 +155,10 @@ builder.Services.AddScoped<IGameService, GameService>();
 builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<NotificationService>();
 builder.Services.AddScoped<INotificationService>(services => services.GetRequiredService<NotificationService>());
+builder.Services.AddSingleton<SignalRSupportChatNotifier>();
+builder.Services.AddSingleton<ISupportChatNotifier>(services => services.GetRequiredService<SignalRSupportChatNotifier>());
+builder.Services.AddSingleton<IAdminNotificationBroadcaster>(services => services.GetRequiredService<SignalRSupportChatNotifier>());
+builder.Services.AddSingleton<IAdminNotificationDispatcher, AdminNotificationDispatcher>();
 builder.Services.AddScoped<OrderService>();
 builder.Services.AddScoped<IOrderService>(services => services.GetRequiredService<OrderService>());
 builder.Services.Configure<VnPayOptions>(builder.Configuration.GetSection(VnPayOptions.SectionName));
@@ -188,7 +192,6 @@ builder.Services.AddSingleton<IGamePackageStorage>(services =>
         services.GetRequiredService<IConfiguration>()["GameDownloads:PackagesDirectory"]));
 builder.Services.AddScoped<IAdminReportingService, AdminReportingService>();
 builder.Services.AddScoped<IAdminUserService, AdminUserService>();
-builder.Services.AddScoped<ISupportChatNotifier, SignalRSupportChatNotifier>();
 builder.Services.AddScoped<ISupportChatService, SupportChatService>();
 builder.Services.AddScoped<IRefundService, RefundService>();
 builder.Services.AddSingleton(new CheckoutAvailability(isLocalEnvironment && !verifyOnly));

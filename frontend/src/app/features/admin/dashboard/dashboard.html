@@ -1,6 +1,6 @@
 <section class="admin-page" aria-labelledby="dashboard-title">
-  <header class="page-heading"><div><h1 id="dashboard-title">Tổng quan hệ thống</h1><p>Thống kê game, tài khoản, đơn hàng và doanh thu. Doanh thu bao gồm các thanh toán mô phỏng.</p></div></header>
   @let state = report.state();
+  <header class="page-heading"><div><h1 id="dashboard-title">Tổng quan hệ thống</h1><p data-testid="dashboard-subtitle">Thống kê game, tài khoản, đơn hàng và doanh thu. Doanh thu chỉ tính các đơn đã thanh toán, không gồm đơn đã hoàn tiền.@if (state.kind === 'ready' && state.data.mockPaymentAvailable !== false) { Bao gồm các thanh toán mô phỏng trong môi trường phát triển.}</p></div></header>
   @switch (state.kind) {
     @case ('loading') {
       <p role="status" class="muted">Đang tải tổng quan…</p>
@@ -92,6 +92,7 @@
           <label>Đã thanh toán <strong>{{ data.orders.paid }}</strong><progress class="positive" [value]="data.orders.paid" [max]="data.orders.total || 1"></progress></label>
           <label>Chờ thanh toán <strong>{{ data.orders.pending }}</strong><progress [value]="data.orders.pending" [max]="data.orders.total || 1"></progress></label>
           <label>Đã hủy <strong>{{ data.orders.cancelled }}</strong><progress class="pending" [value]="data.orders.cancelled" [max]="data.orders.total || 1"></progress></label>
+          <label>Đã hoàn tiền <strong data-order-status="refunded">{{ data.orders.refunded ?? 0 }}</strong><progress class="refunded" [value]="data.orders.refunded ?? 0" [max]="data.orders.total || 1"></progress></label>
         </section>
       </div>
 

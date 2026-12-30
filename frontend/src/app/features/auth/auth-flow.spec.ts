@@ -3,12 +3,15 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
+import { HubConnectionState } from '@microsoft/signalr';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
 import { authInterceptor } from '../../core/auth/auth.interceptor';
 import { AuthService } from '../../core/auth/auth.service';
 import { AdminPendingStore } from '../../core/services/admin-pending.store';
+import { NotificationApiService } from '../../core/services/notification-api.service';
+import { SUPPORT_HUB_FACTORY } from '../../core/services/support-chat.service';
 
 const login = { email: 'new-player@example.com', password: 'StrongPass9!' };
 const registration = { ...login, confirmPassword: login.password, displayName: 'New Player' };
@@ -31,6 +34,8 @@ describe('Authentication routes and forms', () => {
       providers: [
         provideRouter(routes), provideHttpClient(withInterceptors([authInterceptor])), provideHttpClientTesting(),
         { provide: AdminPendingStore, useValue: { counts: () => ({ pendingTopupsCount: 0, pendingRefundsCount: 0, openSupportConversationsCount: 0 }), refresh: () => undefined, setCounts: () => undefined } },
+        { provide: NotificationApiService, useValue: { unreadCount: () => of({ count: 0 }), list: () => of({ items: [], nextCursor: null }) } },
+        { provide: SUPPORT_HUB_FACTORY, useValue: () => ({ state: HubConnectionState.Disconnected, start: () => Promise.resolve(), stop: () => Promise.resolve(), on: () => undefined, onreconnecting: () => undefined, onreconnected: () => undefined, onclose: () => undefined }) },
       ],
     });
     http = TestBed.inject(HttpTestingController);

@@ -10,7 +10,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameDistributionPlatform.Infrastructure.Services;
 
-public sealed class AdminReportingService(AppDbContext db) : IAdminReportingService
+public sealed class AdminReportingService(AppDbContext db, CheckoutAvailability? checkoutAvailability = null) : IAdminReportingService
 {
     public Task<DashboardSummaryResponse> GetDashboardAsync(CancellationToken cancellationToken) =>
         GetDashboardAsync(7, cancellationToken);
@@ -34,8 +34,10 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
             .Select(group => new { Status = group.Key, Count = group.Count() })
             .ToDictionaryAsync(row => row.Status, row => row.Count, cancellationToken);
 
-        // EXISTS xác minh đúng số tiền và loại tiền của đơn Paid. Mỗi đơn góp doanh thu từ một snapshot.
-        var paid = db.Orders.AsNoTracking().Where(order => order.Status == OrderStatus.Paid)
+        // Chỉ tính các đơn Paid chưa bị hoàn tiền. EXISTS xác minh đúng số tiền và loại tiền của đơn Paid.
+        var paid = db.Orders.AsNoTracking()
+            .Where(order => order.Status == OrderStatus.Paid &&
+                !db.RefundRequests.Any(refund => refund.OrderId == order.Id && refund.Status == RefundRequestStatus.Approved))
             .Select(order => new
             {
                 Order = order,
@@ -107,7 +109,8 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
             categories, new DashboardUserCounts(userCounts.Values.Sum(), userCounts.GetValueOrDefault(true),
                 userCounts.GetValueOrDefault(false)),
             new DashboardOrderCounts(orderCounts.Values.Sum(), orderCounts.GetValueOrDefault(OrderStatus.Pending),
-                orderCounts.GetValueOrDefault(OrderStatus.Paid), orderCounts.GetValueOrDefault(OrderStatus.Cancelled)),
+                orderCounts.GetValueOrDefault(OrderStatus.Paid), orderCounts.GetValueOrDefault(OrderStatus.Cancelled),
+                orderCounts.GetValueOrDefault(OrderStatus.Refunded)),
             revenue.Select(row => new AdminRevenueResponse(row.Currency, row.Amount)).ToArray(), DateOnly.FromDateTime(start),
             daily.Select(row => new AdminDailyRevenueResponse(DateOnly.FromDateTime(row.Date), row.Currency, row.Amount)).ToArray(),
             recent, unverifiedPaidOrders, revenue.Sum(row => row.MissingPaidAt),
@@ -115,7 +118,8 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
             pendingCounts.PendingRefundsCount,
             pendingCounts.OpenSupportConversationsCount,
             topSellingGames,
-            days);
+            days,
+            checkoutAvailability?.MockPaymentAvailable ?? true);
     }
 
     public async Task<AdminPendingCountsResponse> GetPendingCountsAsync(CancellationToken cancellationToken = default)
@@ -237,7 +241,8 @@ public sealed class AdminReportingService(AppDbContext db) : IAdminReportingServ
         from item in db.OrderItems.AsNoTracking()
         join order in verifiedOrders on item.OrderId equals order.Id
         join game in db.Games.AsNoTracking() on item.GameId equals game.Id
-        where !db.RefundRequests.Any(refund => refund.OrderId == order.Id && refund.Status == RefundRequestStatus.Approved)
+        where order.Status == OrderStatus.Paid &&
+            !db.RefundRequests.Any(refund => refund.OrderId == order.Id && refund.Status == RefundRequestStatus.Approved)
         select new EligibleTopSellingItemRow
         {
             GameId = item.GameId,

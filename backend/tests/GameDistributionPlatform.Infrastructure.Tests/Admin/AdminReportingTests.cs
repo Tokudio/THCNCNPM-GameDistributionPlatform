@@ -251,6 +251,68 @@ public sealed class AdminReportingTests
         Assert.NotNull(result.TopSellingGames);
         Assert.Empty(result.TopSellingGames);
         Assert.Empty(result.Revenue);
+        Assert.Equal(1, result.Orders.Refunded);
+        Assert.Equal(1, result.Orders.Total);
+    }
+
+    [Theory]
+    [InlineData(7)]
+    [InlineData(30)]
+    public async Task DashboardConsistentlyExcludesRefundedAndApprovedRefundOrdersAcrossAllRevenueQueries(int days)
+    {
+        using var fixture = new SqliteAuthTestDb();
+        await using var db = fixture.CreateContext();
+        var user = new ApplicationUser { Id = Guid.NewGuid(), DisplayName = "Người mua" };
+        var paidGame = new Game { Title = "Kept Game", Slug = "kept-game", Status = GameStatus.Published };
+        var refundedGame = new Game { Title = "Refunded Game", Slug = "refunded-game", Status = GameStatus.Published };
+        var approvedRefundPaidGame = new Game { Title = "Legacy Approved Refund Game", Slug = "legacy-approved-refund", Status = GameStatus.Published };
+        var paidAt = DateTime.UtcNow.Date.AddDays(-1).AddHours(10);
+
+        var keptOrder = Order(user.Id, "ORD-PAID", OrderStatus.Paid, 150_000m, paidAt, PaymentStatus.Succeeded);
+        keptOrder.Items.Add(new OrderItem { GameId = paidGame.Id, GameTitle = paidGame.Title, UnitPrice = 150_000m });
+
+        var refundedOrder = Order(user.Id, "ORD-REFUNDED", OrderStatus.Refunded, 250_000m, paidAt, PaymentStatus.Succeeded);
+        refundedOrder.Items.Add(new OrderItem { GameId = refundedGame.Id, GameTitle = refundedGame.Title, UnitPrice = 250_000m });
+
+        // Phòng vệ theo chiều sâu: nếu có đơn còn cờ Paid nhưng RefundRequest đã Approved vẫn phải bị loại khỏi cả 3 truy vấn.
+        var approvedRefundOrder = Order(user.Id, "ORD-LEGACY-REF", OrderStatus.Paid, 300_000m, paidAt, PaymentStatus.Succeeded);
+        approvedRefundOrder.Items.Add(new OrderItem { GameId = approvedRefundPaidGame.Id, GameTitle = approvedRefundPaidGame.Title, UnitPrice = 300_000m });
+        var approvedRefund = new RefundRequest
+        {
+            OrderId = approvedRefundOrder.Id,
+            UserId = user.Id,
+            GameId = approvedRefundPaidGame.Id,
+            Amount = 300_000m,
+            Reason = "Hoàn tiền đã duyệt kiểm thử",
+            Status = RefundRequestStatus.Approved,
+            CreatedAt = paidAt,
+            UpdatedAt = paidAt,
+        };
+
+        var pendingOrder = Order(user.Id, "ORD-PENDING", OrderStatus.Pending, 100_000m, null, PaymentStatus.Pending);
+        var cancelledOrder = Order(user.Id, "ORD-CANCELLED", OrderStatus.Cancelled, 120_000m, null, PaymentStatus.Failed);
+
+        db.AddRange(user, paidGame, refundedGame, approvedRefundPaidGame, keptOrder, refundedOrder,
+            approvedRefundOrder, approvedRefund, pendingOrder, cancelledOrder);
+        await db.SaveChangesAsync();
+
+        await using var reader = fixture.CreateContext();
+        var result = await new AdminReportingService(reader, new CheckoutAvailability(false)).GetDashboardAsync(days, default);
+
+        Assert.False(result.MockPaymentAvailable);
+        Assert.Equal(5, result.Orders.Total);
+        Assert.Equal(1, result.Orders.Pending);
+        Assert.Equal(2, result.Orders.Paid);
+        Assert.Equal(1, result.Orders.Cancelled);
+        Assert.Equal(1, result.Orders.Refunded);
+        Assert.Equal(result.Orders.Total, result.Orders.Pending + result.Orders.Paid + result.Orders.Cancelled + result.Orders.Refunded);
+
+        Assert.Equal(150_000m, Assert.Single(result.Revenue).Amount);
+        Assert.Equal(150_000m, Assert.Single(result.DailyRevenue).Amount);
+        var topGame = Assert.Single(result.TopSellingGames!);
+        Assert.Equal(paidGame.Id, topGame.GameId);
+        Assert.Equal(1, topGame.UnitsSold);
+        Assert.Equal(150_000m, topGame.TotalRevenue);
     }
 
     private static Order Order(Guid userId, string code, OrderStatus status, decimal total, DateTime? paidAt,

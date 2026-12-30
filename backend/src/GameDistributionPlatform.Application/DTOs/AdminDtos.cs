@@ -50,7 +50,7 @@ public sealed class UpdateAdminUserRoleRequest
 
 public sealed record DashboardGameCounts(int Total, int Published, int Draft, int Archived);
 public sealed record DashboardUserCounts(int Total, int Active, int Inactive);
-public sealed record DashboardOrderCounts(int Total, int Pending, int Paid, int Cancelled);
+public sealed record DashboardOrderCounts(int Total, int Pending, int Paid, int Cancelled, int Refunded = 0);
 
 public sealed record AdminRevenueResponse(
     string Currency,
@@ -82,7 +82,8 @@ public sealed record DashboardSummaryResponse(
     int PendingRefundsCount = 0,
     int OpenSupportConversationsCount = 0,
     IReadOnlyList<AdminTopSellingGameResponse>? TopSellingGames = null,
-    int RevenueDays = 7);
+    int RevenueDays = 7,
+    bool MockPaymentAvailable = true);
 
 public sealed record AdminRecentOrderResponse(
     Guid Id, string OrderCode, OrderStatus Status, DateTime CreatedAt, string Currency,

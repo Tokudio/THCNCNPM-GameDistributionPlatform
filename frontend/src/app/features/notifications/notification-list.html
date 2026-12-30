@@ -4,7 +4,7 @@
       <div class="content">
         <span class="status">{{ item.isRead ? 'Đã đọc' : 'Chưa đọc' }}</span>
         @if (destination(item); as target) {
-          <a class="title" [routerLink]="target" (click)="read.emit(item)">{{ item.title }}</a>
+          <a class="title" [routerLink]="target.path" [queryParams]="target.queryParams" (click)="read.emit(item)">{{ item.title }}</a>
         } @else {
           <strong class="title">{{ item.title }}</strong>
         }

@@ -1,9 +1,11 @@
+using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Support;
 using Microsoft.AspNetCore.SignalR;
 
 namespace GameDistributionPlatform.WebApi.Hubs;
 
-public sealed class SignalRSupportChatNotifier(IHubContext<SupportChatHub> hubContext) : ISupportChatNotifier
+public sealed class SignalRSupportChatNotifier(IHubContext<SupportChatHub> hubContext)
+    : ISupportChatNotifier, IAdminNotificationBroadcaster
 {
     public async Task NotifyMessageAsync(
         SupportConversationSummaryDto userView,
@@ -29,5 +31,9 @@ public sealed class SignalRSupportChatNotifier(IHubContext<SupportChatHub> hubCo
             hubContext.Clients.Group(userGroup).SendAsync(SupportChatHub.ConversationUpdatedEvent, userView, cancellationToken),
             hubContext.Clients.Group(SupportChatHub.AdminsGroup).SendAsync(SupportChatHub.ConversationUpdatedEvent, adminView, cancellationToken));
     }
+
+    public Task NotifyAdminsAsync(CancellationToken cancellationToken) =>
+        hubContext.Clients.Group(SupportChatHub.AdminsGroup)
+            .SendAsync(SupportChatHub.AdminNotificationReceivedEvent, cancellationToken);
 }
 

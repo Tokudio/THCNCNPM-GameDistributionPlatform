@@ -1,5 +1,6 @@
 using GameDistributionPlatform.Application.DTOs;
 using GameDistributionPlatform.Application.Exceptions;
+using GameDistributionPlatform.Application.Interfaces;
 using GameDistributionPlatform.Application.Support;
 using GameDistributionPlatform.Domain.Entities;
 using GameDistributionPlatform.Domain.Enums;
@@ -11,7 +12,8 @@ namespace GameDistributionPlatform.Infrastructure.Support;
 public sealed class SupportChatService(
     AppDbContext db,
     TimeProvider clock,
-    ISupportChatNotifier notifier) : ISupportChatService
+    ISupportChatNotifier notifier,
+    IAdminNotificationDispatcher? adminNotifications = null) : ISupportChatService
 {
     private const int DefaultLimit = 50;
     private const int MaxLimit = 100;
@@ -75,6 +77,20 @@ public sealed class SupportChatService(
 
         var dto = ToMessageDto(message, sender.DisplayName);
         var (userView, adminView) = await BuildSummaryViewsAsync(conversation, sender, cancellationToken);
+        if (adminNotifications is not null)
+        {
+            var senderLabel = !string.IsNullOrWhiteSpace(sender.DisplayName)
+                ? sender.DisplayName
+                : (!string.IsNullOrWhiteSpace(sender.Email) ? sender.Email : "Người dùng");
+            await adminNotifications.NotifySupportMessageAsync(
+                userId,
+                conversation.Id,
+                message.Id,
+                senderLabel,
+                normalized,
+                nowUtc,
+                cancellationToken);
+        }
         await notifier.NotifyMessageAsync(userView, adminView, dto, cancellationToken);
         return dto;
     }

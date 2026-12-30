@@ -3,7 +3,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { firstValueFrom } from 'rxjs';
+import { firstValueFrom, of } from 'rxjs';
+import { HubConnectionState } from '@microsoft/signalr';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { routes } from '../../app.routes';
 import { AUTH_API } from '../../core/auth/auth-api';
@@ -15,6 +16,8 @@ import { RefundRequest, RefundRequestStatus } from '../../core/models/refund.mod
 import { WalletTransactionType } from '../../core/models/wallet.models';
 import { OwnedGamesStore } from '../../core/services/owned-games-store';
 import { AdminPendingStore } from '../../core/services/admin-pending.store';
+import { NotificationApiService } from '../../core/services/notification-api.service';
+import { SUPPORT_HUB_FACTORY } from '../../core/services/support-chat.service';
 import { WalletBalanceStore } from '../../core/services/wallet-balance-store';
 import { transactionLabel } from '../wallet/wallet-presentation';
 
@@ -174,6 +177,22 @@ describe('Game Refund Request UI flows', () => {
             refresh: () => undefined,
             setCounts: () => undefined,
           },
+        },
+        {
+          provide: NotificationApiService,
+          useValue: { unreadCount: () => of({ count: 0 }), list: () => of({ items: [], nextCursor: null }) },
+        },
+        {
+          provide: SUPPORT_HUB_FACTORY,
+          useValue: () => ({
+            state: HubConnectionState.Disconnected,
+            start: () => Promise.resolve(),
+            stop: () => Promise.resolve(),
+            on: () => undefined,
+            onreconnecting: () => undefined,
+            onreconnected: () => undefined,
+            onclose: () => undefined,
+          }),
         },
       ],
     });

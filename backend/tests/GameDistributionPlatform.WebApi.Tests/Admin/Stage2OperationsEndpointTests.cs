@@ -4,6 +4,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.RegularExpressions;
 using GameDistributionPlatform.Application.DTOs;
+using GameDistributionPlatform.Application.Refunds;
 using GameDistributionPlatform.Domain.Entities;
 using GameDistributionPlatform.Domain.Enums;
 using GameDistributionPlatform.Infrastructure.Data;
@@ -110,6 +111,64 @@ public sealed class Stage2OperationsEndpointTests : IDisposable
 
         using var invalidDays = await admin.GetAsync("/api/v1/admin/dashboard?days=99");
         Assert.Equal(HttpStatusCode.BadRequest, invalidDays.StatusCode);
+    }
+
+    [Fact]
+    public async Task ApprovingRefundExcludesOrderFromDashboardRevenueChartAndTop5AndIncrementsRefundedCount()
+    {
+        var (admin, _) = await CreateUserAndSignInAsync(SeedConstants.AppRoles.Admin);
+        var (buyer, _) = await CreateUserAndSignInAsync(SeedConstants.AppRoles.User);
+
+        var gameA = await CreatePublishedGameAsync(admin, "refund-check-game-a", 250_000m);
+        var gameB = await CreatePublishedGameAsync(admin, "refund-check-game-b", 150_000m);
+
+        var orderA = await (await buyer.PostAsJsonAsync("/api/v1/orders", new { gameId = gameA.Id }))
+            .Content.ReadFromJsonAsync<OrderResponse>();
+        var orderB = await (await buyer.PostAsJsonAsync("/api/v1/orders", new { gameId = gameB.Id }))
+            .Content.ReadFromJsonAsync<OrderResponse>();
+        Assert.NotNull(orderA);
+        Assert.NotNull(orderB);
+
+        Assert.Equal(HttpStatusCode.OK, (await buyer.PostAsJsonAsync(
+            $"/api/v1/orders/{orderA!.Id}/mock-payment", new { outcome = MockPaymentOutcome.Success })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await buyer.PostAsJsonAsync(
+            $"/api/v1/orders/{orderB!.Id}/mock-payment", new { outcome = MockPaymentOutcome.Success })).StatusCode);
+
+        var before = await admin.GetFromJsonAsync<DashboardSummaryResponse>("/api/v1/admin/dashboard?days=7");
+        Assert.NotNull(before);
+        Assert.Equal(2, before!.Orders.Total);
+        Assert.Equal(2, before.Orders.Paid);
+        Assert.Equal(0, before.Orders.Refunded);
+        Assert.Equal(400_000m, Assert.Single(before.Revenue).Amount);
+        Assert.Equal(400_000m, before.DailyRevenue.Sum(r => r.Amount));
+        Assert.Equal(2, before.TopSellingGames!.Count);
+
+        using var refundCreate = await buyer.PostAsJsonAsync(
+            $"/api/v1/orders/{orderA.Id}/refund-requests",
+            new { reason = "Hoàn tiền đơn hàng game A để kiểm tra thống kê dashboard." });
+        Assert.Equal(HttpStatusCode.Created, refundCreate.StatusCode);
+        var refund = (await refundCreate.Content.ReadFromJsonAsync<RefundRequestDto>())!;
+
+        using var approveResp = await admin.PostAsJsonAsync(
+            $"/api/v1/admin/refund-requests/{refund.Id}/approve",
+            new { adminNote = "Đồng ý hoàn tiền kiểm thử." });
+        Assert.Equal(HttpStatusCode.OK, approveResp.StatusCode);
+
+        foreach (var days in new[] { 7, 30 })
+        {
+            var after = await admin.GetFromJsonAsync<DashboardSummaryResponse>($"/api/v1/admin/dashboard?days={days}");
+            Assert.NotNull(after);
+            Assert.Equal(2, after!.Orders.Total);
+            Assert.Equal(1, after.Orders.Paid);
+            Assert.Equal(1, after.Orders.Refunded);
+            Assert.Equal(150_000m, Assert.Single(after.Revenue).Amount);
+            Assert.Equal(150_000m, after.DailyRevenue.Sum(r => r.Amount));
+            var onlyTop = Assert.Single(after.TopSellingGames!);
+            Assert.Equal(gameB.Id, onlyTop.GameId);
+            Assert.Equal(1, onlyTop.UnitsSold);
+            Assert.Equal(150_000m, onlyTop.TotalRevenue);
+            Assert.DoesNotContain(after.TopSellingGames!, g => g.GameId == gameA.Id);
+        }
     }
 
     [Fact]

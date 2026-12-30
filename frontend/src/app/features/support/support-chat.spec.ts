@@ -319,5 +319,52 @@ describe('Live Support Chat (User & Admin)', () => {
     adminLayout.detectChanges();
     expect(adminLayout.nativeElement.querySelector('a[href="/admin/support"]')?.textContent).toContain('Hỗ trợ');
   });
+
+  it('auto-selects the conversation specified by conversationId query parameter in Admin Support Inbox', async () => {
+    const secondConvId = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+    const secondSummary: SupportConversationSummary = {
+      ...adminSummary,
+      id: secondConvId,
+      userDisplayName: 'Lan Buyer',
+      userEmail: 'lan@example.test',
+      lastMessagePreview: 'Mình cần hỗ trợ hoàn tiền',
+      unreadCount: 1,
+    };
+
+    await signIn(['Admin']);
+    const nav = RouterTestingHarness.create(`/admin/support?conversationId=${secondConvId}`);
+    const roleCheck = await vi.waitFor(() => http.expectOne(AUTH_API.me));
+    roleCheck.flush({ id: adminId, email: 'admin@example.test', displayName: 'Vault Admin', roles: ['Admin'] });
+    harness = await nav;
+    render();
+
+    const listReq = await vi.waitFor(() => http.expectOne(req => req.url === '/api/v1/admin/support/conversations'));
+    listReq.flush({ pageNumber: 1, pageSize: 50, totalCount: 2, totalPages: 1, items: [adminSummary, secondSummary] });
+    render();
+
+    const msgsReq = await vi.waitFor(() =>
+      http.expectOne(req => req.url === `/api/v1/admin/support/conversations/${secondConvId}/messages`));
+    msgsReq.flush({
+      conversationId: secondConvId,
+      status: SupportConversationStatus.Open,
+      hasMore: false,
+      messages: [
+        {
+          id: 'm-lan-1',
+          conversationId: secondConvId,
+          senderId: userId,
+          senderRole: SupportSenderRole.User,
+          senderName: 'Lan Buyer',
+          content: 'Mình cần hỗ trợ hoàn tiền',
+          createdAt: '2026-12-21T10:06:00Z',
+        },
+      ],
+    });
+    http.expectOne({ method: 'POST', url: `/api/v1/admin/support/conversations/${secondConvId}/read` })
+      .flush(null, { status: 204, statusText: 'No Content' });
+    render();
+
+    expect(view().textContent).toContain('Mình cần hỗ trợ hoàn tiền');
+  });
 });
 
