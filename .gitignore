@@ -25,5 +25,6 @@ dist/
 .env.*
 !.env.example
 
-# IDE
+# IDE & Office temp files
 .idea/
+~$*

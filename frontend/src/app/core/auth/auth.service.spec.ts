@@ -238,4 +238,14 @@ describe('AuthService and authInterceptor', () => {
 
     expect(router.serializeUrl(postLoginUrl(router, 'https://evil.example/checkout/vnpay-return'))).toBe('/profile');
   });
+
+  it('preserves /wallet/vnpay-return with VNPay query params in postLoginUrl', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [provideRouter([])] });
+    const router = TestBed.inject(Router);
+
+    const walletReturn = '/wallet/vnpay-return?vnp_TxnRef=WTP-1234567890abcdef1234567890abcdef&vnp_ResponseCode=00';
+    expect(router.serializeUrl(postLoginUrl(router, walletReturn))).toBe(walletReturn);
+    expect(router.serializeUrl(postLoginUrl(router, 'https://evil.example/wallet/vnpay-return'))).toBe('/profile');
+  });
 });

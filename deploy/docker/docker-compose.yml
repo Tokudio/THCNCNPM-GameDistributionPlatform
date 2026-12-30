@@ -73,7 +73,7 @@ services:
       Database__AllowProductionBootstrapAdmin: "${DATABASE_ALLOW_BOOTSTRAP_ADMIN:-true}"
       BootstrapAdmin__Email: "${BOOTSTRAP_ADMIN_EMAIL:-}"
       BootstrapAdmin__Password: "${BOOTSTRAP_ADMIN_PASSWORD:-}"
-      BootstrapAdmin__DisplayName: "${BOOTSTRAP_ADMIN_DISPLAY_NAME:-GameVault Admin}"
+      BootstrapAdmin__DisplayName: "${BOOTSTRAP_ADMIN_DISPLAY_NAME:-}"
 
       # JWT Authentication
       Jwt__Issuer: "${JWT_ISSUER:-GameDistributionPlatform}"
