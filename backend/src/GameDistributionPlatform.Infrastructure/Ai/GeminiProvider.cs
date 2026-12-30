@@ -152,7 +152,12 @@ public sealed class GeminiProvider(HttpClient http, AiOptions options, GeminiReq
             if (response.StatusCode is HttpStatusCode.TooManyRequests or HttpStatusCode.ServiceUnavailable)
             {
                 var retryAfter = response.Headers.RetryAfter;
-                var delay = retryAfter?.Delta ?? (retryAfter?.Date is { } date ? date - clock.GetUtcNow() : TimeSpan.FromMinutes(1));
+                var defaultDelay = response.StatusCode == HttpStatusCode.ServiceUnavailable
+                    ? TimeSpan.FromSeconds(10)
+                    : TimeSpan.FromMinutes(1);
+                var delay = retryAfter?.Delta ?? (retryAfter?.Date is { } date ? date - clock.GetUtcNow() : defaultDelay);
+                if (delay <= TimeSpan.Zero)
+                    delay = defaultDelay;
                 gate.Defer(delay);
             }
             if (response.StatusCode == HttpStatusCode.TooManyRequests) throw GeminiRequestGate.RateLimited();

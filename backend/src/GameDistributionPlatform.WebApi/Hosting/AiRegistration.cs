@@ -18,6 +18,7 @@ internal static class AiRegistration
             var gemini = configuration.GetSection("Gemini");
             settings.ApiKey = gemini["ApiKey"];
             settings.EmbeddingModel = gemini["EmbeddingModel"] ?? "gemini-embedding-001";
+            settings.EmbeddingModelVersion = gemini["EmbeddingModelVersion"] ?? settings.EmbeddingModelVersion;
             settings.ChatModel = gemini["ChatModel"] ?? "gemini-3.5-flash-lite";
             settings.Dimensions = gemini.GetValue("EmbeddingDimensions", 512);
             settings.FreeTierConfirmed = gemini.GetValue("FreeTierConfirmed", false);
@@ -51,6 +52,8 @@ internal static class AiRegistration
             RegisterProvider<OpenAiProvider>(services, "https://api.openai.com/v1/");
             services.AddSingleton<ITextEmbeddingProvider, NullTextEmbeddingProvider>();
         }
+        services.AddSingleton<IRagReranker, HybridRagReranker>();
+        services.AddScoped<IKnowledgeVectorStore, KnowledgeVectorStoreService>();
         services.AddScoped<IKnowledgeIngestionService, KnowledgeIngestionService>();
         services.AddScoped<IKnowledgeRetrievalService, HybridKnowledgeRetrievalService>();
         services.AddScoped<AiContextResolver>();

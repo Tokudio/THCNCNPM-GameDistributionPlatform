@@ -106,11 +106,17 @@ public sealed class KnowledgeIngestionService(
 
         if (embeddingIndex is not null)
         {
+            var versionInfo = options.CurrentEmbeddingVersion(now);
+            embeddingIndex.EnsureCompatibleVersion(versionInfo);
+
+            foreach (var removed in existing.Values)
+                embeddingIndex.DeleteDocument(removed.SourceType, removed.SourceId);
+
             for (var index = 0; index < changes.Count; index++)
             {
                 var part = changes[index].Part;
                 var key = HybridKnowledgeRetrievalService.BuildPartKey(part.Document.Type, part.Document.Id, part.Ordinal);
-                embeddingIndex.Preload(key, part.Hash, newVectors[index]);
+                embeddingIndex.Preload(key, part.Hash, newVectors[index], versionInfo);
             }
         }
 

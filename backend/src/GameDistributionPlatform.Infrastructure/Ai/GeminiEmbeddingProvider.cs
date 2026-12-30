@@ -234,9 +234,12 @@ public sealed class GeminiEmbeddingProvider(
         {
             var retryAfter = response.Headers.RetryAfter;
             var now = (clock ?? TimeProvider.System).GetUtcNow();
-            var delay = retryAfter?.Delta ?? (retryAfter?.Date is { } date ? date - now : TimeSpan.FromMinutes(1));
+            var defaultDelay = response.StatusCode == HttpStatusCode.ServiceUnavailable
+                ? TimeSpan.FromSeconds(10)
+                : TimeSpan.FromMinutes(1);
+            var delay = retryAfter?.Delta ?? (retryAfter?.Date is { } date ? date - now : defaultDelay);
             if (delay <= TimeSpan.Zero)
-                delay = TimeSpan.FromMinutes(1);
+                delay = defaultDelay;
             gate.Defer(delay);
         }
     }

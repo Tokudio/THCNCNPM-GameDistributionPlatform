@@ -10,7 +10,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameDistributionPlatform.Infrastructure.Services;
 
-public sealed class GameService(AppDbContext db, IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null) : IGameService
+public sealed class GameService(
+    AppDbContext db,
+    IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null,
+    IKnowledgeVectorStore? knowledgeVectorStore = null) : IGameService
 {
     private const string DuplicateSlug = "This game slug is already in use.";
 
@@ -134,7 +137,7 @@ public sealed class GameService(AppDbContext db, IAiKnowledgeCacheInvalidator? a
         SyncCategories(game, categories);
         SyncMedia(game, request.Media);
         await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
-        aiCacheInvalidator?.Invalidate();
+        await SyncKnowledgeAsync(game.Id, cancellationToken);
         return ToResponse(game, true);
     }
 
@@ -156,7 +159,7 @@ public sealed class GameService(AppDbContext db, IAiKnowledgeCacheInvalidator? a
             game.UpdatedAt = DateTime.UtcNow;
             await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            aiCacheInvalidator?.Invalidate();
+            await SyncKnowledgeAsync(game.Id, cancellationToken);
             return ToResponse(game, true);
         }
         catch (Exception error) when (CatalogStore.IsSqlError(error, 1205))
@@ -176,10 +179,18 @@ public sealed class GameService(AppDbContext db, IAiKnowledgeCacheInvalidator? a
             game.Status = request.Status.Value;
             game.UpdatedAt = DateTime.UtcNow;
             await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
-            aiCacheInvalidator?.Invalidate();
+            await SyncKnowledgeAsync(game.Id, cancellationToken);
         }
 
         return ToResponse(game, true);
+    }
+
+    private async Task SyncKnowledgeAsync(Guid gameId, CancellationToken cancellationToken)
+    {
+        if (knowledgeVectorStore is not null)
+            await knowledgeVectorStore.UpsertGameAsync(gameId, cancellationToken);
+        else
+            aiCacheInvalidator?.Invalidate();
     }
 
     private async Task EnsureUniqueSlugAsync(string slug, Guid? exceptId, CancellationToken cancellationToken)

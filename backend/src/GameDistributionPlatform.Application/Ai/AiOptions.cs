@@ -6,9 +6,13 @@ public sealed class AiOptions
     public string? ApiKey { get; set; }
     public bool FreeTierConfirmed { get; set; }
     public string EmbeddingModel { get; set; } = "text-embedding-3-small";
+    public string EmbeddingModelVersion { get; set; } = "v1";
     public string ChatModel { get; set; } = "gpt-5.4-mini";
     public int Dimensions { get; set; } = 512;
     public int TopK { get; set; } = 4;
+    public int CandidateTopK { get; set; } = 20;
+    public bool UseReranking { get; set; } = true;
+    public RagRetrievalMode RetrievalMode { get; set; } = RagRetrievalMode.HybridWithFilter;
     public double MinimumSimilarity { get; set; } = 0.35;
     public int ChatPerHour { get; set; } = 30;
     public int ChatRateLimitPerMinute { get; set; } = 4;
@@ -20,13 +24,17 @@ public sealed class AiOptions
     public int ResponseCacheMinutes { get; set; } = 5;
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
     public string EmbeddingIdentity => $"{Provider}:{EmbeddingModel}";
+    public EmbeddingVersionInfo CurrentEmbeddingVersion(DateTime? embeddedAtUtc = null) =>
+        new(EmbeddingIdentity, EmbeddingModelVersion, Dimensions, embeddedAtUtc ?? DateTime.UtcNow);
 
     public void Validate()
     {
         if (Provider is not ("OpenAI" or "Gemini") ||
             !ValidModel(EmbeddingModel) || EmbeddingIdentity.Length > 100 ||
+            !ValidModel(EmbeddingModelVersion) ||
             !ValidModel(ChatModel) ||
-            Dimensions is < 8 or > 1536 || TopK is < 1 or > 5 ||
+            Dimensions is < 8 or > 1536 || TopK is < 1 or > 10 ||
+            CandidateTopK is < 1 or > 100 ||
             MinimumSimilarity is < 0.1 or > 0.95 || !double.IsFinite(MinimumSimilarity) ||
             ChatPerHour is < 1 or > 120 ||
             ChatRateLimitPerMinute is < 1 or > 1000 ||
