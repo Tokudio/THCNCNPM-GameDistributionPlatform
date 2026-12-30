@@ -244,7 +244,31 @@ public sealed partial class RagBilingualParityTests
         Assert.Contains("VNPay", vnpayVi.Answer);
         Assert.Contains(vnpayVi.Sources, s => s.Url == "/wallet" && s.Title == "Ví của tôi");
 
-        // 3. Prompt input tags Vietnamese for mixed VI+EN query and English for pure EN query
+        // 3. Unaccented & accented Vietnamese + English full catalog listing queries -> 0-LLM live SQL list!
+        foreach (var catalogQuery in new[]
+        {
+            "hien tai tren web gom nhung game nao ?",
+            "hiện tại trên web gồm những game nào?",
+            "web co nhung game nao?",
+            "what games do you have?"
+        })
+        {
+            var callsBefore = failing503.Calls;
+            var catalogResp = await rag.AskAsync(new(catalogQuery), default);
+            Assert.Equal(callsBefore, failing503.Calls);
+            Assert.Contains("Echoes of Aether", catalogResp.Answer);
+            Assert.Contains(catalogResp.Sources, s => s.Url == $"/store/games/{echoes.Id:D}");
+            if (catalogQuery.StartsWith("what", StringComparison.OrdinalIgnoreCase))
+                Assert.DoesNotMatch(VietnameseDiacriticsRegex(), catalogResp.Answer);
+            else
+                Assert.Matches(VietnameseDiacriticsRegex(), catalogResp.Answer);
+        }
+
+        // 4. Unaccented catalog query WITH a genre filter MUST NOT be hijacked by PublishedCatalogList!
+        var genreFiltered = await rag.AskAsync(new("hien tai tren web gom nhung game kinh di nao ?"), default);
+        Assert.Contains("chưa có tựa game nào đang mở bán", genreFiltered.Answer, StringComparison.OrdinalIgnoreCase);
+
+        // 5. Prompt input tags Vietnamese for mixed VI+EN query and English for pure EN query
         var viPrompt = GroundedChatPrompt.Input("game Horror gồm những game nào?",
             [new KnowledgeContext(new ChatSource("Midnight Signal", "/store/games/1", "Game"), "Content")]);
         Assert.Contains("<response_language>Vietnamese</response_language>", viPrompt);

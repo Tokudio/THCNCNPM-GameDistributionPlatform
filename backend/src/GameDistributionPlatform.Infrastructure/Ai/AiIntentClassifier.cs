@@ -588,6 +588,27 @@ internal static partial class AiIntentClassifier
         !HowToPhraseFoldedPattern().IsMatch(folded) &&
         (FreeGamesListPattern().IsMatch(text) || FreeGamesListFoldedPattern().IsMatch(folded));
 
+    private static bool IsPublishedCatalogListQuery(string text, string folded)
+    {
+        if (HowToPhraseFoldedPattern().IsMatch(folded))
+            return false;
+
+        if (!PublishedCatalogListPattern().IsMatch(text) && !PublishedCatalogListFoldedPattern().IsMatch(folded))
+            return false;
+
+        if (folded.Contains("the loai", StringComparison.Ordinal) ||
+            folded.Contains("genre", StringComparison.Ordinal) ||
+            folded.Contains("categor", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var filter = RagQueryAnalyzer.Analyze(text);
+        return filter.EffectiveCategories.Count == 0 &&
+               !filter.MinPriceVnd.HasValue &&
+               !filter.MaxPriceVnd.HasValue;
+    }
+
     private static bool TryClassifyStandaloneDiscovery(string text, string folded, out StandaloneDiscoveryKind kind)
     {
         if (CompareTwoTitlesPattern().IsMatch(text) || CompareFollowUpShortPattern().IsMatch(folded))
@@ -620,7 +641,7 @@ internal static partial class AiIntentClassifier
             return true;
         }
 
-        if (PublishedCatalogListPattern().IsMatch(text) || PublishedCatalogListFoldedPattern().IsMatch(folded))
+        if (IsPublishedCatalogListQuery(text, folded))
         {
             kind = StandaloneDiscoveryKind.PublishedCatalogList;
             return true;
@@ -898,7 +919,7 @@ internal static partial class AiIntentClassifier
     [GeneratedRegex(@"(?:(?:co|hien\s+co|hien\s+tai|web|cua\s+hang|store|gamevault)[^.?!]{0,30}\bbao\s+nhieu\s+(?:tua\s+)?(?:game|tro\s+choi)\b|\bbao\s+nhieu\s+(?:tua\s+)?(?:game|tro\s+choi)\b|\btong\s+so\s+(?:tua\s+)?(?:game|tro\s+choi)\b|\bso\s+luong\s+(?:tua\s+)?(?:game|tro\s+choi)\b|\bhow\s+many\s+(?:[a-z]+\s+){0,2}games?\b)", RegexOptions.CultureInvariant)]
     private static partial Regex CatalogCountPattern();
 
-    [GeneratedRegex(@"^(?:danh\s+sach\s+tat\s+ca(?:\s+cac)?\s+(?:tua\s+)?(?:game|tro\s+choi)(?:\s+(?:tren\s+(?:web|gamevault|cua\s+hang|store)|hien\s+co))?|tat\s+ca\s+(?:cac\s+)?(?:tua\s+)?(?:game|tro\s+choi)\s+(?:tren\s+(?:web|gamevault|cua\s+hang|store)|hien\s+co))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:(?:danh\s+sach|liet\s+ke|xem|cho\s+(?:minh|toi)\s+(?:xem|biet))\s+(?:tat\s+ca\s+|toan\s+bo\s+)?(?:cac\s+|nhung\s+)?(?:tua\s+)?(?:game|tro\s+choi)(?:\s+(?:hien\s+co|hien\s+tai|dang\s+(?:duoc\s+)?(?:ban|mo\s+ban|phat\s+hanh)|(?:tren|o|cua)\s+(?:web|website|trang\s+web|trang\s+nay|gamevault|cua\s+hang|store|shop)))*(?:\s+la\s+gi)?|tat\s+ca\s+(?:cac\s+)?(?:tua\s+)?(?:game|tro\s+choi)(?:\s+(?:hien\s+co|(?:tren|o|cua)\s+(?:web|website|trang\s+web|gamevault|cua\s+hang|store|shop)))+|(?:(?:hien\s+tai|hien\s+nay|bay\s+gio)\s+)?(?:(?:tren|o|trong)\s+)?(?:web|website|trang\s+web|trang\s+nay|cua\s+hang|store|shop|gamevault)\s+(?:hien\s+(?:tai\s+)?)?(?:dang\s+)?(?:co|gom|bao\s+gom|ban|mo\s+ban|phat\s+hanh)\s+(?:nhung\s+|cac\s+)?(?:tua\s+)?(?:game|tro\s+choi)\s+(?:nao|gi)(?:\s+(?:vay|a|khong|ko|k))?|(?:(?:hien\s+tai|hien\s+nay)\s+)?(?:co|gom|bao\s+gom)\s+(?:nhung\s+|cac\s+)?(?:tua\s+)?(?:game|tro\s+choi)\s+(?:nao|gi)(?:\s+(?:hien\s+co|dang\s+(?:duoc\s+)?(?:ban|mo\s+ban|phat\s+hanh)|(?:tren|o|trong)\s+(?:web|website|trang\s+web|trang\s+nay|cua\s+hang|store|shop|gamevault)))+|(?:what|which)\s+games?\s+(?:do\s+you\s+(?:have|sell|offer)|are\s+(?:currently\s+)?(?:available|published|sold|listed|on\s+(?:this\s+)?(?:website|site|web|store|gamevault)|in\s+(?:the\s+)?store))(?:\s+(?:right\s+now|currently|on\s+(?:this\s+)?(?:website|site|store|gamevault)))?|(?:show(?:\s+me)?|list)\s+(?:all\s+)?(?:the\s+)?(?:available\s+|published\s+)?games?(?:\s+(?:on\s+(?:this\s+)?(?:website|site|store|gamevault)|in\s+(?:the\s+)?store))?)$", RegexOptions.CultureInvariant)]
     private static partial Regex PublishedCatalogListFoldedPattern();
 
     [GeneratedRegex(@"\b(?:lam\s+sao|lam\s+the\s+nao|bang\s+cach\s+nao|cach\s+(?:de\s+)?(?:nhan|mua|tai|choi)|huong\s+dan|how\s+(?:do\s+i|to|can\s+i))\b", RegexOptions.CultureInvariant)]

@@ -14,10 +14,10 @@
 
 | Cấu hình truy xuất (Retrieval Configuration) | Recall@5 | Precision@5 | MRR | nDCG@5 | Avg Latency (ms) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| 1. BM25 Only | 81.16% | 25.58% | 0.6116 | 0.6650 | 41.020 |
-| 2. Dense Only | 84.06% | 43.19% | 0.7971 | 0.7973 | 17.406 |
-| 3. Hybrid (BM25 + Dense + RRF) | 97.10% | 30.00% | 0.9058 | 0.8913 | 32.031 |
-| 4. Hybrid + Metadata Filter + Reranking | 97.10% | 70.51% | 0.9493 | 0.9534 | 22.216 |
+| 1. BM25 Only | 81.16% | 25.58% | 0.6116 | 0.6650 | 42.710 |
+| 2. Dense Only | 84.06% | 43.19% | 0.7971 | 0.7973 | 19.089 |
+| 3. Hybrid (BM25 + Dense + RRF) | 97.10% | 30.00% | 0.9058 | 0.8913 | 39.595 |
+| 4. Hybrid + Metadata Filter + Reranking | 97.10% | 70.51% | 0.9493 | 0.9534 | 30.842 |
 
 ## 3. Phân tích chi tiết theo từng nhóm truy vấn (Per-Group Breakdown)
 

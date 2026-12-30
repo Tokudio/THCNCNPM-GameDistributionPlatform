@@ -19,7 +19,9 @@ public sealed partial class AiGameDiscoveryService(
     private const int MaxAmbiguousSuggestions = 4;
     private const int MaxDirectDescriptionChars = 260;
     private static readonly CultureInfo ViCulture = CultureInfo.GetCultureInfo("vi-VN");
-    private static readonly ChatSource StoreCatalogGuideSource = new("Danh mục Store", "/store/games", KnowledgeCatalog.Guide);
+    private static readonly ChatSource StoreCatalogGuideSourceVi = new("Danh mục Store", "/store/games", KnowledgeCatalog.Guide);
+    private static readonly ChatSource StoreCatalogGuideSourceEn = new("Store Catalog", "/store/games", KnowledgeCatalog.Guide);
+    private static ChatSource StoreCatalogGuideSource(bool isEnglish) => isEnglish ? StoreCatalogGuideSourceEn : StoreCatalogGuideSourceVi;
 
     private static readonly (string Alias, string[] CanonicalKeywords)[] CategoryAliases =
     [
@@ -179,7 +181,7 @@ public sealed partial class AiGameDiscoveryService(
                 emptySources.Add(source);
             }
 
-            emptySources.Add(StoreCatalogGuideSource);
+            emptySources.Add(StoreCatalogGuideSource(isEnglish));
 
             var emptyAnswer = suggestions.Count > 0
                 ? (isEnglish
@@ -243,7 +245,7 @@ public sealed partial class AiGameDiscoveryService(
             var empty = isEnglish
                 ? "There are currently no discounted or promotional published games on the GameVault Store. You can browse all available titles in the Store catalog."
                 : "Hiện tại chưa có trò chơi nào đang khuyến mãi hoặc giảm giá trên GameVault Store. Bạn có thể xem toàn bộ danh mục Cửa hàng để khám phá các trò chơi hiện có.";
-            return BuildValidatedResponse(empty, [StoreCatalogGuideSource], isEnglish);
+            return BuildValidatedResponse(empty, [StoreCatalogGuideSource(isEnglish)], isEnglish);
         }
 
         var shown = discounted.Take(MaxListedGames).ToArray();
@@ -438,7 +440,7 @@ public sealed partial class AiGameDiscoveryService(
                 var noneInCat = isEnglish
                     ? $"There are currently 0 published games in the {requested.DisplayName} category on GameVault (out of {totalPublished} published games total on the Store)."
                     : $"Hiện tại chưa có trò chơi nào đang phát hành thuộc thể loại {requested.DisplayName} trên GameVault (tổng cộng Cửa hàng đang có {totalPublished} trò chơi phát hành).";
-                return BuildValidatedResponse(noneInCat, [StoreCatalogGuideSource], isEnglish);
+                return BuildValidatedResponse(noneInCat, [StoreCatalogGuideSource(isEnglish)], isEnglish);
             }
 
             var sample = matchedGames.Take(MaxCatalogOverviewSamples).ToArray();
@@ -452,7 +454,7 @@ public sealed partial class AiGameDiscoveryService(
                 sampleDesc.Add($"{src.Title} ({FormatPriceBadge(g, fp, isEnglish)})");
                 sources.Add(src);
             }
-            sources.Add(StoreCatalogGuideSource);
+            sources.Add(StoreCatalogGuideSource(isEnglish));
 
             var moreNote = matchedGames.Count > sample.Length
                 ? (isEnglish
@@ -471,7 +473,7 @@ public sealed partial class AiGameDiscoveryService(
             var empty = isEnglish
                 ? "There are currently 0 published games available on the GameVault Store."
                 : "Hiện tại GameVault Store chưa có trò chơi nào đang được phát hành (0 trò chơi).";
-            return BuildValidatedResponse(empty, [StoreCatalogGuideSource], isEnglish);
+            return BuildValidatedResponse(empty, [StoreCatalogGuideSource(isEnglish)], isEnglish);
         }
 
         // Đếm chính xác miễn phí vs trả phí từ toàn bộ game Published trong SQL
@@ -495,7 +497,7 @@ public sealed partial class AiGameDiscoveryService(
             descriptions.Add($"{src.Title} ({FormatPriceBadge(game, fp, isEnglish)})");
             overviewSources.Add(src);
         }
-        overviewSources.Add(StoreCatalogGuideSource);
+        overviewSources.Add(StoreCatalogGuideSource(isEnglish));
 
         var sampleText = descriptions.Count > 0
             ? (isEnglish
@@ -600,7 +602,9 @@ public sealed partial class AiGameDiscoveryService(
             var priceText = finalPrice == 0
                 ? (isEnglish ? "Free" : "Miễn phí")
                 : FormatMoney(finalPrice, game.Currency, isEnglish);
-            var catPart = game.Categories.Length > 0 ? $"{string.Join(", ", game.Categories)}, " : string.Empty;
+            var catPart = game.Categories.Length > 0
+                ? $"{(isEnglish ? BilingualGenreTaxonomy.FormatEnglishCategoryList(game.Categories) : string.Join(", ", game.Categories))}, "
+                : string.Empty;
             descriptions.Add($"{source.Title} ({catPart}{priceText})");
             sources.Add(source);
         }
