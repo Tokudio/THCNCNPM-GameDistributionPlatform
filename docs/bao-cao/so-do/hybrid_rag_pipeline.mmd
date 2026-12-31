@@ -1,37 +1,42 @@
 flowchart LR
-  subgraph DataSync["Luồng đồng bộ tri thức & Tự động hủy Cache"]
-    AdminEdit["Admin CRUD Game / Category\n(GameService / CategoryService)"] -->|"Invalidate()\nInterlocked.Increment"| Version["AiKnowledgeCacheInvalidator\n(CurrentVersion = vN)"]
-    SQL_Source[("SQL Server:\nGames (Published)\n+ Categories (IsActive)")] --> Snapshot["KnowledgeCatalog\n• Game Documents + Cấu hình\n• 19 Static Guides + 1 Category Guide\n• Split ≤ 800 ký tự + SHA-256 Hash"]
-    Version --> SnapCache["Layer-1 Document Snapshot Cache\n(IMemoryCache: ai:hybrid:docs:vN, TTL 10p)"]
-    Snapshot --> SnapCache
-    SnapCache --> VecCache["Document Vector Cache\n(IMemoryCache: ai:demb:key:hash\nSliding 30p / Max 2h)"]
+  subgraph DataSync["Pha Indexing — Chunking, Embedding Versioning & Đồng bộ Vector Store"]
+    AdminEdit["Admin CRUD Game / Category\n(GameService / CategoryService)"] -->|"UpsertGameAsync()\n+ Invalidate()"| VecSync["KnowledgeVectorStoreService +\nAiKnowledgeCacheInvalidator (vN)"]
+    SQL_Source[("SQL Server:\nGames (Published)\n+ Categories (IsActive)")] --> Catalog["KnowledgeCatalog + KnowledgeChunker\n• 19 Tài liệu song ngữ EN/VI + Games\n• HeadingPath (##) + Recursive + Overlap ~15%\n• 13 trường Metadata + SHA-256 Hash"]
+    VecSync --> SQLVec[("dbo.AiKnowledgeChunks\n(varbinary 512d + Hash)")]
+    Catalog --> SnapCache["Layer-1 Document Snapshot Cache\n(IMemoryCache: ai:hybrid:docs:vN, TTL 10p)"]
+    SQLVec --> VecCache["InMemoryEmbeddingIndex\n(EmbeddingVersionInfo: Model/Ver/512d\nAuto-Evict + Single-Flight Lock)"]
+    SnapCache --> VecCache
   end
 
-  subgraph QueryPipe["Luồng xử lý truy vấn Online (RagChatService.AskAsync)"]
-    Q["Câu hỏi người dùng\n+ History (≤ 4 lượt)"] --> Pre["1. Tiền kiểm & Guardrails\n• Length 2..500\n• Chặn PII (Email/JWT/API Key)\n• ValidateAndSliceHistory"]
-    Pre --> Classifier["2. AiIntentClassifier\n(Tiếng Việt có dấu & FoldVietnamese)"]
+  subgraph QueryPipe["Pha Query — Xử lý trực tuyến 3 nhánh & Truy xuất 2 giai đoạn (RagChatService)"]
+    Q["Câu hỏi người dùng (VI/EN)\n+ History (≤ 4 lượt)"] --> Pre["1. Tiền kiểm & Phòng vệ 0-LLM\n• Length 2..500 • Chặn PII\n• Chặn Direct Prompt Injection\n• DetectResponseLanguage (vi/en)"]
+    Pre --> Classifier["2. AiIntentClassifier\n(Tiếng Việt có/không dấu & Tiếng Anh)"]
 
-    Classifier -->|"Chào hỏi / 19+ Hướng dẫn /\nTính năng chưa hỗ trợ /\nPrivacy* / OutOfScope"| B1["Nhánh 1: Local Handler\nAiConversationHandler\n(0 LLM, 0 Quota)"]
-    Classifier -->|"Đếm game / Miễn phí / Sale /\nRẻ-Đắt nhất / Cấu hình /\nSo sánh / Follow-up đa lượt"| B2["Nhánh 2: SQL Live Discovery\nAiContextResolver +\nAiGameDiscoveryService\n(0 LLM, 0 Quota)"]
-    Classifier -->|"Câu hỏi mở /\nTìm kiếm ngữ nghĩa"| L2Check{"3. Layer-2 Response Cache\nai:rag:resp:vN:query\n(chỉ standalone)"}
+    Classifier -->|"Chào hỏi / LanguageSupport /\n19 Hướng dẫn / Chưa hỗ trợ /\nPrivacy* / OutOfScope"| B1["Nhánh 1: Local Handler\nAiConversationHandler\n(0 LLM, 0 Quota)"]
+    Classifier -->|"Đếm game / Danh sách / Free /\nSale / Rẻ-Đắt / Cấu hình /\nSo sánh / Follow-up đa lượt"| B2["Nhánh 2: SQL Live Discovery\nAiContextResolver +\nAiGameDiscoveryService\n(0 LLM, 0 Quota)"]
+    Classifier -->|"Câu hỏi mở /\nLọc thể loại & giá VND"| L2Check{"3. Layer-2 Response Cache\nai:rag:resp:vN:{vi|en}:query"}
 
     L2Check -->|"Hit"| Out["Trả JSON {answer, sources}\n→ Frontend safeSource() Whitelist"]
     L2Check -->|"Miss (Trừ Quota, Deadline 38s)"| B3
 
-    subgraph B3["Nhánh 3: Hybrid Retrieval + Grounded Generation"]
+    subgraph B3["Nhánh 3: Hybrid Retrieval 2 giai đoạn + Grounded Generation"]
       direction TB
-      SnapCache -.-> BM25["Okapi BM25 Scorer\nk1=1.5, b=0.75, Title x2\nScore ≥ 0.65"]
-      SnapCache -.-> Vec["InMemoryEmbeddingIndex\nGemini embedContent (4s)\nCosine ≥ 0.35"]
-      Vec -.->|"Timeout / Lỗi / Tắt → Rỗng\n(Graceful Fallback)"| RRF
-      BM25 --> RRF["RRF Fusion (k = 60)\n1/(60+r_BM25) + 1/(60+r_Vec)\nTop-K ≤ 4, ≤ 4.500 ký tự\n+ Ghép giá sau giảm live"]
+      SecGate["Bước 0–1: Security Gate & Self-Query Filter\n• Lọc AccessGroup + Published\n• RagQueryAnalyzer (DocType, Thể loại, Giá VND)\n• 0 game khớp → Thông báo minh bạch"]
+      SecGate --> BM25["GĐ 1a: Okapi BM25\nk1=1.5, b=0.75, Title x2\nScore ≥ 0.65"]
+      SecGate --> Vec["GĐ 1b: InMemoryEmbeddingIndex\nGemini batchEmbed (512d)\nCosine ≥ 0.35 (Fallback BM25)"]
+      BM25 --> RRF["GĐ 1c: RRF Fusion (k = 60)\nCandidateTopK = 20"]
       Vec --> RRF
-      RRF --> LLM["GeminiProvider.CompleteAsync\n(22s, JSON Schema strict:\nanswer + sourceIds)"]
-      LLM --> Post["Hậu kiểm Anti-Hallucination\n• !IsUnsafeOutput (cấm URL/HTML)\n• sourceIds hợp lệ\n• AreCurrentAsync() khớp SQL"]
+      RRF --> Rerank["GĐ 2: HybridRagReranker (< 1 ms)\nĐa tín hiệu + Adaptive Pruning\nTop-N (4 hoặc 8) + Giá live"]
+      Rerank --> Gate{"Relevance Gate\nHasConfidentMatch?"}
+      Gate -->|"Không"| NoCtx["Trả NoContext an toàn\n(0 gọi LLM)"]
+      Gate -->|"Đạt"| LLM["GroundedChatPrompt (XML untrusted)\n+ AiPromptSanitizer\nGemini 3.5 Flash-Lite (22s, JSON)"]
+      LLM -->|"429 / 503 / Timeout"| ExtFB["Soft Extractive Fallback\n(Trích xuất bám nguồn đúng ngôn ngữ)"]
+      LLM -->|"OK"| Post["Hậu kiểm Anti-Hallucination\n• !IsUnsafeOutput • sourceIds hợp lệ\n• AreCurrentAsync() khớp SQL"]
     end
 
     B1 --> Out
     B2 --> Out
+    ExtFB --> Out
     Post -->|"Đạt"| Out
-    Post -->|"Không đạt"| NoCtx["Fallback an toàn: NoContext"]
+    Post -->|"Không đạt"| NoCtx
   end
-

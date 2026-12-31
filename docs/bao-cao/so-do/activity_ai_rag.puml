@@ -4,50 +4,62 @@ skinparam defaultFontName "DejaVu Sans"
 
 |Frontend (AiChatbox / AiChatApiService)|
 start
-:Người dùng nhập câu hỏi (2–500 ký tự);
+:Người dùng nhập câu hỏi (2–500 ký tự, VI/EN);
 :buildHistory() + sanitizeHistory()\n(≤ 4 lượt gần nhất, ≤ 11.500 ký tự);
 :Gửi POST /api/v1/ai/chat (timeout 42s);
 
 |Backend (RateLimiter & RagChatService)|
-:Kiểm tra Rate Limit theo IP (ai-chat)\nvà giới hạn kích thước body ≤ 16 KB;
-:Kiểm tra dữ liệu nhạy cảm (AiText):\nEmail, JWT, API key, password;
+:Kiểm tra Rate Limit theo IP (ai-chat)\nvà giới hạn body ≤ 16 KB;
+:Kiểm tra PII (AiText.ContainsSensitiveInput)\nvà ValidateAndSliceHistory();
 if (Chứa PII hoặc History không hợp lệ?) then (Có)
   :Trả 400 BadRequest\n(ai_private_message / ai_invalid_history);
   stop
+elseif (Khớp Direct Prompt Injection?) then (Có — 0 LLM)
+  :Từ chối ngay (giả làm Admin / sửa ví / lộ prompt)\nbằng đúng ngôn ngữ (vi/en);
+  stop
 else (Hợp lệ)
-  :AiIntentClassifier.Classify(question)\n(Chuẩn hóa tiếng Việt có dấu & không dấu);
+  :DetectResponseLanguage() + AiIntentClassifier.Classify()\n(Tiếng Việt có/không dấu & Tiếng Anh);
 endif
 
-if (Khớp Hội thoại / 19+ Hướng dẫn /\nTính năng chưa hỗ trợ / Privacy* / OutOfScope?) then (Nhánh 1: Local — 0 LLM)
+if (Khớp Hội thoại / LanguageSupport / 19 Hướng dẫn /\nTính năng chưa hỗ trợ / Privacy* / OutOfScope?) then (Nhánh 1: Local — 0 LLM)
   :AiConversationHandler.TryHandle()\n(Không gọi Gemini, không trừ quota);
-elseif (Khớp Follow-up ngữ cảnh hoặc\nSQL Game Discovery?) then (Nhánh 2: SQL Live — 0 LLM)
-  :AiContextResolver xác minh GameId\n(kiểm tra Topic Boundary, không tin History.Answer);
-  :AiGameDiscoveryService truy vấn SQL Published\n(Đếm, Rẻ/Đắt nhất, Miễn phí, Sale, Cấu hình, So sánh);
-else (Nhánh 3: Câu hỏi mở / Ngữ nghĩa — Hybrid RAG)
-  if (Standalone & Hit Layer-2 Response Cache\nkhớp CurrentVersion?) then (Cache Hit — 0 LLM)
+elseif (Khớp Follow-up ngữ cảnh hoặc\n12 truy vấn SQL Game Discovery?) then (Nhánh 2: SQL Live — 0 LLM)
+  :AiContextResolver xác minh GameId\n(Topic Boundary, không tin History.Answer);
+  :AiGameDiscoveryService truy vấn SQL Published\n(Đếm, Danh sách, Free, Sale, Rẻ/Đắt, Cấu hình, So sánh);
+else (Nhánh 3: Hybrid RAG 2 giai đoạn)
+  if (Standalone & Hit Layer-2 Cache\nkhớp CurrentVersion + ngôn ngữ vi/en?) then (Cache Hit — 0 LLM)
     :Trả ngay ChatResponse từ IMemoryCache;
   else (Cache Miss)
-    :Tiêu thụ AiRequestQuota (ChatPerHour)\nvà đặt deadline tổng 38s;
-    :Nạp Snapshot tài liệu (Layer-1 Cache theo Version);
-    fork
-      :Nhánh từ khóa: Okapi BM25\n(k1 = 1.5, b = 0.75, Title x2);
-    fork again
-      :Nhánh ngữ nghĩa: InMemoryEmbeddingIndex\n(Gemini embedContent timeout 4s + Cosine ≥ 0.35);
-      note right
-        Nếu lỗi mạng / timeout / tắt vector:
-        Trả rỗng để Graceful Fallback về BM25
-      end note
-    end fork
-    :Hợp nhất bằng RRF (k = 60)\nvà chọn Top-K ≤ 4 đoạn (≤ 4.500 ký tự);
-    if (Tìm thấy ngữ cảnh?) then (Không)
-      :Trả thông báo NoContext an toàn;
-    else (Có)
-      :Đóng gói GroundedChatPrompt (JSON Schema strict)\nvà gọi GeminiProvider.CompleteAsync (22s);
-      :Hậu kiểm: !IsUnsafeOutput, sourceIds hợp lệ,\nvà AreCurrentAsync() đối chiếu lại SQL;
-      if (Đạt toàn bộ hậu kiểm?) then (Có)
-        :Lưu Layer-2 Response Cache (5 phút)\nvà trả ChatResponse;
-      else (Không)
-        :Hủy câu trả lời, trả NoContext an toàn;
+    :Tiêu thụ AiRequestQuota & đặt deadline tổng 38s;
+    :Bước 0–1: Lọc AccessGroup + Published\nvà RagQueryAnalyzer (Thể loại song ngữ, Giá VND);
+    if (Bộ lọc game trả về 0 game mở bán?) then (0 Game)
+      :Trả thông báo minh bạch (không bịa game)\nkèm danh sách thể loại đang mở bán;
+    else (Có ứng viên)
+      fork
+        :GĐ 1a: Okapi BM25\n(k1 = 1.5, b = 0.75, Title x2, Score ≥ 0.65);
+      fork again
+        :GĐ 1b: InMemoryEmbeddingIndex\n(EmbeddingVersionInfo 512d + Cosine ≥ 0.35);
+        note right
+          Nếu lỗi mạng / timeout / 429:
+          Trả rỗng để Graceful Fallback về BM25
+        end note
+      end fork
+      :GĐ 1c: RRF Fusion (k = 60) → CandidateTopK = 20;
+      :GĐ 2: HybridRagReranker (< 1 ms) + Adaptive Pruning\n→ Top-N (4 hoặc 8) + Bơm giá live;
+      if (Đạt Relevance Gate HasConfidentMatch?) then (Không)
+        :Trả thông báo NoContext an toàn (0 LLM);
+      else (Đạt)
+        :AiPromptSanitizer + GroundedChatPrompt\n(<retrieved_context untrusted="true"> + JSON Schema)\n→ Gemini 3.5 Flash-Lite (deadline 22s);
+        if (Gemini gặp 429 / 503 / Timeout?) then (Lỗi nhà cung cấp)
+          :BuildExtractiveFallbackAsync()\n(Trích xuất bám nguồn đúng ngôn ngữ, không cache);
+        else (Thành công)
+          :Hậu kiểm: !IsUnsafeOutput, sourceIds hợp lệ,\nvà AreCurrentAsync() đối chiếu lại SQL;
+          if (Đạt toàn bộ hậu kiểm?) then (Có)
+            :Lưu Layer-2 Response Cache (5 phút, theo vi/en)\nvà trả ChatResponse;
+          else (Không)
+            :Hủy câu trả lời, trả NoContext an toàn;
+          endif
+        endif
       endif
     endif
   endif
@@ -58,4 +70,3 @@ endif
 :Render văn bản thuần {{ reply.answer }}\nvà chip điều hướng nội bộ [routerLink];
 stop
 @enduml
-

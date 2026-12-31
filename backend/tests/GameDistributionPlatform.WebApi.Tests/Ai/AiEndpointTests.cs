@@ -207,6 +207,156 @@ public sealed class AiEndpointTests : IDisposable
         }
     }
 
+    [Fact]
+    public async Task ChatEndpoint_Unified3TierEndToEnd_HandlesTypoCombinedSqlConditionalRagDualTrackAndSnapshot()
+    {
+        var handler = new CountingServiceUnavailableHandler();
+        using var resilientFactory = new Gemini503Factory(handler);
+
+        Guid horrorGameId;
+        Guid freeGameId;
+        using (var scope = resilientFactory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var horror = new Category
+            {
+                Id = Guid.Parse("78000000-0000-0000-0000-000000000001"),
+                Name = "Horror",
+                Slug = "horror-e2e-test",
+                IsActive = true
+            };
+            var strategy = new Category
+            {
+                Id = Guid.Parse("78000000-0000-0000-0000-000000000002"),
+                Name = "Strategy",
+                Slug = "strategy-e2e-test",
+                IsActive = true
+            };
+            var horrorGame = new Game
+            {
+                Id = Guid.Parse("78000000-0000-0000-0000-000000000011"),
+                Title = "Midnight Signal",
+                Slug = "midnight-signal-e2e-test",
+                Description = "Điều tra tín hiệu vô tuyến kỳ bí giữa đêm mưa.",
+                Price = 50_000m,
+                DiscountPercent = 20, // 40,000 VND
+                Currency = "VND",
+                Status = GameStatus.Published
+            };
+            var freeGame = new Game
+            {
+                Id = Guid.Parse("78000000-0000-0000-0000-000000000012"),
+                Title = "Tiny Tactics",
+                Slug = "tiny-tactics-e2e-test",
+                Description = "Chiến thuật theo lượt đồ họa pixel gọn nhẹ.",
+                Price = 0m,
+                Currency = "VND",
+                Status = GameStatus.Published
+            };
+            db.Categories.AddRange(horror, strategy);
+            db.Games.AddRange(horrorGame, freeGame);
+            db.GameCategories.Add(new GameCategory { Game = horrorGame, GameId = horrorGame.Id, Category = horror, CategoryId = horror.Id });
+            db.GameCategories.Add(new GameCategory { Game = freeGame, GameId = freeGame.Id, Category = strategy, CategoryId = strategy.Id });
+            await db.SaveChangesAsync();
+            horrorGameId = horrorGame.Id;
+            freeGameId = freeGame.Id;
+        }
+
+        using var client = resilientFactory.CreateClient();
+
+        // 1. Tier 1 unaccented identity ("xin chao ban la ai ?") -> 0 Gemini calls, Vietnamese Identity, empty sources
+        using (var resp = await client.PostAsJsonAsync(Chat, new { message = "xin chao ban la ai ?" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var payload = await resp.Content.ReadFromJsonAsync<ChatResponse>();
+            Assert.NotNull(payload);
+            Assert.Contains("GameVault AI", payload!.Answer);
+            Assert.Empty(payload.Sources);
+            Assert.Equal(0, handler.Requests);
+        }
+
+        // 2. Tier 2 typo + combined discounted/free SQL query -> 0 Gemini calls, returns both games!
+        using (var resp = await client.PostAsJsonAsync(Chat,
+            new { message = "ửa hàng có những game nào đang giảm giá hoặc miễn phí không?" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var payload = await resp.Content.ReadFromJsonAsync<ChatResponse>();
+            Assert.NotNull(payload);
+            Assert.Contains("Midnight Signal", payload!.Answer);
+            Assert.Contains("Tiny Tactics", payload.Answer);
+            Assert.Contains(payload.Sources, s => s.Url == $"/store/games/{horrorGameId:D}");
+            Assert.Contains(payload.Sources, s => s.Url == $"/store/games/{freeGameId:D}");
+            Assert.Equal(0, handler.Requests);
+        }
+
+        // 3. Tier 3 conditional expired refund under Gemini 503 -> neutral grounded refund policy (no "Có!")
+        using (var resp = await client.PostAsJsonAsync(Chat,
+            new { message = "Mình mua nhầm game nhưng đã qua 5 ngày rồi thì còn xin hoàn tiền được không?" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var payload = await resp.Content.ReadFromJsonAsync<ChatResponse>();
+            Assert.NotNull(payload);
+            Assert.DoesNotContain("Có!", payload!.Answer, StringComparison.Ordinal);
+            Assert.Contains("48 giờ", payload.Answer);
+            Assert.Contains(payload.Sources, s => s.Url == "/orders");
+        }
+
+        // 4. Tier 3 Dual-Track mixed Game + Policy under Gemini 503 -> returns BOTH Midnight Signal AND /wallet guide
+        using (var resp = await client.PostAsJsonAsync(Chat,
+            new { message = "Cho mình vài game kinh dị dưới 200k và hướng dẫn nạp ví VNPay" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var payload = await resp.Content.ReadFromJsonAsync<ChatResponse>();
+            Assert.NotNull(payload);
+            Assert.Contains("Midnight Signal", payload!.Answer);
+            Assert.Contains("VNPay", payload.Answer);
+            Assert.Contains(payload.Sources, s => s.Url == $"/store/games/{horrorGameId:D}");
+            Assert.Contains(payload.Sources, s => s.Url == "/wallet");
+        }
+
+        // 5. Tier 3 Open in-domain query with Live Store Snapshot -> grounded answer (never "chưa tìm thấy thông tin")
+        using (var resp = await client.PostAsJsonAsync(Chat,
+            new { message = "goi y cho minh vai game choi giai tri gia re" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var payload = await resp.Content.ReadFromJsonAsync<ChatResponse>();
+            Assert.NotNull(payload);
+            Assert.DoesNotContain("chưa tìm thấy thông tin phù hợp", payload!.Answer, StringComparison.OrdinalIgnoreCase);
+            Assert.NotEmpty(payload.Sources);
+        }
+
+        // 6. Anti-hallucination: unsupported hardware (PS5) -> empty sources, no snapshot attached
+        using (var resp = await client.PostAsJsonAsync(Chat,
+            new { message = "GameVault có bán máy PS5 không?" }))
+        {
+            Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+            var payload = await resp.Content.ReadFromJsonAsync<ChatResponse>();
+            Assert.NotNull(payload);
+            Assert.Empty(payload!.Sources);
+        }
+    }
+
+    [Fact]
+    public async Task RateLimitedAiChat_ReturnsFriendlyLanguageMatchedProblemDetails()
+    {
+        using var guest = factory.CreateClient();
+        for (var i = 0; i < 4; i++)
+        {
+            using var _ = await guest.PostAsJsonAsync(Chat, new { message = "Gợi ý game chiến thuật" });
+        }
+
+        using var enReq = new HttpRequestMessage(HttpMethod.Post, Chat)
+        {
+            Content = JsonContent.Create(new { message = "Recommend strategy games" })
+        };
+        enReq.Headers.AcceptLanguage.ParseAdd("en-US");
+        using var blockedEn = await guest.SendAsync(enReq);
+        Assert.Equal(HttpStatusCode.TooManyRequests, blockedEn.StatusCode);
+        var json = await blockedEn.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("ai_rate_limited", json.GetProperty("code").GetString());
+        Assert.Contains("too many questions", json.GetProperty("detail").GetString(), StringComparison.OrdinalIgnoreCase);
+    }
+
     private sealed class Gemini503Factory(HttpMessageHandler fakeHandler) : CustomWebApplicationFactory
     {
         protected override Dictionary<string, string?> GetTestSettings()

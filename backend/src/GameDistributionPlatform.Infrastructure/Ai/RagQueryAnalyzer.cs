@@ -16,7 +16,7 @@ public static partial class RagQueryAnalyzer
         if (string.IsNullOrWhiteSpace(question))
             return new RagQueryFilter(MaxAccessGroup: accessGroup);
 
-        var folded = AiIntentClassifier.FoldVietnamese(question);
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
         if (folded.Length == 0)
             return new RagQueryFilter(MaxAccessGroup: accessGroup);
 
@@ -34,9 +34,12 @@ public static partial class RagQueryAnalyzer
             }
         }
 
-        var (minPrice, maxPrice) = ExtractPriceBounds(folded, matchedKeys.Count > 0);
+        var isPolicyQuery = PolicyOrGuideCuePattern().IsMatch(folded);
+        var (minPrice, maxPrice) = ExtractPriceBounds(folded, matchedKeys.Count > 0, isPolicyQuery);
         var hasCategoryOrPrice = matchedKeys.Count > 0 || minPrice.HasValue || maxPrice.HasValue;
         var isCategoryOverviewQuery = !hasCategoryOrPrice && CategoryOverviewPattern().IsMatch(folded);
+        var hasExplicitGameRequest = ExplicitGameRequestPattern().IsMatch(folded);
+        var isMixedGameAndPolicy = isPolicyQuery && (hasCategoryOrPrice || hasExplicitGameRequest);
 
         RagDocType? docType = null;
         var excludeCategoryOverview = false;
@@ -52,6 +55,12 @@ public static partial class RagQueryAnalyzer
                 ExplicitCatalogListingPattern().IsMatch(folded) ||
                 ExplicitGenrePresencePattern().IsMatch(folded);
         }
+        else if (isMixedGameAndPolicy)
+        {
+            docType = RagDocType.Game;
+            excludeCategoryOverview = true;
+            isExplicitListing = true;
+        }
         else if (!isCategoryOverviewQuery && GameSpecificCuePattern().IsMatch(folded))
         {
             // Prevent the static "Thể loại game trong Store" chunk from polluting normal game searches
@@ -66,12 +75,13 @@ public static partial class RagQueryAnalyzer
             MaxPriceVnd: maxPrice,
             ExcludeCategoryOverview: excludeCategoryOverview,
             IsExplicitCatalogListing: isExplicitListing,
-            MaxAccessGroup: accessGroup);
+            MaxAccessGroup: accessGroup,
+            IsMixedGameAndPolicyQuery: isMixedGameAndPolicy);
     }
 
     public static bool IsCategoryOverviewQuestion(string question)
     {
-        var folded = AiIntentClassifier.FoldVietnamese(question);
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
         if (folded.Length == 0) return false;
         foreach (var entry in BilingualGenreTaxonomy.Entries)
         {
@@ -83,8 +93,61 @@ public static partial class RagQueryAnalyzer
 
     public static bool IsPolicyOrGuideQuery(string question)
     {
-        var folded = AiIntentClassifier.FoldVietnamese(question);
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
         return folded.Length > 0 && PolicyOrGuideCuePattern().IsMatch(folded);
+    }
+
+    /// <summary>
+    /// Returns true for queries mentioning hardware/consoles/physical discs or explicit external/nonexistent game titles
+    /// where a Live Store Snapshot MUST NEVER be attached (anti-hallucination guard).
+    /// </summary>
+    public static bool IsUnsupportedHardwareQuery(string question)
+    {
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
+        return folded.Length > 0 && UnsupportedHardwarePattern().IsMatch(folded);
+    }
+
+    public static bool HasNonStoreHardwareOrSpecificExternalTitle(string question)
+    {
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
+        if (folded.Length == 0) return false;
+
+        if (UnsupportedHardwarePattern().IsMatch(folded))
+            return true;
+
+        if (KnownExternalNonStoreTitlePattern().IsMatch(folded))
+            return true;
+
+        return false;
+    }
+
+    /// <summary>
+    /// Identifies open-ended, valid GameVault-domain queries (mood/budget game recommendations,
+    /// store highlights/overview, new-player end-to-end buying consultations) that benefit from
+    /// Verified Live Store Snapshot grounding without ever triggering for external titles, hardware,
+    /// or nonsensical out-of-domain queries.
+    /// </summary>
+    public static bool IsOpenInDomainStoreQuery(string question)
+    {
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
+        if (folded.Length == 0) return false;
+
+        if (HasNonStoreHardwareOrSpecificExternalTitle(question))
+            return false;
+
+        return OpenGameRecommendationPattern().IsMatch(folded) ||
+               BroadStoreOverviewPattern().IsMatch(folded) ||
+               NewPlayerConsultationPattern().IsMatch(folded);
+    }
+
+    public static bool IsBroadStoreOverviewQuery(string question)
+    {
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
+        if (folded.Length == 0 || HasNonStoreHardwareOrSpecificExternalTitle(question))
+            return false;
+
+        return BroadStoreOverviewPattern().IsMatch(folded) ||
+               NewPlayerConsultationPattern().IsMatch(folded);
     }
 
     private static bool MatchesGenre(string folded, BilingualGenreTaxonomy.GenreEntry entry)
@@ -101,14 +164,19 @@ public static partial class RagQueryAnalyzer
         return false;
     }
 
-    private static (decimal? MinPrice, decimal? MaxPrice) ExtractPriceBounds(string folded, bool hasGenre)
+    private static (decimal? MinPrice, decimal? MaxPrice) ExtractPriceBounds(string folded, bool hasGenre, bool isPolicyQuery)
     {
+        // Prevent policy/wallet/refund amounts (e.g., "nạp 50 triệu", "hạn mức 20 triệu", "tối thiểu 10k")
+        // from being misinterpreted as game catalog price filters.
+        if (isPolicyQuery && !hasGenre && !GamePricePairingPattern().IsMatch(folded))
+            return (null, null);
+
         decimal? min = null;
         decimal? max = null;
 
         // 1. Explicit range: "tu 100k den 300k", "100k - 300k", "between 100k and 300k"
         var rangeMatch = PriceRangePattern().Match(folded);
-        if (rangeMatch.Success)
+        if (rangeMatch.Success && !IsPrecededByPolicyAmountCue(folded, rangeMatch.Index))
         {
             var rawMin = rangeMatch.Groups["min"].Value;
             var rawMax = rangeMatch.Groups["max"].Value;
@@ -137,7 +205,7 @@ public static partial class RagQueryAnalyzer
 
         // 2. Upper bound: "duoi 200k", "khong qua 150.000", "under 200k", "below 100,000", "<= 100k"
         var maxMatch = MaxPricePattern().Match(folded);
-        if (maxMatch.Success)
+        if (maxMatch.Success && !IsPrecededByPolicyAmountCue(folded, maxMatch.Index))
         {
             var raw = maxMatch.Groups["val"].Value;
             var unit = maxMatch.Groups["unit"].Value;
@@ -154,7 +222,7 @@ public static partial class RagQueryAnalyzer
 
         // 3. Lower bound: "tren 100k", "tu 200k tro len", "above 100k", "over 100,000", ">= 100k"
         var minMatch = MinPricePattern().Match(folded);
-        if (minMatch.Success)
+        if (minMatch.Success && !IsPrecededByPolicyAmountCue(folded, minMatch.Index))
         {
             var raw = minMatch.Groups["val"].Value;
             var unit = minMatch.Groups["unit"].Value;
@@ -179,6 +247,16 @@ public static partial class RagQueryAnalyzer
         }
 
         return (min, max);
+    }
+
+    private static bool IsPrecededByPolicyAmountCue(string folded, int matchIndex)
+    {
+        if (matchIndex <= 0)
+            return false;
+
+        var start = Math.Max(0, matchIndex - 32);
+        var prefix = folded[start..matchIndex];
+        return PolicyAmountPrefixCuePattern().IsMatch(prefix);
     }
 
     private static decimal? ParseVndAmount(string rawNumber, string rawUnit)
@@ -262,7 +340,31 @@ public static partial class RagQueryAnalyzer
     [GeneratedRegex(@"\b(?:xe|dua|lai|racing|drift|car)\b", RegexOptions.CultureInvariant)]
     private static partial Regex RacingContextCuePattern();
 
-    [GeneratedRegex(@"\b(?:chinh\s+sach|hoan\s+tien|hoan\s+tra|48\s*gio|2\s*ngay|vnpay|nap\s+tien|nap\s+vi|thanh\s+toan|otp|mat\s+khau|tai\s+game|thu\s+vien|wishlist|thong\s+bao|danh\s+gia|kiem\s+duyet|gio\s+hang|voucher|coupon|license\s*key|tai\s+khoan\s+bi\s+khoa|refund|policy|wallet|checkout|download|review)\b", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"\b(?:chinh\s+sach|hoan\s+tien|hoan\s+tra|tra\s+game|48\s*gio|2\s*ngay|vnpay|nap\s+tien|nap\s+vi|nap\s+vnpay|han\s+muc|so\s+du|admin\s+duyet|thanh\s+toan|otp|mat\s+khau|tai\s+game|thu\s+vien|wishlist|thong\s+bao|danh\s+gia|kiem\s+duyet|gio\s+hang|voucher|coupon|license\s*key|tai\s+khoan\s+bi\s+khoa|ho\s+tro|ho\s+so|dang\s+ky|dang\s+nhap|refund|policy|wallet|top[\s-]*up|checkout|download|review|support|profile|register|sign\s*in)\b", RegexOptions.CultureInvariant)]
     private static partial Regex PolicyOrGuideCuePattern();
+
+    [GeneratedRegex(@"\b(?:nap|top[\s-]*up|han\s+muc|so\s+du|rut|chuyen\s+tien|deposit|balance|limit|hoan\s+tien|refund)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex PolicyAmountPrefixCuePattern();
+
+    [GeneratedRegex(@"(?:\b(?:game|tro\s+choi|tua\s+game)\b[^.?!]{0,30}\b(?:duoi|khong\s+qua|toi\s+da|re\s+hon|tren|tu\s+\d|gia\s+(?:duoi|tren|tu)|under|below|over|above|between)\b|\b(?:under|below|over|above|between)\s+\d+(?:[.,]\d+)?\s*(?:k|tr|trieu|vnd|dong)?\s+games?\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex GamePricePairingPattern();
+
+    [GeneratedRegex(@"(?:\b(?:goi\s+y|tim(?:\s+kiem)?|cho\s+(?:minh|toi)\s+(?:vai|mot\s+vai|it|xem))\b[^.?!]{0,25}\b(?:game|tro\s+choi|tua\s+game)\b|\b(?:recommend|suggest|find|show\s+me|what|which)\b[^.?!]{0,25}\bgames?\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex ExplicitGameRequestPattern();
+
+    [GeneratedRegex(@"\b(?:ps5|ps4|ps3|playstation|xbox|nintendo|switch|steam\s*deck|disc|dvd|blu[\s-]*ray|dia\s+game|tay\s+cam|gamepad|controller|console|may\s+choi\s+game|card\s+man\s+hinh)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex UnsupportedHardwarePattern();
+
+    [GeneratedRegex(@"\b(?:gta\s*(?:vi|6|v|5)|grand\s+theft\s+auto|half[\s-]*life\s*3|elden\s+ring|cyberpunk\s*2077|red\s+dead|minecraft|valorant|league\s+of\s+legends|dota\s*2|call\s+of\s+duty|god\s+of\s+war|zelda|pokemon|black\s+myth|wukong)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex KnownExternalNonStoreTitlePattern();
+
+    [GeneratedRegex(@"(?:\b(?:goi\s+y|de\s+xuat|nen\s+choi|cho\s+(?:minh|toi)\s+(?:vai|mot\s+vai|it))\b[^.?!]{0,45}\b(?:game|tro\s+choi)\b|\b(?:game|tro\s+choi)\b[^.?!]{0,40}\b(?:giai\s+tri|gia\s+re|cho\s+nguoi\s+moi|de\s+choi|thu\s+vi|hay\s+nhat|noi\s+bat)\b|\b(?:recommend|suggest)\b[^.?!]{0,35}\b(?:games?|titles?)\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex OpenGameRecommendationPattern();
+
+    [GeneratedRegex(@"(?:\b(?:cua\s+hang|store|gamevault|web|trang\s+nay)\b[^.?!]{0,35}\b(?:co\s+(?:nhung\s+)?gi\s+(?:noi\s+bat|hay|dac\s+biet|moi)|noi\s+bat|tong\s+quan|co\s+gi\s+hay)\b|\b(?:what\s+(?:does\s+)?(?:the\s+store|gamevault)\s+(?:have|offer)|store\s+(?:highlights?|overview))\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex BroadStoreOverviewPattern();
+
+    [GeneratedRegex(@"(?:\btu\s+van\s+mua\s+game\b|\bnguoi\s+moi\b[^.?!]{0,30}\b(?:game|gamevault|mua|tu\s+a\s+den\s+z)\b|\btu\s+a\s+den\s+z\b|\bfrom\s+a\s+to\s+z\b|\bguide\s+for\s+(?:new\s+players?|beginners?)\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex NewPlayerConsultationPattern();
 }
 

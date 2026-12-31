@@ -30,6 +30,7 @@ public enum StandaloneDiscoveryKind
 {
     FreeGames,
     DiscountedGames,
+    DiscountedOrFreeGames,
     CheapestGames,
     MostExpensiveGames,
     CatalogCount,

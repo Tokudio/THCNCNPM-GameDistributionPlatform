@@ -67,7 +67,8 @@ public sealed record RagQueryFilter(
     decimal? MaxPriceVnd = null,
     bool ExcludeCategoryOverview = false,
     bool IsExplicitCatalogListing = false,
-    RagAccessGroup MaxAccessGroup = RagAccessGroup.Public)
+    RagAccessGroup MaxAccessGroup = RagAccessGroup.Public,
+    bool IsMixedGameAndPolicyQuery = false)
 {
     public IReadOnlyList<string> EffectiveCategories => Categories ?? [];
     public IReadOnlyList<string> EffectiveCategoryLabels => RequestedCategoryLabels ?? [];
@@ -85,7 +86,8 @@ public sealed record RagRetrievalOptions(
     int CandidateTopK = 20,
     int? FinalTopN = null,
     RagAccessGroup AccessGroup = RagAccessGroup.Public,
-    bool IsEnglish = false);
+    bool IsEnglish = false,
+    bool AllowLiveStoreSnapshot = false);
 
 public sealed record RagRerankCandidate(
     StructuredKnowledgeChunk Chunk,

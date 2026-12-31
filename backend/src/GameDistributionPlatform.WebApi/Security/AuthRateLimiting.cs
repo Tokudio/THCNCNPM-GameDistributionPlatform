@@ -37,14 +37,26 @@ internal static class AuthRateLimiting
                         .ToString(CultureInfo.InvariantCulture);
                 }
 
+                var isAiChat = context.HttpContext.Request.Path.StartsWithSegments("/api/v1/ai/chat");
+                var acceptLang = context.HttpContext.Request.Headers.AcceptLanguage.ToString();
+                var preferEnglish = isAiChat &&
+                    acceptLang.StartsWith("en", StringComparison.OrdinalIgnoreCase) &&
+                    !acceptLang.StartsWith("vi", StringComparison.OrdinalIgnoreCase);
+
                 var problem = new ProblemDetails
                 {
                     Status = StatusCodes.Status429TooManyRequests,
-                    Title = "Quá nhiều yêu cầu",
-                    Detail = "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.",
+                    Title = preferEnglish ? "Too Many Requests" : "Quá nhiều yêu cầu",
+                    Detail = isAiChat
+                        ? (preferEnglish
+                            ? "You have sent too many questions to the AI assistant in a short time. Please wait a moment and try again."
+                            : "Bạn đã gửi quá nhiều câu hỏi cho Trợ lý AI trong thời gian ngắn. Vui lòng chờ giây lát rồi thử lại nhé.")
+                        : "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau.",
                     Instance = context.HttpContext.Request.Path
                 };
                 problem.Extensions["traceId"] = context.HttpContext.TraceIdentifier;
+                if (isAiChat)
+                    problem.Extensions["code"] = "ai_rate_limited";
                 await response.WriteAsJsonAsync(problem, options: null, contentType: "application/problem+json",
                     cancellationToken: cancellationToken);
             };

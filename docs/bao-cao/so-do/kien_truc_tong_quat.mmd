@@ -1,51 +1,55 @@
 flowchart TB
+  subgraph Edge["Cổng vào duy nhất HTTPS — Container caddy (Caddy 2-alpine)"]
+    Caddy["Caddy 2 Reverse Proxy & Static Server\n• HTTPS tự động Let's Encrypt theo APP_DOMAIN\n• Phục vụ Angular SPA (/srv, try_files)\n• Proxy /api/*, /hubs/* (WebSocket), /uploads/*\n• Request Body ≤ 60 MB"]
+  end
+
   subgraph Client["Tầng trình diễn — Frontend (Angular 21 Standalone SPA)"]
-    UI_Store["Storefront & Thư viện\n(/store, /library, /orders, /wallet,\n/wishlist, /profile, /support)"]
-    UI_Admin["Cổng Quản trị (/admin)\nDashboard KPI, Games & .zip,\nRefunds, Topups, Reviews, Support"]
-    UI_Chat["Trợ lý AI Chatbox\n(AiChatbox + safeSource Whitelist)"]
+    UI_Store["Storefront, Thanh toán & Thư viện\n(/store, /checkout, /library, /orders,\n/wallet & /wallet/vnpay-return, /support)"]
+    UI_Admin["Cổng Quản trị (/admin)\nDashboard KPI 7/30d, Games & .zip,\nRefunds, Topups, Reviews, Support"]
+    UI_Chat["Trợ lý AI Chatbox Song ngữ\n(AiChatbox + safeSource Whitelist)"]
     Theme["ThemeService\n(Dark / Light Mode + Anti-FOUC)"]
   end
 
-  subgraph WebApi["Backend — GameDistributionPlatform.WebApi (.NET 10)"]
-    MW["Middleware Pipeline:\nHTTPS/Security Headers → GlobalExceptionHandler\n→ CORS → RateLimiter → JWT Auth/AuthZ"]
+  subgraph WebApi["Container webapi — GameDistributionPlatform.WebApi (.NET 10, non-root)"]
+    MW["Middleware Pipeline:\nForwardedHeaders → Security Headers → GlobalExceptionHandler\n→ CORS → RateLimiter → JWT Auth/AuthZ (DB IsActive & Roles)"]
     Controllers["21 REST Controllers (/api/v1/*)\nAuth, Games, Orders, VnPay, Wallet,\nRefunds, Library, Reviews, Ai, Admin..."]
-    Hub["SignalR Hub\n(/hubs/support-chat)"]
+    Hub["SignalR Hub\n(/hubs/support-chat)\nChat realtime & Admin Notifications"]
   end
 
   subgraph App["Backend — GameDistributionPlatform.Application"]
-    Contracts["DTOs, Service Interfaces, AiOptions,\nWalletOptions, OrderPricing, Domain Exceptions"]
+    Contracts["DTOs, Service Interfaces, RagModels, AiOptions,\nWalletOptions, OrderPricing, VnPayContracts"]
   end
 
   subgraph Infra["Backend — GameDistributionPlatform.Infrastructure"]
-    BizServices["Core Services:\nAuthService, GameService, OrderService,\nWalletService, RefundService, ReviewService,\nGameDownloadService, AdminReportingService"]
-    AiEngine["Phân hệ AI Hybrid RAG:\nRagChatService, AiIntentClassifier,\nAiConversationHandler, AiContextResolver,\nAiGameDiscoveryService, HybridKnowledgeRetrievalService,\nBm25Scorer, InMemoryEmbeddingIndex, RrfFusion"]
+    BizServices["Core Services:\nAuth, Game, Order, Wallet, WalletVnPayTopup,\nRefund, Review, GameDownload, AdminReporting"]
+    AiEngine["Lõi AI Hybrid RAG 6 trụ cột (22 tệp):\nKnowledgeChunker, KnowledgeVectorStoreService,\nRagQueryAnalyzer, Bm25Scorer, InMemoryEmbeddingIndex,\nRrfFusion, HybridRagReranker, RagChatService"]
     Cache["IMemoryCache +\nAiKnowledgeCacheInvalidator"]
-    Storage["LocalGamePackageStorage\n(App_Data/game-packages/*.zip\nngoài wwwroot)"]
+    Storage["LocalGamePackageStorage\n(Volume game_packages ngoài wwwroot)"]
   end
 
   subgraph Domain["Backend — GameDistributionPlatform.Domain"]
-    Entities["21 Domain Entities & 9 Enums\n(Game, Order, Payment, Wallet, RefundRequest,\nUserLibrary, GameReview, AiKnowledgeChunk...)"]
+    Entities["21 Domain Entities & 9 Enums\n(Game, Order, Payment, Wallet, VnPayTopup,\nRefundRequest, UserLibrary, AiKnowledgeChunk...)"]
   end
 
-  subgraph External["Cơ sở dữ liệu & Dịch vụ bên ngoài"]
-    SQL[("Microsoft SQL Server\nGameDistributionPlatformDb\n(EF Core 10.0.15)")]
-    Gemini["Google Gemini API\n(Google Gemini Flash-Lite &\ngemini-embedding-001)"]
-    VnPay["VNPay Sandbox\n(HMAC-SHA512 Payment Gateway)"]
-    Smtp["SMTP Server /\nDev Console OTP Fallback"]
+  subgraph External["Container sqlserver & Dịch vụ bên ngoài"]
+    SQL[("Microsoft SQL Server 2022\n(Volume sqlserver_data, 22 bảng\nEF Core 10.0.15, 12 Migrations)")]
+    Gemini["Google Gemini API v1beta\n(gemini-3.5-flash-lite &\ngemini-embedding-001 512d)"]
+    VnPay["VNPay Sandbox 2.1.0\n(HMAC-SHA512: Đơn ORD- & Nạp ví WTP-)"]
+    Smtp["SMTP STARTTLS (587) /\nDev Console OTP Fallback"]
   end
 
-  UI_Store & UI_Admin -->|"HTTPS REST + Bearer JWT"| MW
-  UI_Chat -->|"POST /api/v1/ai/chat"| MW
-  UI_Store & UI_Admin <-->|"WebSocket Realtime"| Hub
-
+  UI_Store & UI_Admin & UI_Chat -->|"HTTPS REST + WSS"| Caddy
+  Caddy -->|"HTTP :8080\n+ X-Forwarded-*"| MW
   MW --> Controllers
+  MW <--> Hub
   Controllers --> Contracts
   Hub --> BizServices
   Controllers --> BizServices
   Controllers --> AiEngine
 
   BizServices --> Entities
-  BizServices -->|"Invalidate() khi sửa\nGame / Category"| Cache
+  BizServices -->|"UpsertGameAsync()\n+ Invalidate()"| AiEngine
+  BizServices --> Cache
   BizServices --> Storage
   BizServices --> SQL
   BizServices --> VnPay
@@ -55,4 +59,3 @@ flowchart TB
   AiEngine --> Cache
   AiEngine --> SQL
   AiEngine -->|"Embed & Generate JSON"| Gemini
-

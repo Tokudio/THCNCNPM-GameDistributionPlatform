@@ -740,6 +740,8 @@ def compute_column_widths(headers: list[str], rows: list[list[str]]) -> list[flo
     if n == 3:
         if "Từ viết tắt" in headers[0]:
             return [3.0, 6.2, 6.3]
+        if "Container" in headers[0]:
+            return [2.5, 4.7, 8.3]
         return [3.6, 6.4, 5.5]
     if n == 4:
         if headers[0].strip() in ("STT",):
@@ -756,6 +758,8 @@ def compute_column_widths(headers: list[str], rows: list[list[str]]) -> list[flo
             return [1.45, 2.25, 2.65, 3.25, 4.55, 1.35]
         if "Phân hệ kiểm thử" in headers[0]:
             return [5.7, 3.2, 1.7, 1.5, 1.7, 1.7]
+        if "Cấu hình truy xuất" in headers[0]:
+            return [4.2, 1.65, 1.9, 1.45, 1.6, 4.7]
         return [CONTENT_WIDTH_CM / n] * n
     return [CONTENT_WIDTH_CM / n] * n
 
@@ -873,7 +877,11 @@ def add_cover_page(doc: Document, is_secondary: bool = False) -> None:
         return p
 
     add_centered("BỘ GIÁO DỤC VÀ ĐÀO TẠO", 14, bold=True, before=6, after=2)
-    add_centered("TRƯỜNG ĐẠI HỌC QUY NHƠN", 15, bold=True, before=0, after=18)
+    if is_secondary:
+        add_centered("TRƯỜNG ĐẠI HỌC QUY NHƠN", 15, bold=True, before=0, after=2)
+        add_centered("KHOA CÔNG NGHỆ THÔNG TIN", 14, bold=True, before=0, after=14)
+    else:
+        add_centered("TRƯỜNG ĐẠI HỌC QUY NHƠN", 15, bold=True, before=0, after=18)
 
     # Official QNU Logo (or clean placeholder frame if missing)
     if LOGO_PATH.exists():
@@ -953,8 +961,8 @@ def add_cover_page(doc: Document, is_secondary: bool = False) -> None:
                 highlight=(WD_COLOR_INDEX.YELLOW if c_i == 2 else None),
             )
 
-    # Push footer date to bottom cleanly (identical spacing on both covers)
-    add_centered("Gia Lai, năm 2026", 13.5, bold=True, before=92, after=0)
+    # Push footer date to bottom cleanly (calibrated so both cover pages stay on 1 single page)
+    add_centered("Gia Lai, năm 2026", 13.5, bold=True, before=(72 if is_secondary else 88), after=0)
 
 
 # =============================================================================
@@ -1360,7 +1368,7 @@ def verify_docx(docx_path: Path) -> None:
         "raw <br>": r"<br\s*/?>",
         "glued title GAMEVAULTTÍCH": r"GAMEVAULTTÍCH",
         "TOC helper hint": r"Mở bằng Microsoft Word",
-        "old model gemini-3.5-flash-lite": r"gemini-3\.5-flash-lite",
+        "old model gemini-2.5-flash-lite": r"gemini-2\.5-flash-lite",
     }
     artifact_hits: dict[str, list[str]] = {}
     for label, pat in bad_patterns.items():

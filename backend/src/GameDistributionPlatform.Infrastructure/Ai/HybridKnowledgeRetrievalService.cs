@@ -118,6 +118,46 @@ public sealed class HybridKnowledgeRetrievalService(
         var filter = RagQueryAnalyzer.Analyze(question, retrievalOptions.AccessGroup);
         var applyMetadataFilter = retrievalOptions.Mode == RagRetrievalMode.HybridWithFilter;
 
+        // 1a. Strict Anti-Hallucination Guard for unsupported hardware/physical discs & nonexistent external game titles
+        // (active when AllowLiveStoreSnapshot is enabled on live RagChatService calls; never alters RagEvaluation ablation)
+        if (retrievalOptions.AllowLiveStoreSnapshot &&
+            RagQueryAnalyzer.HasNonStoreHardwareOrSpecificExternalTitle(question))
+        {
+            var (_, foldedQuery) = AiIntentClassifier.NormalizeForIntent(question);
+            var matchedPublishedTitle = authorizedParts.Any(entry =>
+                entry.Game is not null &&
+                AiContextResolver.ContainsWholePhrase(foldedQuery, AiIntentClassifier.FoldVietnamese(entry.Game.Title)));
+
+            if (!matchedPublishedTitle)
+            {
+                var hardwareAnswer = RagQueryAnalyzer.IsUnsupportedHardwareQuery(question)
+                    ? (isEnglish
+                        ? "GameVault is a digital PC game distribution platform (direct .zip downloads) and does not sell gaming consoles, hardware, or physical discs."
+                        : "Hiện tại GameVault là nền tảng phân phối trò chơi kỹ thuật số (tải trực tiếp gói .zip trên PC) và không kinh doanh máy chơi game, phần cứng hay đĩa vật lý.")
+                    : null;
+
+                return new HybridRetrievalBreakdown(
+                    [],
+                    baselineLexicalTopKeys,
+                    [],
+                    [],
+                    false,
+                    AppliedFilter: filter,
+                    EmptyFilterAnswer: hardwareAnswer,
+                    SelectedChunks: [],
+                    RerankingApplied: false,
+                    HasConfidentMatch: false);
+            }
+        }
+
+        // 1b. Dual-Track Multi-Intent Retrieval (Game Discovery/Filter + Policy/Guide in one query)
+        if (applyMetadataFilter && filter.IsMixedGameAndPolicyQuery)
+        {
+            return await EvaluateDualTrackAsync(
+                question, snapshot, authorizedParts, baselineLexicalTopKeys,
+                filter, retrievalOptions, isEnglish, candidateTopK, cancellationToken);
+        }
+
         CachedKnowledgePart[] candidatePool = authorizedParts;
         if (applyMetadataFilter && filter.HasMetadataConstraint)
         {
@@ -333,6 +373,21 @@ public sealed class HybridKnowledgeRetrievalService(
         var hasConfidentMatch = isStrictCatalogMatch ||
             HasConfidentSelection(question, selectedKeys, selectedChunks, bm25ScoreMap, denseScoreMap);
 
+        // Verified Live Store Snapshot Grounding for open-ended in-domain GameVault queries
+        // (strictly guarded: NEVER attaches for external/nonexistent game titles, hardware/consoles, or RagEvaluation ablation)
+        var hasAnyGameContext = results.Any(item => item.GameId.HasValue);
+        if (retrievalOptions.AllowLiveStoreSnapshot &&
+            RagQueryAnalyzer.IsOpenInDomainStoreQuery(question) &&
+            !RagQueryAnalyzer.HasNonStoreHardwareOrSpecificExternalTitle(question) &&
+            (results.Count < 2 || !hasConfidentMatch || !hasAnyGameContext || RagQueryAnalyzer.IsBroadStoreOverviewQuery(question)))
+        {
+            AppendLiveStoreSnapshotGrounding(
+                question, snapshot, authorizedParts, isEnglish,
+                results, selectedKeys, selectedChunks, ref length);
+            if (results.Count > 0)
+                hasConfidentMatch = true;
+        }
+
         logger?.LogInformation(
             "Hybrid RAG mode={Mode} rerank={Rerank} lang={Lang} confident={Confident} docs={Docs} pool={Pool} bm25Hits={Bm25Hits} vectorHits={VectorHits} stage1={Stage1} selected={Selected} chars={Chars}",
             retrievalOptions.Mode, rerankingApplied, isEnglish ? "en" : "vi", hasConfidentMatch,
@@ -350,6 +405,406 @@ public sealed class HybridKnowledgeRetrievalService(
             SelectedChunks: selectedChunks,
             RerankingApplied: rerankingApplied,
             HasConfidentMatch: hasConfidentMatch);
+    }
+
+    private async Task<HybridRetrievalBreakdown> EvaluateDualTrackAsync(
+        string question,
+        KnowledgeSnapshot snapshot,
+        CachedKnowledgePart[] authorizedParts,
+        string[] baselineLexicalTopKeys,
+        RagQueryFilter filter,
+        RagRetrievalOptions retrievalOptions,
+        bool isEnglish,
+        int candidateTopK,
+        CancellationToken cancellationToken)
+    {
+        // Dedicated per-track character budgets ensure neither Game nor Policy track starves the other.
+        const int gameBudgetChars = 2400;
+        const int policyBudgetChars = 2400;
+        const int maxGames = 4;
+        const int maxPolicies = 3;
+
+        var results = new List<KnowledgeContext>(maxGames + maxPolicies);
+        var selectedKeys = new List<string>(maxGames + maxPolicies);
+        var selectedChunks = new List<StructuredKnowledgeChunk>(maxGames + maxPolicies);
+        var vectorUsed = false;
+        var trackAConfident = false;
+        var trackBConfident = false;
+        var vectorKeysCollected = new List<string>();
+
+        // --- Track A: Game Track (with strict Metadata Filtering if genre/price present) ---
+        var gameFilter = filter with { DocType = RagDocType.Game, ExcludeCategoryOverview = true };
+        var gamePool = ApplyMetadataFilter(authorizedParts, gameFilter);
+        var hasStrictGameConstraint =
+            gameFilter.EffectiveCategories.Count > 0 ||
+            gameFilter.MinPriceVnd.HasValue ||
+            gameFilter.MaxPriceVnd.HasValue;
+
+        if (gamePool.Length == 0 && hasStrictGameConstraint)
+        {
+            var activeLabels = isEnglish ? snapshot.ActiveGameCategoryLabelsEn : snapshot.ActiveGameCategoryLabelsVi;
+            var emptyAnswer = BuildVerifiedEmptyFilterMessage(isEnglish, gameFilter, activeLabels);
+            results.Add(new KnowledgeContext(
+                new ChatSource(isEnglish ? "Store Catalog" : "Danh mục Store", "/store/games", KnowledgeCatalog.Guide),
+                emptyAnswer,
+                null,
+                null));
+            trackAConfident = true;
+        }
+        else if (gamePool.Length > 0)
+        {
+            var trackA = await RunTrackAsync(
+                question, gamePool, gameFilter, retrievalOptions, isEnglish,
+                candidateTopK, maxGames, gameBudgetChars,
+                ensureAllPrimaryGames: hasStrictGameConstraint,
+                maxChunksPerUrl: 1,
+                snapshot.CategoryGuideContent,
+                cancellationToken);
+            vectorUsed |= trackA.VectorUsed;
+            vectorKeysCollected.AddRange(trackA.VectorKeys);
+            results.AddRange(trackA.Contexts);
+            selectedKeys.AddRange(trackA.SelectedKeys);
+            selectedChunks.AddRange(trackA.SelectedChunks);
+            trackAConfident = trackA.HasConfidentMatch || (hasStrictGameConstraint && trackA.Contexts.Count > 0);
+        }
+
+        // --- Track B: Policy & StoreGuide Track (isolated from Game filter) ---
+        var policyPool = authorizedParts
+            .Where(e => e.Structured.Metadata.DocType is RagDocType.Policy or RagDocType.StoreGuide)
+            .ToArray();
+        if (policyPool.Length > 0)
+        {
+            var policyFilter = new RagQueryFilter(
+                ExcludeCategoryOverview: true,
+                MaxAccessGroup: retrievalOptions.AccessGroup);
+            var trackB = await RunTrackAsync(
+                question, policyPool, policyFilter, retrievalOptions, isEnglish,
+                candidateTopK, maxPolicies, policyBudgetChars,
+                ensureAllPrimaryGames: false,
+                maxChunksPerUrl: 1,
+                snapshot.CategoryGuideContent,
+                cancellationToken);
+            vectorUsed |= trackB.VectorUsed;
+            vectorKeysCollected.AddRange(trackB.VectorKeys);
+            results.AddRange(trackB.Contexts);
+            selectedKeys.AddRange(trackB.SelectedKeys);
+            selectedChunks.AddRange(trackB.SelectedChunks);
+            trackBConfident = trackB.HasConfidentMatch;
+        }
+
+        var hasConfident = results.Count > 0 && (trackAConfident || trackBConfident);
+
+        logger?.LogInformation(
+            "Dual-Track Hybrid RAG lang={Lang} confident={Confident} games={Games} guides={Guides} total={Total}",
+            isEnglish ? "en" : "vi", hasConfident,
+            results.Count(c => c.GameId.HasValue),
+            results.Count(c => !c.GameId.HasValue),
+            results.Count);
+
+        return new HybridRetrievalBreakdown(
+            results,
+            baselineLexicalTopKeys,
+            vectorKeysCollected.Take(maxGames + maxPolicies).ToArray(),
+            selectedKeys,
+            vectorUsed,
+            AppliedFilter: filter,
+            EmptyFilterAnswer: null,
+            SelectedChunks: selectedChunks,
+            RerankingApplied: retrievalOptions.UseReranking,
+            HasConfidentMatch: hasConfident);
+    }
+
+    private sealed record TrackRetrievalOutput(
+        IReadOnlyList<KnowledgeContext> Contexts,
+        IReadOnlyList<string> SelectedKeys,
+        IReadOnlyList<StructuredKnowledgeChunk> SelectedChunks,
+        IReadOnlyList<string> VectorKeys,
+        bool VectorUsed,
+        bool HasConfidentMatch);
+
+    private async Task<TrackRetrievalOutput> RunTrackAsync(
+        string question,
+        CachedKnowledgePart[] pool,
+        RagQueryFilter trackFilter,
+        RagRetrievalOptions retrievalOptions,
+        bool isEnglish,
+        int candidateTopK,
+        int maxItems,
+        int charBudget,
+        bool ensureAllPrimaryGames,
+        int maxChunksPerUrl,
+        string categoryGuideContent,
+        CancellationToken cancellationToken)
+    {
+        var poolByKey = pool.ToDictionary(entry => entry.Key, StringComparer.Ordinal);
+        var poolBm25Docs = pool
+            .Select(entry => new Bm25Document(entry.Key, entry.Structured.Title, entry.Structured.EmbeddingContent))
+            .ToArray();
+        var poolIndexedDocs = pool
+            .Select(entry => new IndexedDocument(entry.Key, entry.Part.Hash, entry.Structured.EmbeddingContent))
+            .ToArray();
+
+        IReadOnlyList<Bm25Hit> lexicalHits = retrievalOptions.Mode != RagRetrievalMode.DenseOnly
+            ? FilterLexicalHits(question, Bm25Scorer.Score(question, poolBm25Docs))
+            : [];
+        var lexicalKeys = lexicalHits.Select(h => h.Key).ToArray();
+        var bm25ScoreMap = lexicalHits.ToDictionary(h => h.Key, h => h.Score, StringComparer.Ordinal);
+
+        IReadOnlyList<VectorHit> vectorHits = retrievalOptions.Mode != RagRetrievalMode.Bm25Only
+            ? await embeddingIndex.SearchAsync(question, poolIndexedDocs, embeddingProvider, cancellationToken)
+            : [];
+        var vectorKeys = vectorHits.Select(h => h.Key).ToArray();
+        var vectorUsed = vectorKeys.Length > 0;
+        var denseScoreMap = vectorHits.ToDictionary(h => h.Key, h => h.Similarity, StringComparer.Ordinal);
+
+        var stage1 = retrievalOptions.Mode switch
+        {
+            RagRetrievalMode.Bm25Only => lexicalKeys
+                .Take(candidateTopK)
+                .Select((key, idx) => new RrfCandidate(key, 1d / (options.RrfK + idx + 1), idx + 1, null))
+                .ToList(),
+            RagRetrievalMode.DenseOnly => vectorKeys
+                .Take(candidateTopK)
+                .Select((key, idx) => new RrfCandidate(key, 1d / (options.RrfK + idx + 1), null, idx + 1))
+                .ToList(),
+            _ => RrfFusion.Fuse(lexicalKeys, vectorKeys, options.RrfK)
+                .Take(candidateTopK)
+                .ToList()
+        };
+
+        if (ensureAllPrimaryGames)
+        {
+            var present = stage1.Select(c => c.Key).ToHashSet(StringComparer.Ordinal);
+            var fallbackBase = 1d / (options.RrfK + candidateTopK + 10);
+            foreach (var entry in pool
+                .Where(e => e.Part.Ordinal == 0)
+                .OrderBy(e => e.Game?.Title, StringComparer.OrdinalIgnoreCase)
+                .ThenBy(e => e.Key, StringComparer.Ordinal))
+            {
+                if (stage1.Count >= candidateTopK)
+                    break;
+                if (present.Add(entry.Key))
+                    stage1.Add(new RrfCandidate(entry.Key, fallbackBase, null, null));
+            }
+        }
+
+        if (stage1.Count == 0)
+            return new([], [], [], vectorKeys, vectorUsed, false);
+
+        IReadOnlyList<string> orderedKeys;
+        if (retrievalOptions.UseReranking)
+        {
+            var rerankCandidates = new List<RagRerankCandidate>(stage1.Count);
+            foreach (var candidate in stage1)
+            {
+                if (!poolByKey.TryGetValue(candidate.Key, out var entry))
+                    continue;
+                rerankCandidates.Add(new RagRerankCandidate(
+                    entry.Structured,
+                    bm25ScoreMap.GetValueOrDefault(candidate.Key),
+                    denseScoreMap.GetValueOrDefault(candidate.Key),
+                    candidate.Score,
+                    candidate.LexicalRank,
+                    candidate.VectorRank));
+            }
+
+            var reranked = activeReranker.Rerank(question, trackFilter, rerankCandidates, Math.Max(maxItems * 2, maxItems));
+            orderedKeys = reranked.Select(r => r.Chunk.Metadata.ChunkId).ToArray();
+        }
+        else
+        {
+            orderedKeys = stage1.Select(c => c.Key).ToArray();
+        }
+
+        var contexts = new List<KnowledgeContext>(maxItems);
+        var selectedKeys = new List<string>(maxItems);
+        var selectedChunks = new List<StructuredKnowledgeChunk>(maxItems);
+        var usedChars = 0;
+
+        foreach (var key in orderedKeys)
+        {
+            if (!poolByKey.TryGetValue(key, out var entry))
+                continue;
+
+            var part = entry.Part;
+            var document = part.Document;
+            var sourceTitle = isEnglish && !string.IsNullOrWhiteSpace(document.EnglishTitle)
+                ? document.EnglishTitle!
+                : document.Title;
+
+            string content;
+            if (document.Type == KnowledgeCatalog.Game && entry.Game is not null)
+            {
+                content = isEnglish
+                    ? part.Content + "\n" + KnowledgeCatalog.CurrentPriceEnglish(entry.Game)
+                    : part.Content + "\n" + KnowledgeCatalog.CurrentPrice(entry.Game);
+            }
+            else if (isEnglish && !string.IsNullOrWhiteSpace(document.EnglishContent))
+            {
+                content = $"{sourceTitle}\n{document.EnglishContent}";
+            }
+            else
+            {
+                content = part.Content;
+            }
+
+            if (contexts.Count(item => item.Source.Url == document.Url && item.Source.Title == sourceTitle) >= maxChunksPerUrl ||
+                usedChars + content.Length + sourceTitle.Length > charBudget)
+            {
+                continue;
+            }
+
+            var version = entry.Game is not null
+                ? Version(entry.Game)
+                : entry.IsCategoryGuide ? categoryGuideContent : null;
+
+            contexts.Add(new KnowledgeContext(
+                new ChatSource(sourceTitle, document.Url, document.Type),
+                content,
+                document.Type == KnowledgeCatalog.Game ? entry.Game?.Id : null,
+                version));
+            selectedKeys.Add(key);
+            selectedChunks.Add(entry.Structured);
+            usedChars += content.Length + sourceTitle.Length;
+
+            if (contexts.Count == maxItems)
+                break;
+        }
+
+        var hasConfident = contexts.Count > 0 &&
+            (ensureAllPrimaryGames || HasConfidentSelection(question, selectedKeys, selectedChunks, bm25ScoreMap, denseScoreMap));
+
+        return new TrackRetrievalOutput(contexts, selectedKeys, selectedChunks, vectorKeys, vectorUsed, hasConfident);
+    }
+
+    private static void AppendLiveStoreSnapshotGrounding(
+        string question,
+        KnowledgeSnapshot snapshot,
+        CachedKnowledgePart[] authorizedParts,
+        bool isEnglish,
+        List<KnowledgeContext> results,
+        List<string> selectedKeys,
+        List<StructuredKnowledgeChunk> selectedChunks,
+        ref int length)
+    {
+        var primaryGames = authorizedParts
+            .Where(e => e.Part.Ordinal == 0 && e.Game is not null)
+            .ToArray();
+
+        if (primaryGames.Length == 0)
+            return;
+
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(question);
+        var preferBudget = folded.Contains("gia re", StringComparison.Ordinal) ||
+            folded.Contains("cheap", StringComparison.Ordinal) ||
+            folded.Contains("budget", StringComparison.Ordinal) ||
+            folded.Contains("mien phi", StringComparison.Ordinal) ||
+            folded.Contains("free", StringComparison.Ordinal);
+
+        var rankedGames = primaryGames
+            .Select(entry => (
+                Entry: entry,
+                FinalPrice: GameDistributionPlatform.Application.Orders.OrderPricing.Total(
+                    entry.Game!.Price, entry.Game.DiscountPercent)))
+            .OrderBy(item => preferBudget ? item.FinalPrice : (item.FinalPrice == 0m ? 0m : item.Entry.Game!.DiscountPercent > 0 ? 1m : 2m))
+            .ThenBy(item => item.FinalPrice)
+            .ThenBy(item => item.Entry.Game!.Title, StringComparer.OrdinalIgnoreCase)
+            .ToArray();
+
+        var isBroadOverview = RagQueryAnalyzer.IsBroadStoreOverviewQuery(question);
+        var hasAnyGame = results.Any(item => item.GameId.HasValue);
+
+        // When an open game recommendation query only matched generic policy/guide chunks (0 games),
+        // prune unrelated guides so live Published games and the Verified Store Snapshot fit cleanly.
+        if (!hasAnyGame)
+        {
+            var maxKeptGuides = isBroadOverview ? 2 : 0;
+            if (results.Count > maxKeptGuides)
+            {
+                results.RemoveRange(maxKeptGuides, results.Count - maxKeptGuides);
+                if (selectedKeys.Count > maxKeptGuides)
+                    selectedKeys.RemoveRange(maxKeptGuides, selectedKeys.Count - maxKeptGuides);
+                if (selectedChunks.Count > maxKeptGuides)
+                    selectedChunks.RemoveRange(maxKeptGuides, selectedChunks.Count - maxKeptGuides);
+                length = results.Sum(item => item.Content.Length + item.Source.Title.Length);
+            }
+        }
+
+        // If retrieval returned 0 games for an open recommendation query (e.g., unaccented/colloquial),
+        // add up to 3 top matching published game contexts with verified live pricing and routes.
+        if (!results.Any(item => item.GameId.HasValue))
+        {
+            foreach (var (entry, _) in rankedGames.Take(3))
+            {
+                var doc = entry.Part.Document;
+                var content = isEnglish
+                    ? entry.Part.Content + "\n" + KnowledgeCatalog.CurrentPriceEnglish(entry.Game!)
+                    : entry.Part.Content + "\n" + KnowledgeCatalog.CurrentPrice(entry.Game!);
+                if (length + content.Length + doc.Title.Length > ContextLimit)
+                    break;
+
+                results.Add(new KnowledgeContext(
+                    new ChatSource(doc.Title, doc.Url, doc.Type),
+                    content,
+                    entry.Game!.Id,
+                    Version(entry.Game)));
+                selectedKeys.Add(entry.Key);
+                selectedChunks.Add(entry.Structured);
+                length += content.Length + doc.Title.Length;
+            }
+        }
+
+        // Build concise Verified Live Store Snapshot (Version = null so AreCurrentAsync never compares it to CategoryGuide)
+        var freeCount = rankedGames.Count(x => x.FinalPrice == 0m);
+        var paidCount = rankedGames.Length - freeCount;
+        var categoryCounts = primaryGames
+            .SelectMany(e => e.Game!.Categories.Distinct(StringComparer.OrdinalIgnoreCase))
+            .GroupBy(cat => cat, StringComparer.OrdinalIgnoreCase)
+            .OrderByDescending(g => g.Count())
+            .ThenBy(g => g.Key, StringComparer.OrdinalIgnoreCase)
+            .Take(8)
+            .Select(g =>
+            {
+                var label = isEnglish
+                    ? BilingualGenreTaxonomy.FormatEnglishCategoryList([g.Key], 1)
+                    : BilingualGenreTaxonomy.FormatBilingualCategoryList([g.Key], 1);
+                return $"{label} ({g.Count()})";
+            })
+            .ToArray();
+
+        var highlights = rankedGames
+            .Take(6)
+            .Select(item =>
+            {
+                var g = item.Entry.Game!;
+                var priceTxt = item.FinalPrice == 0m
+                    ? (isEnglish ? "Free (0 VND)" : "Miễn phí (0 ₫)")
+                    : AiGameDiscoveryService.FormatMoney(item.FinalPrice, g.Currency, isEnglish);
+                var catTxt = g.Categories.Length > 0
+                    ? (isEnglish
+                        ? BilingualGenreTaxonomy.FormatEnglishCategoryList(g.Categories, 2)
+                        : BilingualGenreTaxonomy.FormatBilingualCategoryList(g.Categories, 2))
+                    : string.Empty;
+                return string.IsNullOrWhiteSpace(catTxt)
+                    ? $"{g.Title} ({priceTxt})"
+                    : $"{g.Title} ({catTxt}, {priceTxt})";
+            })
+            .ToArray();
+
+        var snapshotText = isEnglish
+            ? $"Live GameVault Store Snapshot: {rankedGames.Length} published game(s) ({freeCount} free, {paidCount} paid). Active categories: {string.Join(", ", categoryCounts)}. Highlighted titles: {string.Join("; ", highlights)}. Key features: browse & filter by final discounted price (/store/games), buy via VNPay / My Wallet (automatic VNPay or manual top-up at /wallet) / Mock Payment or claim free games, download .zip installers directly in My Library (/library) with no license key, request refunds within 2 days at /orders, save Wishlist (/wishlist), rate 1–5 stars, or chat live with Admin (/support)."
+            : $"Tổng quan trực tiếp cửa hàng GameVault: hiện có {rankedGames.Length} trò chơi đang mở bán ({freeCount} miễn phí, {paidCount} trả phí). Các thể loại hiện có: {string.Join(", ", categoryCounts)}. Một số tựa game tiêu biểu: {string.Join("; ", highlights)}. Tính năng chính: lọc theo thể loại và giá sau giảm (/store/games), mua qua VNPay / Ví của tôi (nạp VNPay tự động hoặc thủ công tại /wallet) / Thanh toán mô phỏng hoặc nhận game miễn phí 0 ₫, tải trực tiếp gói .zip tại Thư viện (/library) không cần License Key, hoàn tiền trong 2 ngày tại Lịch sử đơn hàng (/orders), lưu Wishlist (/wishlist), đánh giá 1–5 sao và chat hỗ trợ trực tiếp với Admin (/support).";
+
+        var snapshotTitle = isEnglish ? "Store Catalog" : "Danh mục Store";
+        if (length + snapshotText.Length + snapshotTitle.Length <= ContextLimit + 1200)
+        {
+            results.Add(new KnowledgeContext(
+                new ChatSource(snapshotTitle, "/store/games", KnowledgeCatalog.Guide),
+                snapshotText,
+                null,
+                null));
+            length += snapshotText.Length + snapshotTitle.Length;
+        }
     }
 
     public async Task<bool> AreCurrentAsync(IReadOnlyList<KnowledgeContext> context, CancellationToken cancellationToken)

@@ -29,6 +29,19 @@ internal sealed record ResolvedComparisonContext(
     PublicGame? GameA = null,
     PublicGame? GameB = null);
 
+internal enum RewriteContextStatus
+{
+    NoReference,
+    SinglePublishedGame,
+    MultiplePublishedGames,
+    UnavailableGame
+}
+
+internal sealed record ResolvedRewriteContext(
+    RewriteContextStatus Status,
+    PublicGame? SingleGame = null,
+    IReadOnlyList<PublicGame>? AmbiguousGames = null);
+
 public sealed partial class AiContextResolver(AppDbContext db)
 {
     internal const int MaxAcceptedHistoryTurns = 10;
@@ -325,6 +338,106 @@ public sealed partial class AiContextResolver(AppDbContext db)
         return new(ComparisonContextStatus.FoundTwoPublished, gameA, gameB);
     }
 
+    /// <summary>
+    /// Detects whether an open-ended RAG question contains a contextual pronoun or demonstrative
+    /// referencing a game mentioned in the immediately preceding turn.
+    /// </summary>
+    internal static bool ContainsContextualGamePronoun(string rawQuestion)
+    {
+        var (_, folded) = AiIntentClassifier.NormalizeForIntent(rawQuestion);
+        if (folded.Length == 0)
+            return false;
+
+        if (VietnameseGamePronounPattern().IsMatch(folded))
+            return true;
+
+        if (EnglishExplicitGamePronounPattern().IsMatch(folded))
+            return true;
+
+        if (EnglishItPronounPattern().IsMatch(folded) &&
+            !EnglishImpersonalItPattern().IsMatch(folded))
+        {
+            return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Resolves SQL-verified Published game context for Tier-3 RAG Contextual Query Rewriting.
+    /// Strictly verifies GameIds from /store/games/{guid} routes against live SQL (Status == Published),
+    /// never trusts History.Answer or client metadata, respects topic boundaries, and returns
+    /// MultiplePublishedGames when the latest turn listed 2+ published games so the caller can clarify
+    /// instead of guessing arbitrarily.
+    /// </summary>
+    internal async Task<ResolvedRewriteContext> ResolveForRagRewriteAsync(
+        IReadOnlyList<ChatHistoryTurn> recentHistory,
+        CancellationToken cancellationToken)
+    {
+        if (recentHistory.Count == 0)
+            return new(RewriteContextStatus.NoReference);
+
+        var catalog = new KnowledgeCatalog(db);
+
+        for (var i = recentHistory.Count - 1; i >= 0; i--)
+        {
+            var turn = recentHistory[i];
+            var hasAnySources = turn.Sources is { Count: > 0 };
+            var candidateIds = ExtractCandidateGameIds(turn.Sources);
+
+            if (candidateIds.Count == 1)
+            {
+                var candidateId = candidateIds[0];
+                var published = await KnowledgeCatalog
+                    .Project(catalog.Published().Where(game => game.Id == candidateId))
+                    .SingleOrDefaultAsync(cancellationToken);
+
+                return published is not null
+                    ? new(RewriteContextStatus.SinglePublishedGame, published)
+                    : new(RewriteContextStatus.UnavailableGame);
+            }
+
+            if (candidateIds.Count > 1)
+            {
+                var boundedIds = candidateIds.Take(6).ToArray();
+                var publishedGames = await KnowledgeCatalog
+                    .Project(catalog.Published().Where(game => boundedIds.Contains(game.Id)))
+                    .ToListAsync(cancellationToken);
+
+                if (publishedGames.Count == 0)
+                    return new(RewriteContextStatus.UnavailableGame);
+
+                // Preserve turn source order while exposing ONLY SQL-verified Published titles
+                var byId = publishedGames.ToDictionary(g => g.Id);
+                var ordered = boundedIds
+                    .Where(byId.ContainsKey)
+                    .Select(id => byId[id])
+                    .Take(5)
+                    .ToArray();
+
+                // Never silently pick 1 game when multiple were listed (even if one became unpublished)
+                return ordered.Length >= 2
+                    ? new(RewriteContextStatus.MultiplePublishedGames, AmbiguousGames: ordered)
+                    : new(RewriteContextStatus.UnavailableGame);
+            }
+
+            // Guide / catalog / malformed-only sources form a strict topic boundary
+            if (hasAnySources)
+                return new(RewriteContextStatus.NoReference);
+
+            // Source-less turn: check ONLY turn.Question for a unique published title (never turn.Answer)
+            var matchedByTitle = await TryResolveUniquePublishedTitleFromQuestionAsync(catalog, turn.Question, cancellationToken);
+            if (matchedByTitle is not null)
+                return new(RewriteContextStatus.SinglePublishedGame, matchedByTitle);
+
+            var turnIntent = AiIntentClassifier.Classify(turn.Question);
+            if (turnIntent.Intent != AiIntent.ContextualFollowUp)
+                return new(RewriteContextStatus.NoReference);
+        }
+
+        return new(RewriteContextStatus.NoReference);
+    }
+
     internal static bool ContainsWholePhrase(string haystack, string phrase)
     {
         var index = 0;
@@ -342,5 +455,17 @@ public sealed partial class AiContextResolver(AppDbContext db)
 
     [GeneratedRegex(@"^/store/games/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$", RegexOptions.CultureInvariant)]
     private static partial Regex StrictGameRoute();
+
+    [GeneratedRegex(@"(?:\b(?:cua|ve|cho|voi|choi|tai|mua)\s+no\b|\b(?:game|tua\s+game|tro\s+choi|tro)\s+(?:do|nay|vua\s+noi|vua\s+nhac(?:\s+den)?|o\s+tren|tren)\b|^no\s+(?:co|la|thuoc|hay|chay|nang|nhe|the\s+nao|ra\s+sao|nhu\s+the\s+nao)\b|\bno\s+(?:co\s+(?:hay|choi|chay|nang|nhe|de|kho|duoc|ho\s+tro)|chay\s+duoc|choi\s+duoc|the\s+nao|ra\s+sao)\b)", RegexOptions.CultureInvariant)]
+    private static partial Regex VietnameseGamePronounPattern();
+
+    [GeneratedRegex(@"\b(?:that\s+game|this\s+game|the\s+game|that\s+title|this\s+title|its\s+(?:story|gameplay|graphics|specs|requirements|price|genre|genres|reviews?|rating))\b", RegexOptions.CultureInvariant)]
+    private static partial Regex EnglishExplicitGamePronounPattern();
+
+    [GeneratedRegex(@"\b(?:it|its)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex EnglishItPronounPattern();
+
+    [GeneratedRegex(@"\b(?:is\s+it\s+(?:possible|automatic|free\s+to\s+register|safe|allowed)|does\s+it\s+(?:take|require\s+admin|support\s+vnpay)|how\s+long\s+does\s+it\s+take)\b", RegexOptions.CultureInvariant)]
+    private static partial Regex EnglishImpersonalItPattern();
 }
 

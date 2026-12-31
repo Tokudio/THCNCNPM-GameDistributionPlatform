@@ -47,11 +47,11 @@ internal static class AiConversationHandler
         []);
 
     private static readonly ChatResponse LanguageSupportVi = new(
-        "Có! Mình là GameVault AI Assistant và mình hỗ trợ cả tiếng Việt lẫn tiếng Anh. Mình có thể giúp bạn tìm game theo thể loại hoặc tầm giá, kiểm tra giá và khuyến mãi hiện tại, so sánh game, và hướng dẫn sử dụng các tính năng trên GameVault như nạp ví VNPay tự động hoặc thủ công, thanh toán, chính sách hoàn tiền trong 2 ngày, tải trực tiếp gói .zip trong Thư viện, đánh giá và hỗ trợ trực tiếp với Admin. Bạn cần mình giúp gì hôm nay?",
+        "Mình là GameVault AI Assistant và mình hỗ trợ cả tiếng Việt lẫn tiếng Anh. Mình có thể giúp bạn tìm game theo thể loại hoặc tầm giá, kiểm tra giá và khuyến mãi hiện tại, so sánh game, và hướng dẫn sử dụng các tính năng trên GameVault như nạp ví VNPay tự động hoặc thủ công, thanh toán, chính sách hoàn tiền trong 2 ngày, tải trực tiếp gói .zip trong Thư viện, đánh giá và hỗ trợ trực tiếp với Admin. Bạn cần mình giúp gì hôm nay?",
         []);
 
     private static readonly ChatResponse LanguageSupportEn = new(
-        "Yes! I'm GameVault AI Assistant, and I support both English and Vietnamese. I can help you find games by genre or budget, check live prices and discounts, compare titles, and guide you through GameVault features such as automatic VNPay or manual wallet top-ups, checkout, the 2-day refund policy, direct .zip downloads in My Library, reviews, and live Admin support. How can I help you today?",
+        "I'm GameVault AI Assistant, and I support both English and Vietnamese. I can help you find games by genre or budget, check live prices and discounts, compare titles, and guide you through GameVault features such as automatic VNPay or manual wallet top-ups, checkout, the 2-day refund policy, direct .zip downloads in My Library, reviews, and live Admin support. How can I help you today?",
         []);
 
     private static readonly ChatResponse CapabilitiesVi = new(
@@ -152,11 +152,11 @@ internal static class AiConversationHandler
         [ProfileSourceEn]);
 
     private static readonly ChatResponse GuidanceThemeVi = new(
-        "Có! Bạn chỉ cần bấm vào nút biểu tượng Mặt trời / Mặt trăng ngay trên thanh điều hướng (hoặc ở góc trên bên phải trang Đăng nhập / Đăng ký) để chuyển đổi nhanh giữa Chế độ tối (Dark Mode) và Chế độ sáng (Light Mode). GameVault tự động lưu lựa chọn này trên trình duyệt cho những lần truy cập sau, đồng thời toàn bộ ngày giờ trên hệ thống đều hiển thị theo múi giờ Việt Nam (+07:00).",
+        "Trên GameVault, bạn có thể bấm vào nút biểu tượng Mặt trời / Mặt trăng ngay trên thanh điều hướng (hoặc ở góc trên bên phải trang Đăng nhập / Đăng ký) để chuyển đổi nhanh giữa Chế độ tối (Dark Mode) và Chế độ sáng (Light Mode). GameVault tự động lưu lựa chọn này trên trình duyệt cho những lần truy cập sau, đồng thời toàn bộ ngày giờ trên hệ thống đều hiển thị theo múi giờ Việt Nam (+07:00).",
         []);
 
     private static readonly ChatResponse GuidanceThemeEn = new(
-        "Yes! Click the Sun / Moon icon button in the navigation bar (or at the top-right of the Sign in / Register pages) to switch quickly between Dark Mode and Light Mode. GameVault automatically saves your theme preference in the browser for future visits, and displays all timestamps in Vietnam time (+07:00).",
+        "On GameVault, you can click the Sun / Moon icon button in the navigation bar (or at the top-right of the Sign in / Register pages) to switch quickly between Dark Mode and Light Mode. GameVault automatically saves your theme preference in the browser for future visits, and displays all timestamps in Vietnam time (+07:00).",
         []);
 
     private static readonly ChatResponse GuidanceTimezoneVi = new(
@@ -200,11 +200,11 @@ internal static class AiConversationHandler
         [NotificationsSourceEn]);
 
     private static readonly ChatResponse GuidancePaymentMethodsVi = new(
-        "Có! GameVault hiện hỗ trợ đầy đủ 4 hình thức thanh toán và nhận game: (1) Cổng thanh toán VNPay, (2) Ví của tôi (/wallet), (3) Thanh toán mô phỏng (Mock Payment) và (4) Nhận miễn phí trực tiếp cho các trò chơi 0 ₫. Bạn chỉ cần chọn game tại Cửa hàng, tạo đơn hàng và chọn phương thức mong muốn tại trang Checkout. Đặc biệt, nếu đơn đang ở trạng thái Chờ thanh toán hoặc gặp lỗi thanh toán, bạn có thể mở lại trang Checkout từ Lịch sử đơn hàng (/orders) và linh hoạt chuyển đổi giữa VNPay, Ví của tôi và Thanh toán mô phỏng mà không bị khóa phương thức.",
+        "GameVault hiện hỗ trợ đầy đủ 4 hình thức thanh toán và nhận game: (1) Cổng thanh toán VNPay, (2) Ví của tôi (/wallet), (3) Thanh toán mô phỏng (Mock Payment) và (4) Nhận miễn phí trực tiếp cho các trò chơi 0 ₫. Bạn chỉ cần chọn game tại Cửa hàng, tạo đơn hàng và chọn phương thức mong muốn tại trang Checkout. Đặc biệt, nếu đơn đang ở trạng thái Chờ thanh toán hoặc gặp lỗi thanh toán, bạn có thể mở lại trang Checkout từ Lịch sử đơn hàng (/orders) và linh hoạt chuyển đổi giữa VNPay, Ví của tôi và Thanh toán mô phỏng mà không bị khóa phương thức.",
         [StoreSource, WalletSource, OrdersSource]);
 
     private static readonly ChatResponse GuidancePaymentMethodsEn = new(
-        "Yes! GameVault currently supports 4 payment and claim options: (1) VNPay payment gateway, (2) My Wallet (/wallet), (3) Mock Payment, and (4) Free Claim for 0 VND games. Pick a game from the Store, create an order, and choose your preferred method on Checkout. If an order is Pending or a payment attempt fails, you can reopen Checkout from Order History (/orders) and flexibly switch between VNPay, My Wallet, and Mock Payment without being locked to a prior method.",
+        "GameVault currently supports 4 payment and claim options: (1) VNPay payment gateway, (2) My Wallet (/wallet), (3) Mock Payment, and (4) Free Claim for 0 VND games. Pick a game from the Store, create an order, and choose your preferred method on Checkout. If an order is Pending or a payment attempt fails, you can reopen Checkout from Order History (/orders) and flexibly switch between VNPay, My Wallet, and Mock Payment without being locked to a prior method.",
         [StoreSourceEn, WalletSourceEn, OrdersSourceEn]);
 
     private static readonly ChatResponse GuidanceCheckoutVi = new(
@@ -232,11 +232,11 @@ internal static class AiConversationHandler
         [OrdersSourceEn]);
 
     private static readonly ChatResponse GuidanceRefundVi = new(
-        "Có! GameVault hỗ trợ hoàn tiền & trả lại game theo chính sách sau: bạn có thể gửi Yêu cầu hoàn tiền ngay tại trang Lịch sử đơn hàng (/orders) trong vòng 2 ngày (48 giờ) kể từ thời điểm mua, kèm lý do từ 10 đến 500 ký tự. Điều kiện áp dụng: đơn hàng đã thanh toán (Paid), giá trị lớn hơn 0 ₫ (không áp dụng cho game miễn phí) và trò chơi vẫn còn trong Thư viện của bạn. Quá 2 ngày kể từ lúc mua sẽ không thể hoàn tiền. Khi quản trị viên duyệt yêu cầu, tiền sẽ được hoàn trực tiếp về Ví của tôi (/wallet) và trò chơi sẽ bị gỡ khỏi Thư viện; nếu bị từ chối, trò chơi vẫn giữ nguyên trong Thư viện kèm ghi chú lý do từ Admin.",
+        "Theo chính sách hoàn tiền của GameVault, bạn có thể gửi Yêu cầu hoàn tiền ngay tại trang Lịch sử đơn hàng (/orders) trong vòng 2 ngày (48 giờ) kể từ thời điểm mua, kèm lý do từ 10 đến 500 ký tự. Điều kiện áp dụng: đơn hàng đã thanh toán (Paid), giá trị lớn hơn 0 ₫ (không áp dụng cho game miễn phí) và trò chơi vẫn còn trong Thư viện của bạn. Quá 2 ngày kể từ lúc mua sẽ không thể hoàn tiền. Khi quản trị viên duyệt yêu cầu, tiền sẽ được hoàn trực tiếp về Ví của tôi (/wallet) và trò chơi sẽ bị gỡ khỏi Thư viện; nếu bị từ chối, trò chơi vẫn giữ nguyên trong Thư viện kèm ghi chú lý do từ Admin.",
         [OrdersSource, WalletSource]);
 
     private static readonly ChatResponse GuidanceRefundEn = new(
-        "Yes! GameVault supports game refunds under the following policy: you can submit a Refund Request directly from Order History (/orders) within 2 days (48 hours) of purchase with a reason (10 to 500 characters). Requirements: the order must be Paid, the total amount must be greater than 0 VND (free games are not eligible), and the game must still be in your Library. Requests after 2 days are not eligible. Once approved by an admin, the refund is credited directly to My Wallet (/wallet) and the game is removed from your Library; if rejected, you keep the game along with the admin's note.",
+        "Under GameVault's refund policy, you can submit a Refund Request directly from Order History (/orders) within 2 days (48 hours) of purchase with a reason (10 to 500 characters). Requirements: the order must be Paid, the total amount must be greater than 0 VND (free games are not eligible), and the game must still be in your Library. Requests after 2 days are not eligible. Once approved by an admin, the refund is credited directly to My Wallet (/wallet) and the game is removed from your Library; if rejected, you keep the game along with the admin's note.",
         [OrdersSourceEn, WalletSourceEn]);
 
     private static readonly ChatResponse GuidanceSupportVi = new(
