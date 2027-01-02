@@ -11,7 +11,8 @@ namespace GameDistributionPlatform.Infrastructure.Ai;
 public sealed partial class AiGameDiscoveryService(
     AppDbContext db,
     AiContextResolver resolver,
-    ILogger<AiGameDiscoveryService>? logger = null) : IAiGameDiscoveryService
+    ILogger<AiGameDiscoveryService>? logger = null,
+    AiOptions? options = null) : IAiGameDiscoveryService
 {
     internal AiContextResolver ContextResolver => resolver;
 
@@ -898,8 +899,9 @@ public sealed partial class AiGameDiscoveryService(
     private async Task<List<PublicGame>> LoadPublishedBoundedAsync(CancellationToken cancellationToken)
     {
         var catalog = new KnowledgeCatalog(db);
+        var maxGames = options?.MaxCatalogScanGames ?? AiOptions.DefaultMaxCatalogScanGames;
         return await KnowledgeCatalog
-            .Project(catalog.Published().OrderBy(game => game.Title).ThenBy(game => game.Id).Take(KnowledgeCatalog.MaxChunks))
+            .Project(catalog.Published().OrderBy(game => game.Title).ThenBy(game => game.Id).Take(maxGames))
             .ToListAsync(cancellationToken);
     }
 
@@ -1018,9 +1020,10 @@ public sealed partial class AiGameDiscoveryService(
 
         var currentCategories = new HashSet<string>(currentGame.Categories, StringComparer.OrdinalIgnoreCase);
         var catalog = new KnowledgeCatalog(db);
+        var maxGames = options?.MaxCatalogScanGames ?? AiOptions.DefaultMaxCatalogScanGames;
         var others = await KnowledgeCatalog
             .Project(catalog.Published().Where(item => item.Id != currentGame.Id))
-            .Take(KnowledgeCatalog.MaxChunks)
+            .Take(maxGames)
             .ToListAsync(cancellationToken);
 
         var matches = others

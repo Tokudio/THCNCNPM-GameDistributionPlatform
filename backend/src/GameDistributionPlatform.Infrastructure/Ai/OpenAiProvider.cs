@@ -91,6 +91,16 @@ public static class GroundedChatPrompt
         sb.AppendLine(AiPromptSanitizer.SanitizeQuestion(question));
         sb.AppendLine("</user_question>");
         sb.AppendLine("<retrieved_context untrusted=\"true\">");
+
+        var totalMatchedGames = context.Select(item => item.TotalMatchedGamesCount).FirstOrDefault(v => v.HasValue);
+        var includedGameCount = context.Where(item => item.GameId.HasValue).Select(item => item.GameId!.Value).Distinct().Count();
+        if (totalMatchedGames is > 0 && includedGameCount > 0 && totalMatchedGames.Value > includedGameCount)
+        {
+            var summaryNote = isEnglish
+                ? $"Total matching published games in the store for this filter: {totalMatchedGames.Value}; below are {includedGameCount} representative games (do not state that the store only has these {includedGameCount} games)."
+                : $"Tổng số game phù hợp bộ lọc trong cửa hàng: {totalMatchedGames.Value}; dưới đây là {includedGameCount} game tiêu biểu nhất (không khẳng định cửa hàng chỉ có đúng {includedGameCount} game này).";
+            sb.Append("<catalog_filter_summary>").Append(summaryNote).AppendLine("</catalog_filter_summary>");
+        }
         for (var i = 0; i < context.Count; i++)
         {
             var item = context[i];

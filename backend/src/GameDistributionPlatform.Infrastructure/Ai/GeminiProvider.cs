@@ -47,45 +47,98 @@ public sealed class GeminiProvider(HttpClient http, AiOptions options, GeminiReq
     : IEmbeddingService, IChatCompletionService
 {
     private static readonly TimeSpan EmbeddingDeadline = TimeSpan.FromSeconds(12);
+    private static readonly TimeSpan BatchEmbeddingDeadline = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan GenerationDeadline = TimeSpan.FromSeconds(22);
 
     public async Task<float[][]> EmbedAsync(IReadOnlyList<string> input, EmbeddingTask task, CancellationToken cancellationToken)
     {
         options.RequireProvider();
+        if (input.Count == 0)
+            return [];
+
         var taskType = task switch
         {
             EmbeddingTask.Document => "RETRIEVAL_DOCUMENT",
             EmbeddingTask.Query => "RETRIEVAL_QUERY",
             _ => throw new ArgumentOutOfRangeException(nameof(task))
         };
-        var vectors = new float[input.Count][];
-        // Standard embedContent, one document per request. No paid batch API or automatic retries.
-        for (var index = 0; index < input.Count; index++)
+
+        // Single text (e.g. query embedding) uses :embedContent for minimal payload & tight 12s deadline.
+        if (input.Count == 1)
         {
             using var document = await PostAsync("embedContent", EmbeddingDeadline, $"models/{options.EmbeddingModel}:embedContent", new
             {
                 model = $"models/{options.EmbeddingModel}",
-                content = new { parts = new[] { new { text = input[index] } } },
+                content = new { parts = new[] { new { text = input[0] } } },
                 taskType,
                 outputDimensionality = options.Dimensions
             }, cancellationToken);
             try
             {
                 using var timing = new AiStageTiming(logger, "embedding_response_parse");
-                var vector = document.RootElement.GetProperty("embedding").GetProperty("values")
-                    .EnumerateArray().Select(value => value.GetSingle()).ToArray();
-                if (!KnowledgeVectors.IsValid(vector, options.Dimensions)) throw InvalidResponse();
-                var norm = Math.Sqrt(vector.Sum(value => (double)value * value));
-                for (var component = 0; component < vector.Length; component++)
-                    vector[component] = (float)(vector[component] / norm);
-                vectors[index] = vector;
+                return [ParseNormalizedVector(document.RootElement.GetProperty("embedding"))];
             }
             catch (Exception error) when (error is InvalidOperationException or KeyNotFoundException or FormatException)
             {
                 throw InvalidResponse();
             }
         }
+
+        // Multiple texts use :batchEmbedContents in bounded chunks (up to EmbedBatchSize, default 50)
+        // so indexing 1,000+ games needs ~20-30 HTTP calls instead of 1,000+ sequential requests.
+        var vectors = new float[input.Count][];
+        var batchSize = Math.Clamp(options.EmbedBatchSize, 1, 100);
+        for (var offset = 0; offset < input.Count; offset += batchSize)
+        {
+            var chunkCount = Math.Min(batchSize, input.Count - offset);
+            var batchRequests = new object[chunkCount];
+            for (var i = 0; i < chunkCount; i++)
+            {
+                batchRequests[i] = new
+                {
+                    model = $"models/{options.EmbeddingModel}",
+                    content = new { parts = new[] { new { text = input[offset + i] } } },
+                    taskType,
+                    outputDimensionality = options.Dimensions
+                };
+            }
+
+            using var document = await PostAsync("batchEmbedContents", BatchEmbeddingDeadline,
+                $"models/{options.EmbeddingModel}:batchEmbedContents", new { requests = batchRequests }, cancellationToken);
+            try
+            {
+                using var timing = new AiStageTiming(logger, "batch_embedding_response_parse");
+                var embeddingsElement = document.RootElement.GetProperty("embeddings");
+                if (embeddingsElement.ValueKind != JsonValueKind.Array || embeddingsElement.GetArrayLength() != chunkCount)
+                    throw InvalidResponse();
+
+                var idx = 0;
+                foreach (var item in embeddingsElement.EnumerateArray())
+                {
+                    vectors[offset + idx] = ParseNormalizedVector(item);
+                    idx++;
+                }
+            }
+            catch (Exception error) when (error is InvalidOperationException or KeyNotFoundException or FormatException)
+            {
+                throw InvalidResponse();
+            }
+        }
+
         return vectors;
+    }
+
+    private float[] ParseNormalizedVector(JsonElement embeddingElement)
+    {
+        var vector = embeddingElement.GetProperty("values")
+            .EnumerateArray().Select(value => value.GetSingle()).ToArray();
+        if (!KnowledgeVectors.IsValid(vector, options.Dimensions))
+            throw InvalidResponse();
+
+        var norm = Math.Sqrt(vector.Sum(value => (double)value * value));
+        for (var component = 0; component < vector.Length; component++)
+            vector[component] = (float)(vector[component] / norm);
+        return vector;
     }
 
     public async Task<ChatCompletion> CompleteAsync(string question, IReadOnlyList<KnowledgeContext> context,

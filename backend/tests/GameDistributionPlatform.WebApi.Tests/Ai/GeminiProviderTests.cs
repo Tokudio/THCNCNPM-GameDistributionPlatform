@@ -60,6 +60,7 @@ public sealed class GeminiProviderTests
         var calls = 0;
         using var http = Client(async (request, ct) =>
         {
+            calls++;
             Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:embedContent",
                 request.RequestUri!.AbsoluteUri);
             Assert.Equal("fixture-key", Assert.Single(request.Headers.GetValues("x-goog-api-key")));
@@ -69,14 +70,58 @@ public sealed class GeminiProviderTests
             Assert.Equal("models/gemini-embedding-001", root.GetProperty("model").GetString());
             Assert.Equal(512, root.GetProperty("outputDimensionality").GetInt32());
             Assert.Equal(expectedTask, root.GetProperty("taskType").GetString());
-            Assert.Equal(calls++ == 0 ? "one" : "two", root.GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString());
+            Assert.Equal("one", root.GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString());
             var values = new float[512];
             values[0] = 3;
             values[1] = 4;
             return Reply(HttpStatusCode.OK, JsonSerializer.Serialize(new { embedding = new { values } }));
         });
-        var result = await Provider(http).EmbedAsync(["one", "two"], task, default);
+        var result = await Provider(http).EmbedAsync(["one"], task, default);
+        Assert.Equal(1, calls);
+        var vector = Assert.Single(result);
+        Assert.Equal(512, vector.Length);
+        Assert.Equal(0.6f, vector[0], 5);
+        Assert.Equal(0.8f, vector[1], 5);
+        Assert.Equal(1, Math.Sqrt(vector.Sum(value => (double)value * value)), 5);
+    }
+
+    [Theory]
+    [InlineData(EmbeddingTask.Document, "RETRIEVAL_DOCUMENT")]
+    [InlineData(EmbeddingTask.Query, "RETRIEVAL_QUERY")]
+    public async Task MultiInputEmbeddingUsesBatchEmbedContentsAndSplitsByEmbedBatchSize(EmbeddingTask task, string expectedTask)
+    {
+        var options = Settings();
+        options.EmbedBatchSize = 2;
+        var calls = 0;
+        var seenTexts = new List<string>();
+        using var http = Client(async (request, ct) =>
+        {
+            calls++;
+            Assert.Equal("https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001:batchEmbedContents",
+                request.RequestUri!.AbsoluteUri);
+            Assert.Equal("fixture-key", Assert.Single(request.Headers.GetValues("x-goog-api-key")));
+            Assert.Null(request.Headers.Authorization);
+            using var payload = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(ct));
+            var requests = payload.RootElement.GetProperty("requests").EnumerateArray().ToArray();
+            var embeddings = new List<object>(requests.Length);
+            foreach (var item in requests)
+            {
+                Assert.Equal("models/gemini-embedding-001", item.GetProperty("model").GetString());
+                Assert.Equal(512, item.GetProperty("outputDimensionality").GetInt32());
+                Assert.Equal(expectedTask, item.GetProperty("taskType").GetString());
+                seenTexts.Add(item.GetProperty("content").GetProperty("parts")[0].GetProperty("text").GetString()!);
+                var values = new float[512];
+                values[0] = 3;
+                values[1] = 4;
+                embeddings.Add(new { values });
+            }
+            return Reply(HttpStatusCode.OK, JsonSerializer.Serialize(new { embeddings }));
+        });
+
+        var result = await Provider(http, options).EmbedAsync(["one", "two", "three"], task, default);
         Assert.Equal(2, calls);
+        Assert.Equal(["one", "two", "three"], seenTexts);
+        Assert.Equal(3, result.Length);
         Assert.All(result, vector =>
         {
             Assert.Equal(512, vector.Length);

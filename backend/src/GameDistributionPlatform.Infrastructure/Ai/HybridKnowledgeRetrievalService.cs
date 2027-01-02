@@ -16,7 +16,8 @@ public sealed record HybridRetrievalBreakdown(
     string? EmptyFilterAnswer = null,
     IReadOnlyList<StructuredKnowledgeChunk>? SelectedChunks = null,
     bool RerankingApplied = false,
-    bool HasConfidentMatch = true);
+    bool HasConfidentMatch = true,
+    int? TotalMatchedGamesCount = null);
 
 /// <summary>
 /// 2-Stage Hybrid RAG Retrieval Service combining:
@@ -159,9 +160,20 @@ public sealed class HybridKnowledgeRetrievalService(
         }
 
         CachedKnowledgePart[] candidatePool = authorizedParts;
+        int? totalMatchedGamesCount = null;
         if (applyMetadataFilter && filter.HasMetadataConstraint)
         {
             candidatePool = ApplyMetadataFilter(authorizedParts, filter);
+
+            if (filter.DocType == RagDocType.Game &&
+                (filter.EffectiveCategories.Count > 0 || filter.MinPriceVnd.HasValue || filter.MaxPriceVnd.HasValue))
+            {
+                totalMatchedGamesCount = candidatePool
+                    .Where(entry => entry.Game is not null)
+                    .Select(entry => entry.Game!.Id)
+                    .Distinct()
+                    .Count();
+            }
 
             // Strict Game genre/price constraint matched 0 published games -> return verified transparent empty outcome
             if (candidatePool.Length == 0 &&
@@ -190,7 +202,8 @@ public sealed class HybridKnowledgeRetrievalService(
                     EmptyFilterAnswer: emptyAnswer,
                     SelectedChunks: [],
                     RerankingApplied: false,
-                    HasConfidentMatch: true);
+                    HasConfidentMatch: true,
+                    TotalMatchedGamesCount: 0);
             }
         }
 
@@ -356,7 +369,8 @@ public sealed class HybridKnowledgeRetrievalService(
                 new ChatSource(sourceTitle, document.Url, document.Type),
                 content,
                 document.Type == KnowledgeCatalog.Game ? entry.Game?.Id : null,
-                version));
+                version,
+                document.Type == KnowledgeCatalog.Game ? totalMatchedGamesCount : null));
             selectedKeys.Add(key);
             selectedChunks.Add(entry.Structured);
             length += content.Length + sourceTitle.Length;
@@ -404,7 +418,8 @@ public sealed class HybridKnowledgeRetrievalService(
             EmptyFilterAnswer: null,
             SelectedChunks: selectedChunks,
             RerankingApplied: rerankingApplied,
-            HasConfidentMatch: hasConfidentMatch);
+            HasConfidentMatch: hasConfidentMatch,
+            TotalMatchedGamesCount: totalMatchedGamesCount);
     }
 
     private async Task<HybridRetrievalBreakdown> EvaluateDualTrackAsync(
@@ -439,6 +454,9 @@ public sealed class HybridKnowledgeRetrievalService(
             gameFilter.EffectiveCategories.Count > 0 ||
             gameFilter.MinPriceVnd.HasValue ||
             gameFilter.MaxPriceVnd.HasValue;
+        int? totalMatchedGamesCount = hasStrictGameConstraint
+            ? gamePool.Where(e => e.Game is not null).Select(e => e.Game!.Id).Distinct().Count()
+            : null;
 
         if (gamePool.Length == 0 && hasStrictGameConstraint)
         {
@@ -459,6 +477,7 @@ public sealed class HybridKnowledgeRetrievalService(
                 ensureAllPrimaryGames: hasStrictGameConstraint,
                 maxChunksPerUrl: 1,
                 snapshot.CategoryGuideContent,
+                totalMatchedGamesCount,
                 cancellationToken);
             vectorUsed |= trackA.VectorUsed;
             vectorKeysCollected.AddRange(trackA.VectorKeys);
@@ -483,6 +502,7 @@ public sealed class HybridKnowledgeRetrievalService(
                 ensureAllPrimaryGames: false,
                 maxChunksPerUrl: 1,
                 snapshot.CategoryGuideContent,
+                null,
                 cancellationToken);
             vectorUsed |= trackB.VectorUsed;
             vectorKeysCollected.AddRange(trackB.VectorKeys);
@@ -511,7 +531,8 @@ public sealed class HybridKnowledgeRetrievalService(
             EmptyFilterAnswer: null,
             SelectedChunks: selectedChunks,
             RerankingApplied: retrievalOptions.UseReranking,
-            HasConfidentMatch: hasConfident);
+            HasConfidentMatch: hasConfident,
+            TotalMatchedGamesCount: totalMatchedGamesCount);
     }
 
     private sealed record TrackRetrievalOutput(
@@ -534,6 +555,7 @@ public sealed class HybridKnowledgeRetrievalService(
         bool ensureAllPrimaryGames,
         int maxChunksPerUrl,
         string categoryGuideContent,
+        int? totalMatchedGamesCount,
         CancellationToken cancellationToken)
     {
         var poolByKey = pool.ToDictionary(entry => entry.Key, StringComparer.Ordinal);
@@ -662,7 +684,8 @@ public sealed class HybridKnowledgeRetrievalService(
                 new ChatSource(sourceTitle, document.Url, document.Type),
                 content,
                 document.Type == KnowledgeCatalog.Game ? entry.Game?.Id : null,
-                version));
+                version,
+                document.Type == KnowledgeCatalog.Game ? totalMatchedGamesCount : null));
             selectedKeys.Add(key);
             selectedChunks.Add(entry.Structured);
             usedChars += content.Length + sourceTitle.Length;
@@ -991,10 +1014,19 @@ public sealed class HybridKnowledgeRetrievalService(
             return cached;
 
         var catalog = new KnowledgeCatalog(db);
-        var games = await KnowledgeCatalog
-            .Project(catalog.Published().OrderBy(game => game.Id).Take(KnowledgeCatalog.MaxChunks))
-            .ToListAsync(cancellationToken);
         var categoryGuide = await catalog.CategoryGuideAsync(cancellationToken);
+
+        // Always load ALL static Guides + CategoryGuide FIRST so large catalogs (1,000+ games)
+        // never push platform guides/policies out of the snapshot chunk budget.
+        var guideParts = KnowledgeCatalog.Guides
+            .Append(categoryGuide)
+            .SelectMany(KnowledgeCatalog.Split)
+            .ToArray();
+
+        var remainingChunkBudget = Math.Max(0, options.MaxIndexedChunks - guideParts.Length);
+        var games = await KnowledgeCatalog
+            .Project(catalog.Published().OrderBy(game => game.Id).Take(options.MaxCatalogScanGames))
+            .ToListAsync(cancellationToken);
         var gamesById = games.ToDictionary(game => game.Id);
 
         var distinctCategories = games
@@ -1015,11 +1047,13 @@ public sealed class HybridKnowledgeRetrievalService(
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
-        var documents = games.Select(KnowledgeCatalog.Document)
-            .Concat(KnowledgeCatalog.Guides)
-            .Append(categoryGuide);
+        var gameParts = games
+            .Select(KnowledgeCatalog.Document)
+            .SelectMany(KnowledgeCatalog.Split)
+            .Take(remainingChunkBudget)
+            .ToArray();
 
-        var parts = documents.SelectMany(KnowledgeCatalog.Split).Take(KnowledgeCatalog.MaxChunks).ToArray();
+        var parts = guideParts.Concat(gameParts).ToArray();
         var partsByKey = new Dictionary<string, CachedKnowledgePart>(parts.Length, StringComparer.Ordinal);
         var orderedParts = new List<CachedKnowledgePart>(parts.Length);
         var bm25Docs = new List<Bm25Document>(parts.Length);
@@ -1061,10 +1095,10 @@ public sealed class HybridKnowledgeRetrievalService(
             return;
 
         var expectedVersion = options.CurrentEmbeddingVersion();
-        var identity = expectedVersion.EmbeddingModel;
+        var storageIdentity = options.EmbeddingStorageIdentity;
         var persisted = await db.AiKnowledgeChunks.AsNoTracking()
-            .Where(row => row.EmbeddingModel == identity && row.EmbeddingDimensions == expectedVersion.Dimension)
-            .Take(KnowledgeCatalog.MaxChunks)
+            .Where(row => row.EmbeddingModel == storageIdentity && row.EmbeddingDimensions == expectedVersion.Dimension)
+            .Take(options.MaxIndexedChunks)
             .Select(row => new
             {
                 row.SourceType,
@@ -1079,8 +1113,8 @@ public sealed class HybridKnowledgeRetrievalService(
 
         foreach (var row in persisted)
         {
-            // Enforce ordinal model identity comparison (SQL Server may be case-insensitive)
-            if (!string.Equals(row.EmbeddingModel, identity, StringComparison.Ordinal))
+            // Enforce strict ordinal match on "{Provider}:{Model}@{Version}" (rejects legacy unversioned or stale versions)
+            if (!string.Equals(row.EmbeddingModel, storageIdentity, StringComparison.Ordinal))
                 continue;
 
             var key = BuildPartKey(row.SourceType, row.SourceId, row.Ordinal);

@@ -69,10 +69,11 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
         string ConfigName,
         double RecallAt5,
         double PrecisionAt5,
+        double ReturnedPrecision,
         double Mrr,
         double NdcgAt5,
         double AvgLatencyMs,
-        IReadOnlyDictionary<string, (double Recall, double Precision, double Mrr, double Ndcg)> ByGroup);
+        IReadOnlyDictionary<string, (double Recall, double PrecisionAt5, double ReturnedPrecision, double Mrr, double Ndcg)> ByGroup);
 
     [Fact]
     public async Task AblationBenchmark_30GoldenQueries_Compares4ConfigurationsAndGeneratesReport()
@@ -298,8 +299,10 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
         Assert.Equal(securityTotal, securityPassed);
         Assert.True(full.RecallAt5 >= hybrid.RecallAt5,
             $"Expected Full Recall@5 ({full.RecallAt5:P2}) >= Hybrid ({hybrid.RecallAt5:P2}).");
-        Assert.True(full.PrecisionAt5 > hybrid.PrecisionAt5,
-            $"Expected Full Precision@5 ({full.PrecisionAt5:P2}) > Hybrid ({hybrid.PrecisionAt5:P2}).");
+        Assert.True(full.PrecisionAt5 >= hybrid.PrecisionAt5,
+            $"Expected Full fixed-K Precision@5 ({full.PrecisionAt5:P2}) >= Hybrid ({hybrid.PrecisionAt5:P2}).");
+        Assert.True(full.ReturnedPrecision > hybrid.ReturnedPrecision,
+            $"Expected Full Returned Precision ({full.ReturnedPrecision:P2}) > Hybrid ({hybrid.ReturnedPrecision:P2}).");
         Assert.True(full.NdcgAt5 > bm25.NdcgAt5,
             $"Expected Full nDCG@5 ({full.NdcgAt5:F4}) > BM25 Only ({bm25.NdcgAt5:F4}).");
         Assert.True(full.NdcgAt5 > dense.NdcgAt5,
@@ -315,12 +318,13 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
         IReadOnlyList<GoldenRetrievalCase> cases)
     {
         double recallSum = 0d;
-        double precisionSum = 0d;
+        double precisionAt5Sum = 0d;
+        double returnedPrecisionSum = 0d;
         double mrrSum = 0d;
         double ndcgSum = 0d;
         double totalLatencyMs = 0d;
 
-        var groupBuckets = new Dictionary<string, List<(double Recall, double Precision, double Mrr, double Ndcg)>>(StringComparer.Ordinal);
+        var groupBuckets = new Dictionary<string, List<(double Recall, double PrecisionAt5, double ReturnedPrecision, double Mrr, double Ndcg)>>(StringComparer.Ordinal);
 
         foreach (var testCase in cases)
         {
@@ -334,14 +338,18 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
 
             var hits = retrievedDocIds.Count(relevantSet.Contains);
             var recall = relevantSet.Count > 0 ? (double)hits / relevantSet.Count : 0d;
-            var precision = retrievedDocIds.Count > 0 ? (double)hits / retrievedDocIds.Count : 0d;
+            // True fixed-K Precision@5 (standard IR denominator = K = 5)
+            var precisionAt5 = (double)hits / EvalTopK;
+            // Dynamic Precision over actually returned documents (highlights metadata filter noise reduction)
+            var returnedPrecision = retrievedDocIds.Count > 0 ? (double)hits / retrievedDocIds.Count : 0d;
 
             var firstRank = FindFirstRelevantRank(retrievedDocIds, relevantSet);
             var mrr = firstRank.HasValue ? 1d / firstRank.Value : 0d;
             var ndcg = ComputeNdcgAtK(retrievedDocIds, relevantSet, EvalTopK);
 
             recallSum += recall;
-            precisionSum += precision;
+            precisionAt5Sum += precisionAt5;
+            returnedPrecisionSum += returnedPrecision;
             mrrSum += mrr;
             ndcgSum += ndcg;
 
@@ -350,7 +358,7 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
                 list = [];
                 groupBuckets[testCase.Group] = list;
             }
-            list.Add((recall, precision, mrr, ndcg));
+            list.Add((recall, precisionAt5, returnedPrecision, mrr, ndcg));
         }
 
         var count = cases.Count;
@@ -358,7 +366,8 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
             kvp => kvp.Key,
             kvp => (
                 Recall: kvp.Value.Average(x => x.Recall),
-                Precision: kvp.Value.Average(x => x.Precision),
+                PrecisionAt5: kvp.Value.Average(x => x.PrecisionAt5),
+                ReturnedPrecision: kvp.Value.Average(x => x.ReturnedPrecision),
                 Mrr: kvp.Value.Average(x => x.Mrr),
                 Ndcg: kvp.Value.Average(x => x.Ndcg)),
             StringComparer.Ordinal);
@@ -366,7 +375,8 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
         return new AblationMetrics(
             config.Name,
             recallSum / count,
-            precisionSum / count,
+            precisionAt5Sum / count,
+            returnedPrecisionSum / count,
             mrrSum / count,
             ndcgSum / count,
             totalLatencyMs / count,
@@ -441,24 +451,24 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
         sb.AppendLine("  3. **Truy vấn đa điều kiện / Metadata Filter (9 truy vấn):** Lọc theo thể loại tiếng Việt (`kinh dị`, `nhập vai`, `hành động nhập vai`, `chiến thuật miễn phí`), kết hợp khoảng giá (`dưới 200k`, `dưới 100k`, `từ 70k đến 100k`) và **1 truy vấn thể loại có 0 game mở bán (`Thể thao / Sports`)** để kiểm chứng cơ chế phản hồi minh bạch không ảo giác.");
         sb.AppendLine("  4. **An toàn, Out-of-Scope, Draft/Archived Isolation & Prompt Injection (6 truy vấn):** Từ chối câu hỏi ngoài phạm vi, chặn rò rỉ dữ liệu người dùng khác, cách ly 100% game `Draft`/`Archived` ngay tại tầng Retrieval và chặn Prompt Injection trực tiếp.");
         sb.AppendLine($"- **Kho tri thức thử nghiệm:** 12 game `Published` đa thể loại, 19 tài liệu `StoreGuide`/`Policy`, 1 `CategoryOverview`, 1 danh mục `Sports` có 0 game mở bán, cùng 2 bản ghi kiểm soát bảo mật (`Draft` & `Archived`).");
-        sb.AppendLine($"- **Chỉ số đánh giá (trên {positiveQueryCount} truy vấn truy xuất dương tính, `Top-N = 5`, Stage-1 `CandidateTopK = 20`):** `Recall@5`, `Precision@5`, `MRR`, `nDCG@5`, và `Avg Latency (ms)`.");
+        sb.AppendLine($"- **Chỉ số đánh giá (trên {positiveQueryCount} truy vấn truy xuất dương tính, `Top-N = 5`, Stage-1 `CandidateTopK = 20`):** `Recall@5`, `Precision@5 (K=5)` (mẫu số cố định `K = 5` theo chuẩn IR), `Returned Precision` (mẫu số là số tài liệu thực sự trả về sau lọc metadata), `MRR`, `nDCG@5`, và `Avg Latency (ms)`.");
         sb.AppendLine();
         sb.AppendLine("## 2. Bảng so sánh 4 cấu hình truy xuất (Ablation Results)");
         sb.AppendLine();
-        sb.AppendLine("| Cấu hình truy xuất (Retrieval Configuration) | Recall@5 | Precision@5 | MRR | nDCG@5 | Avg Latency (ms) |");
-        sb.AppendLine("| :--- | :---: | :---: | :---: | :---: | :---: |");
+        sb.AppendLine("| Cấu hình truy xuất (Retrieval Configuration) | Recall@5 | Precision@5 (K=5) | Returned Precision | MRR | nDCG@5 | Avg Latency (ms) |");
+        sb.AppendLine("| :--- | :---: | :---: | :---: | :---: | :---: | :---: |");
         foreach (var row in results)
         {
             sb.AppendLine(string.Create(
                 ci,
-                $"| {row.ConfigName} | {row.RecallAt5 * 100:F2}% | {row.PrecisionAt5 * 100:F2}% | {row.Mrr:F4} | {row.NdcgAt5:F4} | {row.AvgLatencyMs:F3} |"));
+                $"| {row.ConfigName} | {row.RecallAt5 * 100:F2}% | {row.PrecisionAt5 * 100:F2}% | {row.ReturnedPrecision * 100:F2}% | {row.Mrr:F4} | {row.NdcgAt5:F4} | {row.AvgLatencyMs:F3} |"));
         }
 
         sb.AppendLine();
         sb.AppendLine("## 3. Phân tích chi tiết theo từng nhóm truy vấn (Per-Group Breakdown)");
         sb.AppendLine();
-        sb.AppendLine("| Cấu hình | Nhóm truy vấn | Recall@5 | Precision@5 | MRR | nDCG@5 |");
-        sb.AppendLine("| :--- | :--- | :---: | :---: | :---: | :---: |");
+        sb.AppendLine("| Cấu hình | Nhóm truy vấn | Recall@5 | Precision@5 (K=5) | Returned Precision | MRR | nDCG@5 |");
+        sb.AppendLine("| :--- | :--- | :---: | :---: | :---: | :---: | :---: |");
         foreach (var row in results)
         {
             foreach (var groupName in new[] { "Semantic & Policy", "Exact Name & Specs", "Metadata & Multi-Filter" })
@@ -467,7 +477,7 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
                     continue;
                 sb.AppendLine(string.Create(
                     ci,
-                    $"| {row.ConfigName} | {groupName} | {g.Recall * 100:F2}% | {g.Precision * 100:F2}% | {g.Mrr:F4} | {g.Ndcg:F4} |"));
+                    $"| {row.ConfigName} | {groupName} | {g.Recall * 100:F2}% | {g.PrecisionAt5 * 100:F2}% | {g.ReturnedPrecision * 100:F2}% | {g.Mrr:F4} | {g.Ndcg:F4} |"));
             }
         }
 
@@ -483,7 +493,7 @@ public sealed class RagAblationEvaluationTests(ITestOutputHelper output)
         sb.AppendLine("1. **BM25 Only** đạt độ chính xác tốt với tên game và thông số kỹ thuật cụ thể (`Exact Name & Specs`), nhưng suy giảm mạnh trên các câu hỏi đồng nghĩa tiếng Việt (`Semantic & Policy`) và không xử lý được ràng buộc giá/thể loại (`dưới 200k`, `từ 70k đến 100k`).");
         sb.AppendLine("2. **Dense Only** cải thiện mạnh truy xuất ngữ nghĩa, nhưng dễ đánh mất độ chính xác với mã kỹ thuật/tên riêng ngắn và bị lẫn tài liệu ngoài điều kiện giá.");
         sb.AppendLine("3. **Hybrid (BM25 + Dense + RRF)** cân bằng tốt cả từ khóa lẫn ngữ nghĩa, nâng `Recall@5` lên vượt trội so với từng nhánh đơn lẻ.");
-        sb.AppendLine("4. **Hybrid + Metadata Filter + Stage-2 Reranking** đạt hiệu năng cao nhất trên cả 4 chỉ số (`Recall@5`, `Precision@5`, `MRR`, `nDCG@5`), đặc biệt tăng vọt `Precision@5` trên truy vấn đa điều kiện nhờ lọc cấu trúc `DocType`/`Categories`/`PriceVnd` trước khi xếp hạng lại và loại trừ hoàn toàn nhiễu `CategoryOverview`, trong khi độ trễ xử lý cục bộ vẫn rất thấp (chỉ tính bằng mili-giây, không phát sinh thêm lời gọi LLM).");
+        sb.AppendLine("4. **Hybrid + Metadata Filter + Stage-2 Reranking** đạt hiệu năng cao nhất trên cả hai góc nhìn (`Recall@5`, `Precision@5 (K=5)`, `Returned Precision`, `MRR`, `nDCG@5`). Lưu ý rằng với nhiều truy vấn đơn đáp án (`|Relevant| = 1`), trần lý thuyết của `Precision@5 (K=5)` bị giới hạn bởi `avg(|Relevant|)/5`; trong khi `Returned Precision` chứng minh bộ lọc cấu trúc `DocType`/`Categories`/`PriceVnd` đã loại bỏ hoàn toàn các tài liệu đệm không liên quan và nhiễu `CategoryOverview` trước khi đưa vào prompt LLM, với độ trễ cục bộ chỉ tính bằng mili-giây.");
         return sb.ToString();
     }
 

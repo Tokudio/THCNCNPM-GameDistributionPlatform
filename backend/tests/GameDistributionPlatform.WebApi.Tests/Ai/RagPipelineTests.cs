@@ -194,7 +194,7 @@ public sealed class RagPipelineTests : IDisposable
         var migrated = await index.ReindexAsync(default);
         Assert.True(migrated.Embedded > 0);
         var rows = await db.AiKnowledgeChunks.ToListAsync();
-        Assert.All(rows, row => Assert.Equal(gemini.EmbeddingIdentity, row.EmbeddingModel));
+        Assert.All(rows, row => Assert.Equal(gemini.EmbeddingStorageIdentity, row.EmbeddingModel));
         Assert.Equal(0, (await index.ReindexAsync(default)).Embedded);
         Assert.Single(await retrieval.RetrieveAsync("strategy recommendation", default));
 
@@ -208,7 +208,7 @@ public sealed class RagPipelineTests : IDisposable
             retrieval.RetrieveAsync("strategy recommendation", default))).Code);
         foreach (var row in rows)
         {
-            row.EmbeddingModel = gemini.EmbeddingIdentity;
+            row.EmbeddingModel = gemini.EmbeddingStorageIdentity;
             row.EmbeddingData = new byte[32];
         }
         await db.SaveChangesAsync();
@@ -218,7 +218,7 @@ public sealed class RagPipelineTests : IDisposable
     }
 
     [Fact]
-    public async Task FailedReindexLeavesExistingIndexAndUnmanagedGuideUnchanged()
+    public async Task MidReindexFailureCheckpointsCompletedBatchesAndNextRunReusesAndPurgesOrphanGuide()
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
@@ -227,29 +227,41 @@ public sealed class RagPipelineTests : IDisposable
         await db.SaveChangesAsync();
         var provider = new TestEmbeddings();
         await new KnowledgeIngestionService(db, provider, Options, TimeProvider.System, new()).ReindexAsync(default);
-        var unrelated = new AiKnowledgeChunk
+        var orphanGuide = new AiKnowledgeChunk
         {
-            SourceType = "Guide", SourceId = Guid.NewGuid(), Title = "Unmanaged guide", Content = "Other content",
-            SourceUrl = "/other", ContentHash = "other", EmbeddingModel = "Other:model",
+            SourceType = "Guide", SourceId = Guid.NewGuid(), Title = "Obsolete guide", Content = "Removed guide content",
+            SourceUrl = "/obsolete", ContentHash = "obsolete-hash", EmbeddingModel = "Other:model",
             EmbeddingDimensions = 8, EmbeddingData = new byte[32], CreatedAtUtc = DateTime.UtcNow
         };
-        db.AiKnowledgeChunks.Add(unrelated);
+        db.AiKnowledgeChunks.Add(orphanGuide);
         await db.SaveChangesAsync();
-        var previous = await db.AiKnowledgeChunks.AsNoTracking().OrderBy(row => row.Id).ToListAsync();
+
         var gemini = new AiOptions
         {
             Provider = "Gemini", ApiKey = "fixture", FreeTierConfirmed = true, Dimensions = 8,
-            EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-3.5-flash-lite"
+            EmbeddingModel = "gemini-embedding-001", ChatModel = "gemini-3.5-flash-lite",
+            EmbedBatchSize = 12, ReindexMaxRetries = 0
         };
         var failingProvider = new TestEmbeddings { FailAfterBatches = 1 };
         var index = new KnowledgeIngestionService(db, failingProvider, gemini, TimeProvider.System, new());
         Assert.Equal("ai_provider_rate_limit", (await Assert.ThrowsAsync<AiException>(() => index.ReindexAsync(default))).Code);
         Assert.False(db.ChangeTracker.HasChanges());
-        var afterFailure = await db.AiKnowledgeChunks.AsNoTracking().OrderBy(row => row.Id).ToListAsync();
-        Assert.Equal(previous.Select(row => (row.Id, row.EmbeddingModel, row.ContentHash)),
-            afterFailure.Select(row => (row.Id, row.EmbeddingModel, row.ContentHash)));
-        await new KnowledgeIngestionService(db, provider, gemini, TimeProvider.System, new()).ReindexAsync(default);
-        Assert.Equal("Other:model", (await db.AiKnowledgeChunks.FindAsync(unrelated.Id))!.EmbeddingModel);
+
+        // Batch 1 (12 chunks) must be checkpointed in SQL Server even when batch 2 fails with 429
+        var checkpointedCount = await db.AiKnowledgeChunks.AsNoTracking()
+            .CountAsync(row => row.EmbeddingModel == gemini.EmbeddingStorageIdentity);
+        Assert.Equal(12, checkpointedCount);
+
+        // Orphan guide is not deleted until a full run completes cleanly
+        Assert.NotNull(await db.AiKnowledgeChunks.AsNoTracking().SingleOrDefaultAsync(row => row.Id == orphanGuide.Id));
+
+        // Resume run automatically reuses the 12 checkpointed chunks, finishes remaining chunks, and purges the orphan guide
+        var resumeProvider = new TestEmbeddings();
+        var resumed = await new KnowledgeIngestionService(db, resumeProvider, gemini, TimeProvider.System, new()).ReindexAsync(default);
+        Assert.Equal(12, resumed.Reused);
+        Assert.True(resumed.Embedded > 0);
+        Assert.Equal(1, resumed.Removed);
+        Assert.Null(await db.AiKnowledgeChunks.AsNoTracking().SingleOrDefaultAsync(row => row.Id == orphanGuide.Id));
     }
 
     private static Game AddGame(AppDbContext db, string title, GameStatus status, string description)

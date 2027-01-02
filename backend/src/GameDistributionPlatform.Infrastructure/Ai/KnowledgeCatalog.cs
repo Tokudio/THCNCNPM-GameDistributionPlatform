@@ -13,7 +13,7 @@ internal sealed class KnowledgeCatalog(AppDbContext db)
 {
     internal const string Game = "Game";
     internal const string Guide = "Guide";
-    internal const int MaxChunks = 192;
+    internal const int MaxChunks = AiOptions.DefaultMaxIndexedChunks;
 
     internal static readonly IReadOnlyList<KnowledgeDocument> Guides =
     [

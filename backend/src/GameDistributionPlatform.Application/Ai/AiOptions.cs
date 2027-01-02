@@ -2,6 +2,10 @@ namespace GameDistributionPlatform.Application.Ai;
 
 public sealed class AiOptions
 {
+    public const int DefaultMaxIndexedChunks = 5000;
+    public const int DefaultMaxCatalogScanGames = 2000;
+    public const int DefaultEmbedBatchSize = 50;
+
     public string Provider { get; set; } = "OpenAI";
     public string? ApiKey { get; set; }
     public bool FreeTierConfirmed { get; set; }
@@ -11,6 +15,11 @@ public sealed class AiOptions
     public int Dimensions { get; set; } = 512;
     public int TopK { get; set; } = 4;
     public int CandidateTopK { get; set; } = 20;
+    public int MaxIndexedChunks { get; set; } = DefaultMaxIndexedChunks;
+    public int MaxCatalogScanGames { get; set; } = DefaultMaxCatalogScanGames;
+    public int EmbedBatchSize { get; set; } = DefaultEmbedBatchSize;
+    public int ReindexMaxRetries { get; set; } = 2;
+    public int ReindexRetryBaseDelayMs { get; set; } = 1500;
     public bool UseReranking { get; set; } = true;
     public RagRetrievalMode RetrievalMode { get; set; } = RagRetrievalMode.HybridWithFilter;
     public double MinimumSimilarity { get; set; } = 0.35;
@@ -24,6 +33,11 @@ public sealed class AiOptions
     public int ResponseCacheMinutes { get; set; } = 5;
     public bool IsConfigured => !string.IsNullOrWhiteSpace(ApiKey);
     public string EmbeddingIdentity => $"{Provider}:{EmbeddingModel}";
+    /// <summary>
+    /// Version-stamped key persisted in SQL AiKnowledgeChunks.EmbeddingModel (0 migrations)
+    /// to prevent silent cross-version embedding drift across restarts.
+    /// </summary>
+    public string EmbeddingStorageIdentity => $"{Provider}:{EmbeddingModel}@{EmbeddingModelVersion}";
     public EmbeddingVersionInfo CurrentEmbeddingVersion(DateTime? embeddedAtUtc = null) =>
         new(EmbeddingIdentity, EmbeddingModelVersion, Dimensions, embeddedAtUtc ?? DateTime.UtcNow);
 
@@ -31,10 +45,15 @@ public sealed class AiOptions
     {
         if (Provider is not ("OpenAI" or "Gemini") ||
             !ValidModel(EmbeddingModel) || EmbeddingIdentity.Length > 100 ||
-            !ValidModel(EmbeddingModelVersion) ||
+            !ValidModel(EmbeddingModelVersion) || EmbeddingStorageIdentity.Length > 100 ||
             !ValidModel(ChatModel) ||
             Dimensions is < 8 or > 1536 || TopK is < 1 or > 10 ||
             CandidateTopK is < 1 or > 100 ||
+            MaxIndexedChunks is < 10 or > 50_000 ||
+            MaxCatalogScanGames is < 10 or > 20_000 ||
+            EmbedBatchSize is < 1 or > 100 ||
+            ReindexMaxRetries is < 0 or > 5 ||
+            ReindexRetryBaseDelayMs is < 0 or > 15_000 ||
             MinimumSimilarity is < 0.1 or > 0.95 || !double.IsFinite(MinimumSimilarity) ||
             ChatPerHour is < 1 or > 120 ||
             ChatRateLimitPerMinute is < 1 or > 1000 ||

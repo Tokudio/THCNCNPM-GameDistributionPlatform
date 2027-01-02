@@ -11,7 +11,12 @@ public sealed record ChatRequest(
     [Required, StringLength(500, MinimumLength = 2)] string Message,
     IReadOnlyList<ChatHistoryTurn>? History = null);
 public sealed record ChatResponse(string Answer, IReadOnlyList<ChatSource> Sources);
-public sealed record KnowledgeContext(ChatSource Source, string Content, Guid? GameId = null, string? Version = null);
+public sealed record KnowledgeContext(
+    ChatSource Source,
+    string Content,
+    Guid? GameId = null,
+    string? Version = null,
+    int? TotalMatchedGamesCount = null);
 public sealed record KnowledgeIndexResult(int Embedded, int Reused, int Removed);
 public sealed record ChatCompletion(string Answer, IReadOnlyList<int> SourceIds);
 

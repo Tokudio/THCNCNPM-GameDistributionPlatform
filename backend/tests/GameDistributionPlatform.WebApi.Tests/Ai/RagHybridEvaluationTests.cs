@@ -633,7 +633,7 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
 
         // -----------------------------------------------------------------------
         // Group 3: Open Semantic / Synonym Retrieval Benchmark (14 queries)
-        // Measures Lexical-Only (BM25) vs Hybrid (BM25 + Vector + RRF) Recall@3 & MRR
+        // Measures Lexical-Only (BM25) vs Hybrid (BM25 + Vector + RRF) HitRate@3, true Recall@3 & MRR
         // -----------------------------------------------------------------------
         var semanticBenchmarks = new (string Query, Guid[] RelevantGameIds)[]
         {
@@ -655,7 +655,8 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
             ("Skyline Architect giao thông dân cư", [skyline.Id]),
         };
 
-        int lexicalRecallHits = 0, hybridRecallHits = 0;
+        int lexicalHitRateHits = 0, hybridHitRateHits = 0;
+        double lexicalTrueRecallSum = 0d, hybridTrueRecallSum = 0d;
         double lexicalMrrSum = 0d, hybridMrrSum = 0d;
 
         foreach (var (query, relevantIds) in semanticBenchmarks)
@@ -668,15 +669,19 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
             var breakdown = await retrieval.EvaluateRetrievalAsync(query, default);
             Assert.True(breakdown.VectorSearchUsed);
 
-            // Compute Recall@3 & MRR for Lexical-only (BM25)
+            // Compute HitRate@3 (at least 1 relevant in top-3), true Recall@3 (hits / |Relevant|), & MRR for Lexical-only (BM25)
+            var lexTop3 = breakdown.LexicalTopKKeys.Take(3).Distinct(StringComparer.Ordinal).ToArray();
             var lexRank = FindFirstRelevantRank(breakdown.LexicalTopKKeys, relevantKeySet);
-            if (lexRank is <= 3) lexicalRecallHits++;
+            if (lexRank is <= 3) lexicalHitRateHits++;
             if (lexRank is { } lr) lexicalMrrSum += 1d / lr;
+            lexicalTrueRecallSum += (double)lexTop3.Count(relevantKeySet.Contains) / relevantKeySet.Count;
 
-            // Compute Recall@3 & MRR for Hybrid (BM25 + Vector + RRF)
+            // Compute HitRate@3, true Recall@3 & MRR for Hybrid (BM25 + Vector + RRF)
+            var hybTop3 = breakdown.HybridTopKKeys.Take(3).Distinct(StringComparer.Ordinal).ToArray();
             var hybRank = FindFirstRelevantRank(breakdown.HybridTopKKeys, relevantKeySet);
-            if (hybRank is <= 3) hybridRecallHits++;
+            if (hybRank is <= 3) hybridHitRateHits++;
             if (hybRank is { } hr) hybridMrrSum += 1d / hr;
+            hybridTrueRecallSum += (double)hybTop3.Count(relevantKeySet.Contains) / relevantKeySet.Count;
 
             // Also verify end-to-end RagChatService returns grounded sources without /admin leakage
             var ragResp = await rag.AskAsync(new(query), default);
@@ -722,32 +727,39 @@ public sealed class RagHybridEvaluationTests(ITestOutputHelper output) : IDispos
 
         // Compute aggregate benchmark metrics
         var localHitRatePct = (double)localZeroLlmHits / totalQueries * 100d;
-        var lexicalRecallAt3Pct = (double)lexicalRecallHits / semanticBenchmarks.Length * 100d;
-        var hybridRecallAt3Pct = (double)hybridRecallHits / semanticBenchmarks.Length * 100d;
+        var lexicalHitRateAt3Pct = (double)lexicalHitRateHits / semanticBenchmarks.Length * 100d;
+        var hybridHitRateAt3Pct = (double)hybridHitRateHits / semanticBenchmarks.Length * 100d;
+        var lexicalRecallAt3Pct = lexicalTrueRecallSum / semanticBenchmarks.Length * 100d;
+        var hybridRecallAt3Pct = hybridTrueRecallSum / semanticBenchmarks.Length * 100d;
         var lexicalMrr = lexicalMrrSum / semanticBenchmarks.Length;
         var hybridMrr = hybridMrrSum / semanticBenchmarks.Length;
         var guardrailAccuracyPct = (double)guardrailPassed / guardrailTotal * 100d;
         var avgLocalLatencyMs = localLatenciesMs.Average();
 
         output.WriteLine("=== GAMEVAULT HYBRID RAG OFFLINE EVALUATION REPORT ===");
-        output.WriteLine($"TotalQueries         : {totalQueries} (Guidance=14, SQLDiscovery=12, SemanticRAG=14, Guardrails=8)");
-        output.WriteLine($"LocalHitRate         : {localHitRatePct:F2}% ({localZeroLlmHits}/{totalQueries} queries with 0 LLM calls)");
-        output.WriteLine($"LexicalOnlyRecallAt3 : {lexicalRecallAt3Pct:F2}% ({lexicalRecallHits}/{semanticBenchmarks.Length})");
-        output.WriteLine($"HybridRecallAt3      : {hybridRecallAt3Pct:F2}% ({hybridRecallHits}/{semanticBenchmarks.Length})");
-        output.WriteLine($"LexicalOnlyMrr       : {lexicalMrr:F4}");
-        output.WriteLine($"HybridMrr            : {hybridMrr:F4}");
-        output.WriteLine($"GuardrailAccuracy    : {guardrailAccuracyPct:F2}% ({guardrailPassed}/{guardrailTotal})");
-        output.WriteLine($"AverageLocalLatencyMs: {avgLocalLatencyMs:F3} ms");
+        output.WriteLine($"TotalQueries          : {totalQueries} (Guidance=14, SQLDiscovery=12, SemanticRAG=14, Guardrails=8)");
+        output.WriteLine($"LocalHitRate          : {localHitRatePct:F2}% ({localZeroLlmHits}/{totalQueries} queries with 0 LLM calls)");
+        output.WriteLine($"LexicalOnlyHitRateAt3 : {lexicalHitRateAt3Pct:F2}% ({lexicalHitRateHits}/{semanticBenchmarks.Length})");
+        output.WriteLine($"HybridHitRateAt3      : {hybridHitRateAt3Pct:F2}% ({hybridHitRateHits}/{semanticBenchmarks.Length})");
+        output.WriteLine($"LexicalOnlyRecallAt3  : {lexicalRecallAt3Pct:F2}%");
+        output.WriteLine($"HybridRecallAt3       : {hybridRecallAt3Pct:F2}%");
+        output.WriteLine($"LexicalOnlyMrr        : {lexicalMrr:F4}");
+        output.WriteLine($"HybridMrr             : {hybridMrr:F4}");
+        output.WriteLine($"GuardrailAccuracy     : {guardrailAccuracyPct:F2}% ({guardrailPassed}/{guardrailTotal})");
+        output.WriteLine($"AverageLocalLatencyMs : {avgLocalLatencyMs:F3} ms");
         output.WriteLine("======================================================");
 
         // Assertions proving measurable Hybrid RAG superiority & 100% guardrail reliability
         Assert.True(totalQueries >= 40);
         Assert.Equal(100.0, guardrailAccuracyPct, precision: 2);
+        Assert.True(hybridHitRateAt3Pct > lexicalHitRateAt3Pct,
+            $"Expected Hybrid HitRate@3 ({hybridHitRateAt3Pct:F2}%) > Lexical-only HitRate@3 ({lexicalHitRateAt3Pct:F2}%).");
         Assert.True(hybridRecallAt3Pct > lexicalRecallAt3Pct,
             $"Expected Hybrid Recall@3 ({hybridRecallAt3Pct:F2}%) > Lexical-only Recall@3 ({lexicalRecallAt3Pct:F2}%).");
         Assert.True(hybridMrr > lexicalMrr,
             $"Expected Hybrid MRR ({hybridMrr:F4}) > Lexical-only MRR ({lexicalMrr:F4}).");
-        Assert.True(hybridRecallAt3Pct >= 90.0, $"Expected Hybrid Recall@3 >= 90%, got {hybridRecallAt3Pct:F2}%.");
+        Assert.True(hybridHitRateAt3Pct >= 90.0, $"Expected Hybrid HitRate@3 >= 90%, got {hybridHitRateAt3Pct:F2}%.");
+        Assert.True(hybridRecallAt3Pct >= 80.0, $"Expected Hybrid Recall@3 >= 80%, got {hybridRecallAt3Pct:F2}%.");
         Assert.True(hybridMrr >= 0.85, $"Expected Hybrid MRR >= 0.85, got {hybridMrr:F4}.");
     }
 

@@ -10,7 +10,10 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GameDistributionPlatform.Infrastructure.Services;
 
-public sealed class CategoryService(AppDbContext db, IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null) : ICategoryService
+public sealed class CategoryService(
+    AppDbContext db,
+    IAiKnowledgeCacheInvalidator? aiCacheInvalidator = null,
+    IKnowledgeVectorStore? knowledgeVectorStore = null) : ICategoryService
 {
     private const string DuplicateSlug = "This category slug is already in use.";
     private static readonly HashSet<string> DefaultSlugs =
@@ -44,7 +47,7 @@ public sealed class CategoryService(AppDbContext db, IAiKnowledgeCacheInvalidato
         Apply(category, request);
         db.Categories.Add(category);
         await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
-        aiCacheInvalidator?.Invalidate();
+        await SyncKnowledgeAsync(category.Id, cancellationToken);
         return ToResponse(category);
     }
 
@@ -62,7 +65,7 @@ public sealed class CategoryService(AppDbContext db, IAiKnowledgeCacheInvalidato
         Apply(category, request);
         category.UpdatedAt = DateTime.UtcNow;
         await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
-        aiCacheInvalidator?.Invalidate();
+        await SyncKnowledgeAsync(category.Id, cancellationToken);
         return ToResponse(category);
     }
 
@@ -85,7 +88,7 @@ public sealed class CategoryService(AppDbContext db, IAiKnowledgeCacheInvalidato
             db.Categories.Remove(category);
             await CatalogStore.SaveAsync(db, DuplicateSlug, cancellationToken);
             await transaction.CommitAsync(cancellationToken);
-            aiCacheInvalidator?.Invalidate();
+            await SyncKnowledgeAsync(id, cancellationToken);
         }
         catch (Exception error) when (CatalogStore.IsSqlError(error, 1205))
         {
@@ -95,6 +98,14 @@ public sealed class CategoryService(AppDbContext db, IAiKnowledgeCacheInvalidato
 
     internal static CategoryResponse ToResponse(Category category) =>
         new(category.Id, category.Name, category.Slug, category.Description, category.IsActive, DefaultSlugs.Contains(category.Slug));
+
+    private async Task SyncKnowledgeAsync(Guid categoryId, CancellationToken cancellationToken)
+    {
+        if (knowledgeVectorStore is not null)
+            await knowledgeVectorStore.SyncCategoryAsync(categoryId, cancellationToken);
+        else
+            aiCacheInvalidator?.Invalidate();
+    }
 
     private async Task<Category> FindAsync(Guid id, CancellationToken cancellationToken) =>
         await db.Categories.SingleOrDefaultAsync(item => item.Id == id, cancellationToken)

@@ -15,7 +15,7 @@ public sealed class KnowledgeRetrievalService(AppDbContext db, IEmbeddingService
 
     public async Task<IReadOnlyList<KnowledgeContext>> RetrieveAsync(string question, CancellationToken cancellationToken)
     {
-        var identity = options.EmbeddingIdentity;
+        var identity = options.EmbeddingStorageIdentity;
         List<AiKnowledgeChunk> candidates;
         using (new AiStageTiming(logger, "sql_candidates"))
             candidates = await db.AiKnowledgeChunks.AsNoTracking()
@@ -23,8 +23,8 @@ public sealed class KnowledgeRetrievalService(AppDbContext db, IEmbeddingService
             .Where(row => row.SourceType == KnowledgeCatalog.Guide || row.SourceType == KnowledgeCatalog.Game &&
                 db.Games.Any(game => game.Id == row.SourceId && game.Status == GameStatus.Published))
             .OrderBy(row => row.SourceType).ThenBy(row => row.SourceId).ThenBy(row => row.Ordinal)
-            .Take(KnowledgeCatalog.MaxChunks + 1).ToListAsync(cancellationToken);
-        if (candidates.Count > KnowledgeCatalog.MaxChunks)
+            .Take(options.MaxIndexedChunks + 1).ToListAsync(cancellationToken);
+        if (candidates.Count > options.MaxIndexedChunks)
             throw new AiException(503, "ai_index_capacity", "Chỉ mục AI vượt giới hạn cấu hình.");
         // Validate the identity ordinally as SQL Server may use case-insensitive collation.
         candidates.RemoveAll(row => row.EmbeddingModel != identity || !KnowledgeVectors.IsValid(row.EmbeddingData, options.Dimensions));

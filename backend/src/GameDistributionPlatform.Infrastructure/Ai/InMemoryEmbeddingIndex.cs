@@ -26,8 +26,18 @@ public sealed class InMemoryEmbeddingIndex(
     private readonly SemaphoreSlim docEmbedGate = new(1, 1);
     private readonly object registryLock = new();
     private readonly Dictionary<string, HashSet<string>> documentCacheKeys = new(StringComparer.Ordinal);
-    private readonly HashSet<string> allCacheKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<string> allDocumentCacheKeys = new(StringComparer.Ordinal);
+    private long queryCacheEpoch;
     private EmbeddingVersionInfo? activeVersion;
+
+    public int TrackedDocumentKeyCount
+    {
+        get
+        {
+            lock (registryLock)
+                return allDocumentCacheKeys.Count;
+        }
+    }
 
     private static readonly MemoryCacheEntryOptions DocVectorEntryOptions = new()
     {
@@ -71,9 +81,10 @@ public sealed class InMemoryEmbeddingIndex(
                 return true;
 
             previous = activeVersion;
-            keysToEvict = [.. allCacheKeys];
-            allCacheKeys.Clear();
+            keysToEvict = [.. allDocumentCacheKeys];
+            allDocumentCacheKeys.Clear();
             documentCacheKeys.Clear();
+            Interlocked.Increment(ref queryCacheEpoch);
             activeVersion = expectedVersion;
         }
 
@@ -131,7 +142,7 @@ public sealed class InMemoryEmbeddingIndex(
             {
                 toRemove = [.. keys];
                 foreach (var key in keys)
-                    allCacheKeys.Remove(key);
+                    allDocumentCacheKeys.Remove(key);
             }
         }
 
@@ -147,9 +158,10 @@ public sealed class InMemoryEmbeddingIndex(
         List<string> toRemove;
         lock (registryLock)
         {
-            toRemove = [.. allCacheKeys];
-            allCacheKeys.Clear();
+            toRemove = [.. allDocumentCacheKeys];
+            allDocumentCacheKeys.Clear();
             documentCacheKeys.Clear();
+            Interlocked.Increment(ref queryCacheEpoch);
             activeVersion = null;
         }
 
@@ -310,12 +322,33 @@ public sealed class InMemoryEmbeddingIndex(
     {
         var cacheKey = BuildDocCacheKey(documentKey, contentHash, versionInfo);
         var entry = new EmbeddedVectorEntry(documentKey, contentHash, vector, versionInfo);
-        cache.Set(cacheKey, entry, DocVectorEntryOptions);
-
         var prefix = ExtractDocumentPrefix(documentKey);
+
+        var entryOptions = new MemoryCacheEntryOptions
+        {
+            SlidingExpiration = DocVectorEntryOptions.SlidingExpiration,
+            AbsoluteExpirationRelativeToNow = DocVectorEntryOptions.AbsoluteExpirationRelativeToNow
+        };
+        entryOptions.RegisterPostEvictionCallback((evictedKey, _, _, _) =>
+        {
+            if (evictedKey is not string keyStr) return;
+            lock (registryLock)
+            {
+                allDocumentCacheKeys.Remove(keyStr);
+                if (documentCacheKeys.TryGetValue(prefix, out var set))
+                {
+                    set.Remove(keyStr);
+                    if (set.Count == 0)
+                        documentCacheKeys.Remove(prefix);
+                }
+            }
+        });
+
+        cache.Set(cacheKey, entry, entryOptions);
+
         lock (registryLock)
         {
-            allCacheKeys.Add(cacheKey);
+            allDocumentCacheKeys.Add(cacheKey);
             if (!documentCacheKeys.TryGetValue(prefix, out var set))
             {
                 set = new HashSet<string>(StringComparer.Ordinal);
@@ -352,7 +385,8 @@ public sealed class InMemoryEmbeddingIndex(
         CancellationToken cancellationToken)
     {
         var normalized = AiIntentClassifier.Normalize(query);
-        var cacheKey = $"ai:qemb:{options.EmbeddingIdentity}:{options.EmbeddingModelVersion}:{options.Dimensions}:{normalized}";
+        var epoch = Volatile.Read(ref queryCacheEpoch);
+        var cacheKey = $"ai:qemb:{epoch}:{options.EmbeddingIdentity}:{options.EmbeddingModelVersion}:{options.Dimensions}:{normalized}";
         if (cache.TryGetValue(cacheKey, out float[]? cached) && cached is not null && cached.Length > 0)
             return cached;
 
@@ -362,9 +396,9 @@ public sealed class InMemoryEmbeddingIndex(
             if (vector is null || vector.Length == 0 || !vector.All(float.IsFinite) || !vector.Any(v => v != 0))
                 return null;
 
+            // Query vectors expire automatically after 2 minutes without polluting allDocumentCacheKeys;
+            // epoch bump on version change / ClearAll invalidates all prior query keys in O(1).
             cache.Set(cacheKey, vector, QueryVectorEntryOptions);
-            lock (registryLock)
-                allCacheKeys.Add(cacheKey);
             return vector;
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)

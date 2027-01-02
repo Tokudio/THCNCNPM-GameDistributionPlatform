@@ -372,11 +372,22 @@ public sealed partial class RagChatService(
         if (gameContexts.Length > 0)
         {
             var gameLimit = isDualTrackFallback ? 4 : 5;
-            sb.AppendLine(isEnglish
-                ? "Based on current GameVault catalog data, matching games include:"
-                : "Dựa trên dữ liệu hiện có của GameVault, các trò chơi phù hợp gồm:");
+            var shownGames = gameContexts.Take(gameLimit).ToArray();
+            var totalMatched = gameContexts.Select(item => item.TotalMatchedGamesCount).FirstOrDefault(v => v.HasValue);
+            if (totalMatched is > 0 && totalMatched.Value > shownGames.Length)
+            {
+                sb.AppendLine(isEnglish
+                    ? $"Based on current GameVault catalog data, {totalMatched.Value} games match your criteria (showing {shownGames.Length} representative titles):"
+                    : $"Dựa trên dữ liệu hiện có của GameVault, có tổng cộng {totalMatched.Value} trò chơi phù hợp (dưới đây là {shownGames.Length} trò chơi tiêu biểu):");
+            }
+            else
+            {
+                sb.AppendLine(isEnglish
+                    ? "Based on current GameVault catalog data, matching games include:"
+                    : "Dựa trên dữ liệu hiện có của GameVault, các trò chơi phù hợp gồm:");
+            }
 
-            foreach (var item in gameContexts.Take(gameLimit))
+            foreach (var item in shownGames)
             {
                 StructuredKnowledgeChunk? chunk = null;
                 chunkByUrl?.TryGetValue(item.Source.Url, out chunk);

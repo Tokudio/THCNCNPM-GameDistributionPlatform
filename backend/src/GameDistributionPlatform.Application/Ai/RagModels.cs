@@ -119,5 +119,6 @@ public interface IKnowledgeVectorStore
     void EnsureCompatibleVersion(EmbeddingVersionInfo expectedVersion);
     Task UpsertGameAsync(Guid gameId, CancellationToken cancellationToken = default);
     Task DeleteDocumentAsync(string sourceType, Guid documentId, CancellationToken cancellationToken = default);
+    Task SyncCategoryAsync(Guid categoryId, CancellationToken cancellationToken = default) => Task.CompletedTask;
 }
 
